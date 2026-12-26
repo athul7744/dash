@@ -214,13 +214,13 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 - `tests/dashboard/hero-action.test.ts`
   Covers `chooseHeroAction`, the hero's next-best-action picker: time-of-day + data-driven selection across task/plan/track/journal/mood, eligibility gates, and the plan fallback.
 
-## Current Major-Events Suites
+## Current Highlights Suites
 
 - `tests/highlights/pin-layout.test.ts`
-  Covers `placePins` (`src/lib/highlights/pin-layout.ts`), the placement behind the year views' event pins: pins that already clear each other are left alone, a colliding pin is nudged down by `step` until it clears, no pin is ever moved sideways (it has to stay in its own day's column), pins are taken in vertical order so a later target can't displace an earlier one, and a pathological stack stops after `maxSteps` instead of looping.
+  Covers `placePins` (`src/lib/highlights/pin-layout.ts`), the placement behind the year views' highlight pins: pins that already clear each other are left alone, a colliding pin moves by its own size plus a gap (down by default, up with `direction: -1`, alternately right and left with `axis: "x"`) and never on the other axis, every pin stays inside the container's width, pins are taken in vertical order so a later target can't displace an earlier one, a pin that can't clear within `maxSteps` overlaps rather than leaving its date, and each box's own fields come back with it.
 
 - `tests/highlights/highlights.test.ts`
-  Covers the registry's DB-free half (the suite stubs `@/lib/powersync/db`, `ensureSystemPage` and the auth helper, the same way the quotes suite does, so it runs without PowerSync): `parseHighlightContent` (every field, defaults for a row saved before a field existed, malformed JSON, an unknown colour falling back, a blank emoji reading as none, a date-prefixed string taken at face value rather than shifted through the viewer's offset), `highlightDayKey` (a `Date` landing on the local day, a calendar day passing through, nothing usable returning empty), and `groupByYear` (newest year first, oldest day first inside a year, ties by title, undated rows dropped rather than invented into a year).
+  Covers the registry's DB-free half (the suite stubs `@/lib/powersync/db`, `ensureSystemPage` and the auth helper, the same way the quotes suite does, so it runs without PowerSync): `parseHighlightContent` (every field, defaults for a row saved before a field existed, malformed JSON, a stored `color` field ignored, a blank emoji reading as none, a date-prefixed string taken at face value rather than shifted through the viewer's offset), `highlightDayKey` (a `Date` landing on the local day, a calendar day passing through, nothing usable returning empty), and `groupByYear` (newest year first, oldest day first inside a year, ties by title, undated rows dropped rather than invented into a year), `groupHighlightsForDays` (only the requested days, one bucket each, empty days absent), and `summarizeDayHighlights` (titles joined, the first highlight's icon and tags). Also the tag writes: stored on create under the highlight kind and skipped when there are none, replaced on update only when given, deduped and clamped to two, and dropped on delete.
 
 ## Current Tasks Suites
 

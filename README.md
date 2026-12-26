@@ -10,7 +10,7 @@ The home screen opens calm and centered: a time-of-day greeting over a single se
 
 ### Tasks
 
-Manage your to-do list with subtasks, tags, due dates, and priorities. Filter by state, tag, or priority. Deleted tasks go to trash where they can be restored.
+Manage your to-do list with subtasks, tags, due dates, and priorities. Filter by state, tag, or priority, and sort by due date, priority, newest, or title. Deleted tasks go to trash where they can be restored.
 
 ### Tracker
 
@@ -27,6 +27,10 @@ Linking isn't limited to notes. Type `[[` in any item — a task (or subtask), b
 ### The day
 
 Every app records *when*, so any date opens as a page of its own — reach one by typing a date into ⌘K ("sep 15", "yesterday"), from the calendar in its header, or from any date you can see in a note, a heatmap or an event log: the mood you gave it, the hours you tracked with the grid there to fill in, the tasks due and the ones you finished, what you logged, what you saved, and the day's journal entry ready to write in. Step a day either way with the arrows.
+
+### Highlights
+
+Some days are worth finding again. Flag any day as a highlight — give it a title, plus a note, an icon, and up to two tags if you like — and it stays out of the daily log. The Year page lists your highlights on a timeline, newest year first, in the colors of their tags. On the tracker's yearly views, one tap pins each highlight to its date, so you can see what happened beside how you felt and where the hours went. Remove one by mistake and Undo brings it back.
 
 ### Quotes
 

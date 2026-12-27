@@ -92,7 +92,7 @@ Key runtime behavior:
 
 ### Building a screen that fits
 
-Every screen uses the same parts, so start from these before writing new chrome.
+Every screen uses the same parts, so start from these before writing new chrome. [The design reference](design/README.md) holds a board for each screen, the color and type sheet, and how to use them for a new one.
 
 - **Frame:** `AppHeader` with the route's `AppConfig`, then content padded with `--app-gutter-x` at the sides and `--mobile-bottom-fab-clearance` at the foot, so the last row clears the phone's floating button.
 - **One main action** goes in `mainAction`. Everything else is a plain button in `actions`, with a matching item in `mobileMenuItems` for the phone.
@@ -983,6 +983,7 @@ See [tests/README.md](../tests/README.md) for the current suite map.
 - `src/lib/shared/`, `src/lib/tasks/`, `src/lib/tracker/`, `src/lib/notes/`, `src/lib/quotes/`, `src/lib/bookmarks/`, `src/lib/events/`, `src/lib/highlights/`, `src/lib/tags/` — helpers grouped by responsibility
 - `src/lib/powersync/` — local SQLite schema, database bootstrap, and sync connector
 - `tests/` — Vitest suites grouped by app plus shared test helpers
+- `docs/design/` — the design boards as plain HTML, with instructions; `docs/screenshots/` — the pictures in the README. Neither is part of the build
 
 Feature entry points:
 

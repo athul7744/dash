@@ -3,6 +3,9 @@
 @import "shadcn/tailwind.css";
 @import "katex/dist/katex.min.css";
 
+/* The design boards are pictures, not screens: no classes to build from them. */
+@source not "../../docs";
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {

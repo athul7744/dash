@@ -7,7 +7,7 @@ import { vi } from "vitest";
 // setEntityTags resolves the user id for inserts — stub it (no Supabase in tests).
 vi.mock("@/lib/shared/auth", () => ({ getCurrentUserId: () => Promise.resolve("user-1") }));
 
-import { setEntityTags, deleteEntityTags, deleteTagLinks } from "@/lib/tags/entity-tags";
+import { setEntityTags, deleteEntityTags } from "@/lib/tags/entity-tags";
 
 type Row = { id: string; user_id: string; entity_id: string; entity_kind: string; tag_id: string };
 
@@ -17,11 +17,6 @@ function makeCtx() {
   const bumps: Array<{ table: string; id: string }> = [];
   const ctx = {
     async getAll<T>(sql: string, params: unknown[] = []): Promise<T[]> {
-      if (sql.includes("WHERE tag_id =")) {
-        return rows
-          .filter((r) => r.tag_id === params[0])
-          .map((r) => ({ entity_id: r.entity_id, entity_kind: r.entity_kind })) as T[];
-      }
       return rows.filter((r) => r.entity_id === params[0]).map((r) => ({ id: r.id, tag_id: r.tag_id })) as T[];
     },
     async execute(sql: string, params: unknown[] = []): Promise<unknown> {
@@ -30,8 +25,6 @@ function makeCtx() {
         if (i >= 0) rows.splice(i, 1);
       } else if (sql.startsWith("DELETE FROM entity_tags WHERE entity_id =")) {
         for (let i = rows.length - 1; i >= 0; i--) if (rows[i].entity_id === params[0]) rows.splice(i, 1);
-      } else if (sql.startsWith("DELETE FROM entity_tags WHERE tag_id =")) {
-        for (let i = rows.length - 1; i >= 0; i--) if (rows[i].tag_id === params[0]) rows.splice(i, 1);
       } else if (sql.startsWith("INSERT INTO entity_tags")) {
         const [id, user_id, entity_id, entity_kind, tag_id] = params as string[];
         rows.push({ id, user_id, entity_id, entity_kind, tag_id });
@@ -118,7 +111,7 @@ describe("setEntityTags — edit", () => {
   });
 });
 
-describe("setEntityTags / deleteEntityTags / deleteTagLinks — delete", () => {
+describe("setEntityTags / deleteEntityTags — delete", () => {
   it("clearing to an empty set removes all rows and bumps", async () => {
     const { ctx, bumps, tagIds } = makeCtx();
     await setEntityTags("t1", "task", ["a", "b"], ctx);
@@ -133,30 +126,5 @@ describe("setEntityTags / deleteEntityTags / deleteTagLinks — delete", () => {
     await setEntityTags("t2", "task", ["a"], ctx);
     await deleteEntityTags("t1", ctx);
     expect(rows.map((r) => r.entity_id)).toEqual(["t2"]);
-  });
-
-  it("deleteTagLinks removes the tag from every entity (cascade)", async () => {
-    const { ctx, rows } = makeCtx();
-    await setEntityTags("t1", "task", ["a", "b"], ctx);
-    await setEntityTags("b1", "bookmark", ["a"], ctx);
-    await deleteTagLinks("a", ctx);
-    expect(rows.every((r) => r.tag_id !== "a")).toBe(true);
-    expect(rows.map((r) => r.tag_id).sort()).toEqual(["b"]);
-  });
-
-  it("deleteTagLinks bumps every affected entity (so search re-derives its aux)", async () => {
-    const { ctx, rows, bumps } = makeCtx();
-    await setEntityTags("t1", "task", ["a"], ctx); // owning table: tasks
-    await setEntityTags("b1", "bookmark", ["a"], ctx); // owning table: blocks
-    bumps.length = 0; // isolate the delete's bumps
-    await deleteTagLinks("a", ctx);
-    expect(rows).toHaveLength(0);
-    expect(bumps).toEqual(
-      expect.arrayContaining([
-        { table: "tasks", id: "t1" },
-        { table: "blocks", id: "b1" },
-      ]),
-    );
-    expect(bumps).toHaveLength(2);
   });
 });

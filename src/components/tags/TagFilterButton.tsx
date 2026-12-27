@@ -19,7 +19,7 @@ interface TagFilterButtonProps {
    * selected tags to be listed out.
    */
   summary?: "count" | "tag";
-  /** Paint the button in the first selected tag's colour instead of the accent tint. */
+  /** Paint the button in the first selected tag's colour instead of leaving it neutral. */
   tagColor?: boolean;
   /**
    * `tool` is the square control beside a filter row or a search field; `inline`
@@ -28,7 +28,7 @@ interface TagFilterButtonProps {
   variant?: "tool" | "inline";
   /** `md` matches a `py-2.5` search field (42px) instead of the 32px toolbar height. */
   size?: "sm" | "md";
-  /** Overrides the active tint, for a group with its own accent. */
+  /** Overrides the active look, for a group with its own accent. */
   activeClassName?: string;
   className?: string;
   maxSelected?: number;
@@ -67,7 +67,7 @@ export function TagFilterButton({
     ? "text-muted-foreground ring-border hover:bg-accent hover:text-foreground"
     : coloured
       ? getTagColorClasses(selected[0].color || "slate")
-      : (activeClassName ?? "text-primary ring-primary/40 hover:bg-primary/10");
+      : (activeClassName ?? "text-foreground ring-foreground/30 hover:bg-accent");
 
   return (
     <TagSelector
@@ -76,6 +76,7 @@ export function TagFilterButton({
       maxSelected={maxSelected}
       showSelectedTags={false}
       allowCreate={false}
+      title="Filter by tag"
       align="end"
       triggerProps={{ "aria-label": description, title: tagsTitle(selected, description) }}
       triggerClassName={cn(
@@ -100,13 +101,13 @@ export function TagFilterButton({
               {/* Capped so a long tag can't widen the control; the count stays
                   whole while the name ellipsises. */}
               <span className="max-w-[6.5rem] truncate sm:max-w-[10rem]">{selected[0].name ?? "Tag"}</span>
-              {extra > 0 ? <span className="shrink-0 text-[11px] opacity-80">+{extra}</span> : null}
+              {extra > 0 ? <span className="shrink-0 opacity-80">+{extra}</span> : null}
             </>
           ) : (
             <>
               <span className="hidden whitespace-nowrap sm:inline">Tags</span>
               {selectedTagIds.length > 0 ? (
-                <span className="rounded-full bg-primary px-1.5 text-[10px] leading-4 font-semibold text-primary-foreground">
+                <span className="rounded-full bg-app px-1.5 text-xs leading-[18px] font-semibold text-on-app">
                   {selectedTagIds.length}
                 </span>
               ) : null}

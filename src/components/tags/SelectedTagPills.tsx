@@ -2,30 +2,35 @@
 
 import { useMemo } from "react";
 
-import { Tag } from "@/lib/powersync/AppSchema";
+import { TagPill, useLinkedPills } from "@/components/tags/TagPill";
+import { useAllTags, type TagRow } from "@/hooks/use-tags";
 import { cn } from "@/lib/shared/utils";
-import { getTagColorClasses } from "@/lib/tasks/colors";
-import { useAllTags } from "@/hooks/use-tags";
 
 /**
- * Read-only display of a card's selected tags as wrapping pills, resolved from
- * their ids. Mirrors the Bookmarks card layout: an add-tag control lives up in
- * the card's action bar (a `TagSelector` with `showSelectedTags={false}`), and
- * the chosen tags render below via this component.
+ * An item's tags as wrapping pills, resolved from their ids. Each opens its tag's
+ * page. Changing them is a separate control, a `TagSelector` with
+ * `showSelectedTags={false}` in the item's own actions.
  */
 export function SelectedTagPills({
   tagIds,
   className,
   max,
+  linked = max === undefined,
 }: {
   tagIds: string[];
   className?: string;
   /** Show only the first N pills, then a `+N` count — for a compact row. */
   max?: number;
+  /**
+   * Whether the pills are links. Off by default with `max`, since a compact row is
+   * a button or link already; pass `false` in a form whose draft a link would drop.
+   */
+  linked?: boolean;
 }) {
   const { tags: allTags } = useAllTags();
+  const asLinks = useLinkedPills(linked);
   const tags = useMemo(
-    () => tagIds.map((id) => allTags.find((t) => t.id === id)).filter((t): t is Tag => Boolean(t)),
+    () => tagIds.map((id) => allTags.find((t) => t.id === id)).filter((t): t is TagRow => Boolean(t)),
     [tagIds, allTags],
   );
 
@@ -35,23 +40,11 @@ export function SelectedTagPills({
   const hidden = tags.length - shown.length;
 
   return (
-    <div className={cn("flex flex-wrap gap-1.5", className)}>
+    <div className={cn("flex flex-wrap items-center gap-1.5", className)}>
       {shown.map((tag) => (
-        <span
-          key={tag.id}
-          className={cn(
-            "inline-flex h-5 items-center rounded-sm px-1.5 text-[10px] font-medium",
-            getTagColorClasses(tag.color || "slate"),
-          )}
-        >
-          {tag.name}
-        </span>
+        <TagPill key={tag.id} tag={tag} linked={asLinks} />
       ))}
-      {hidden > 0 ? (
-        <span className="inline-flex h-5 items-center rounded-sm px-1.5 text-[10px] font-medium text-muted-foreground">
-          +{hidden}
-        </span>
-      ) : null}
+      {hidden > 0 ? <span className="px-1 text-xs font-medium text-muted-foreground">+{hidden}</span> : null}
     </div>
   );
 }

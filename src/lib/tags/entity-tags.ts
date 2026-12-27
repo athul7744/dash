@@ -119,25 +119,21 @@ export async function deleteEntityTags(entityId: string, ctx: DbContext = db): P
 }
 
 /**
- * Drop every membership row for a tag definition (call on tag delete; the server
- * FK also cascades). Bumps each entity that carried the tag so the search index
- * re-derives its aux — otherwise the deleted tag's name lingers in search text
- * (the entity rows don't otherwise change on a tag-definition delete).
+ * Touch every item behind these membership rows, so the search index re-derives
+ * the tag names it stored with each. Call it when a tag's links go or come back
+ * without the items themselves changing.
  */
-export async function deleteTagLinks(tagId: string, ctx: DbContext = db): Promise<void> {
-  const affected = await ctx.getAll<{ entity_id: string; entity_kind: string }>(
-    "SELECT entity_id, entity_kind FROM entity_tags WHERE tag_id = ?",
-    [tagId],
-  );
-  await ctx.execute("DELETE FROM entity_tags WHERE tag_id = ?", [tagId]);
-
+export async function bumpTaggedItems(
+  links: readonly { entity_id: string; entity_kind: string }[],
+  ctx: DbContext = db,
+): Promise<void> {
   const byTable = new Map<string, string[]>();
-  for (const r of affected) {
-    const table = ENTITY_TABLE[r.entity_kind as TagEntityKind];
+  for (const link of links) {
+    const table = ENTITY_TABLE[link.entity_kind as TagEntityKind];
     if (!table) continue;
-    const list = byTable.get(table);
-    if (list) list.push(r.entity_id);
-    else byTable.set(table, [r.entity_id]);
+    const ids = byTable.get(table);
+    if (ids) ids.push(link.entity_id);
+    else byTable.set(table, [link.entity_id]);
   }
   for (const [table, ids] of byTable) await bumpUpdatedAt(ctx, table, ids);
 }

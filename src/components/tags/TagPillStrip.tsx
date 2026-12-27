@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { TagPill, useLinkedPills } from "@/components/tags/TagPill";
 import { cn } from "@/lib/shared/utils";
-import { getTagColorClasses, getTagDotClass } from "@/lib/tasks/colors";
+import { getTagDotClass } from "@/lib/tasks/colors";
 
 type TagPillItem = {
   id: string;
@@ -11,6 +12,13 @@ type TagPillItem = {
   color: string;
 };
 
+/**
+ * An item's tags on one line that scrolls sideways when they don't fit. Each pill
+ * opens its tag's page.
+ *
+ * `collapsible` folds a strip that doesn't fit into bands of colour, which expand
+ * on a press and fold again after `autoCollapseMs`.
+ */
 export function TagPillStrip({
   tags,
   className,
@@ -18,6 +26,7 @@ export function TagPillStrip({
   autoCollapseMs = 10000,
   expandOnClick = false,
   useParentScroll = false,
+  linked = true,
 }: {
   tags: TagPillItem[];
   className?: string;
@@ -25,7 +34,10 @@ export function TagPillStrip({
   autoCollapseMs?: number;
   expandOnClick?: boolean;
   useParentScroll?: boolean;
+  /** Whether the pills are links. They never are inside a button. */
+  linked?: boolean;
 }) {
+  const asLinks = useLinkedPills(linked);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const measureRef = useRef<HTMLDivElement | null>(null);
   const collapseTimeoutRef = useRef<number | null>(null);
@@ -104,82 +116,60 @@ export function TagPillStrip({
   }
 
   const shouldShowBands = collapsible && hasOverflow && !isExpanded;
+  const bands = tags.map((tag) => (
+    <span key={tag.id} className={cn("h-5 w-2.5 shrink-0 rounded-[4px]", getTagDotClass(tag.color || "slate"))} />
+  ));
+  const pills = tags.map((tag) => <TagPill key={tag.id} tag={tag} linked={asLinks} />);
 
   return (
     <>
       <div className="pointer-events-none absolute opacity-0" aria-hidden="true">
         <div ref={measureRef} className="flex min-w-max items-center gap-1.5 pr-1">
-          {tags.map((tag) => (
-            <span
-              key={tag.id}
-              className={cn(
-                "inline-flex h-5 shrink-0 items-center gap-1 rounded-sm px-1.5 py-0 text-[10px] font-medium shadow-none",
-                getTagColorClasses(tag.color || "slate"),
-              )}
-            >
-              <span className={cn("h-1.5 w-1.5 rounded-full", getTagDotClass(tag.color || "slate"))} />
-              {tag.name}
-            </span>
-          ))}
+          {tags.map((tag) => <TagPill key={tag.id} tag={tag} />)}
         </div>
       </div>
 
       <div ref={containerRef} className={cn(useParentScroll ? "w-max" : "min-w-0", className)}>
         {shouldShowBands ? (
-          <div
-            onPointerDown={expandOnClick ? (event) => {
-              event.preventDefault();
-              event.stopPropagation();
-            } : undefined}
-            onClick={expandOnClick ? (event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              setIsExpanded(true);
-            } : undefined}
-            className={cn("flex h-5 items-center gap-0.5 rounded-sm", expandOnClick ? "cursor-pointer" : null)}
-            aria-label="Expand tags"
-          >
-            {tags.map((tag) => (
-              <span
-                key={tag.id}
-                className={cn("h-5 w-2.5 shrink-0 rounded-[4px]", getTagDotClass(tag.color || "slate"))}
-              />
-            ))}
-          </div>
-        ) : (
-          useParentScroll ? (
-            <div className="flex min-w-max items-center gap-1.5 pr-1">
-              {tags.map((tag) => (
-                <span
-                  key={tag.id}
-                  className={cn(
-                    "inline-flex h-5 shrink-0 items-center gap-1 rounded-sm px-1.5 py-0 text-[10px] font-medium shadow-none",
-                    getTagColorClasses(tag.color || "slate"),
-                  )}
-                >
-                  <span className={cn("h-1.5 w-1.5 rounded-full", getTagDotClass(tag.color || "slate"))} />
-                  {tag.name}
-                </span>
-              ))}
-            </div>
+          // Inside a button the press is the button's, so only a strip standing on
+          // its own can be a button too.
+          expandOnClick && asLinks ? (
+            <button
+              type="button"
+              aria-label="Expand tags"
+              onClick={(event) => {
+                event.stopPropagation();
+                setIsExpanded(true);
+              }}
+              className="pointer-events-auto flex h-5 items-center gap-0.5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {bands}
+            </button>
           ) : (
-            <div className="overflow-x-auto overscroll-y-none [touch-action:pan-x_pan-y]">
-              <div className="flex min-w-max items-center gap-1.5 pr-1">
-                {tags.map((tag) => (
-                  <span
-                    key={tag.id}
-                    className={cn(
-                      "inline-flex h-5 shrink-0 items-center gap-1 rounded-sm px-1.5 py-0 text-[10px] font-medium shadow-none",
-                      getTagColorClasses(tag.color || "slate"),
-                    )}
-                  >
-                    <span className={cn("h-1.5 w-1.5 rounded-full", getTagDotClass(tag.color || "slate"))} />
-                    {tag.name}
-                  </span>
-                ))}
-              </div>
+            <div
+              onPointerDown={expandOnClick ? (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+              } : undefined}
+              onClick={expandOnClick ? (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                setIsExpanded(true);
+              } : undefined}
+              className={cn("flex h-5 items-center gap-0.5 rounded-sm", expandOnClick ? "cursor-pointer" : null)}
+              aria-label="Expand tags"
+            >
+              {bands}
             </div>
           )
+        ) : useParentScroll ? (
+          <div className="flex min-w-max items-center gap-1.5 pr-1">{pills}</div>
+        ) : (
+          // The padding is room for each link's taller press area, which a
+          // scroller would otherwise cut off.
+          <div className="-my-2.5 overflow-x-auto overscroll-y-none py-2.5 [scrollbar-width:none] [touch-action:pan-x_pan-y] [&::-webkit-scrollbar]:hidden">
+            <div className="flex min-w-max items-center gap-1.5 pr-1">{pills}</div>
+          </div>
         )}
       </div>
     </>

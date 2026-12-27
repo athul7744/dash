@@ -2,38 +2,30 @@ import { v4 as uuidv4 } from "uuid";
 
 import { db } from "@/lib/powersync/db";
 import { getCurrentUserId } from "@/lib/shared/auth";
-import { debouncedExecute } from "@/lib/shared/debounced-update";
 import { TAG_COLORS } from "@/lib/tasks/colors";
 
 /**
- * Insert a new tag into the local PowerSync database.
- * Returns the generated tag id so callers can optimistically reference it.
+ * Add a tag and return its id.
+ *
+ * Written before this resolves, not debounced: the caller tags something with it
+ * next, and a membership row that reaches the server ahead of its tag breaks the
+ * foreign key there and is dropped.
  */
-export async function createTag(
-  name: string,
-  color?: string,
-  dedupeKey?: string,
-  id?: string
-): Promise<string> {
-  const resolvedId = id ?? uuidv4();
+export async function createTag(name: string, color?: string, id: string = uuidv4()): Promise<string> {
   const resolvedColor = color ?? TAG_COLORS[Math.floor(Math.random() * TAG_COLORS.length)];
   const userId = await getCurrentUserId();
-
-  debouncedExecute(
+  await db.execute(
     `INSERT INTO tags (id, user_id, name, color, created_at) VALUES (?, ?, ?, ?, datetime('now'))`,
-    [resolvedId, userId, name, resolvedColor],
-    dedupeKey ?? resolvedId
+    [id, userId, name, resolvedColor],
   );
-
-  return resolvedId;
+  return id;
 }
+
 /**
  * Resolve tag names to ids, creating the ones that don't exist yet.
  *
- * `createTag` goes through `debouncedExecute`, so a caller that needs the rows to
- * exist *now* — the markdown importer, which writes tag membership inside a
- * transaction moments later — can't use it. This does one read and one batched
- * insert, and returns a name→id map keyed case-insensitively.
+ * For a caller with many names at once — the markdown importer — so it does one
+ * read and one batched insert. Returns a name→id map keyed case-insensitively.
  */
 export async function ensureTagIdsByName(names: readonly string[]): Promise<Map<string, string>> {
   const wanted = new Map<string, string>();

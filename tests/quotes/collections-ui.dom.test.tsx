@@ -1,0 +1,267 @@
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { Bookmark } from "@/lib/bookmarks/bookmarks";
+import type { Quote } from "@/lib/quotes/quotes";
+
+/** The quotes and bookmarks pages: the hero over the list, and the cards. */
+
+const h = vi.hoisted(() => ({
+  quotes: [] as Quote[],
+  bookmarks: [] as Bookmark[],
+  usedTagIds: new Set<string>(),
+  createQuote: vi.fn(async () => "q-new"),
+  createBookmark: vi.fn(async () => "b-new"),
+  markRead: vi.fn(async () => {}),
+  toggleFavorite: vi.fn(async () => {}),
+  updateBookmark: vi.fn(async () => {}),
+  pageArgs: [] as { tagIds: string[]; search: string }[],
+}));
+
+vi.mock("@/lib/powersync/db", () => ({ db: { execute: vi.fn(), getAll: vi.fn(async () => []) } }));
+vi.mock("@/lib/shared/auth", async (load) => ({ ...(await load<object>()), getCurrentUserId: async () => "u1" }));
+vi.mock("@powersync/react", () => ({ useQuery: () => ({ data: [], isLoading: false }), usePowerSync: () => ({}) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+  usePathname: () => "/quotes",
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("@/components/AppHeader", () => ({
+  AppHeader: ({ mainAction, phoneTitle }: { mainAction: { label: string; onClick: () => void }; phoneTitle?: string }) => (
+    <header data-phone-title={phoneTitle}><button onClick={mainAction.onClick}>{mainAction.label}</button></header>
+  ),
+  PhoneTitleRow: ({ app }: { app: { name: string } }) => <div data-testid="phone-title">{app.name}</div>,
+}));
+vi.mock("@/hooks/use-quotes", () => ({
+  useQuotes: () => ({ quotes: h.quotes, isLoading: false }),
+  useQuotesPage: (limit: number) => ({ quotes: h.quotes.slice(0, limit), total: h.quotes.length, isLoading: false }),
+}));
+vi.mock("@/hooks/use-bookmarks", () => ({
+  useBookmarks: () => ({ bookmarks: h.bookmarks, isLoading: false }),
+  useBookmarksPage: (args: { limit: number; tagIds: string[]; search: string }) => {
+    h.pageArgs.push(args);
+    const found = h.bookmarks.filter((b) => b.title.toLowerCase().includes(args.search.toLowerCase()));
+    return { bookmarks: found.slice(0, args.limit), total: found.length, isLoading: false };
+  },
+  useBookmarkFacets: () => ({ total: h.bookmarks.length, usedTagIds: h.usedTagIds }),
+  useBookmarkSearch: () => ({ results: [], isLoading: false }),
+}));
+vi.mock("@/hooks/use-search-index", () => ({ useSearchIndexReady: () => false }));
+vi.mock("@/hooks/use-tags", () => ({ useAllTags: () => ({ tags: [{ id: "t1", name: "AI", color: "rose" }], isLoading: false }) }));
+vi.mock("@/hooks/use-entity-tags", async (load) => ({ ...(await load<object>()), useEntityTags: () => new Map([["b1", ["t1"]]]) }));
+vi.mock("@/hooks/use-entity-image", () => ({ useEntityImages: () => new Map() }));
+vi.mock("@/components/links/LinkedFrom", () => ({ LinkedFrom: () => null }));
+vi.mock("@/components/events/EventLogNow", () => ({ EventLogNow: () => null, EventComposeDialog: () => null }));
+vi.mock("@/components/links/RefField", () => ({ RefField: ({ value, ariaLabel, className }: { value: string; ariaLabel?: string; className?: string }) => <input aria-label={ariaLabel} value={value} className={className} readOnly /> }));
+vi.mock("@/lib/quotes/quotes", async (load) => ({ ...(await load<object>()), createQuote: h.createQuote }));
+vi.mock("@/lib/bookmarks/bookmarks", async (load) => ({ ...(await load<object>()), createBookmark: h.createBookmark, markRead: h.markRead, toggleFavorite: h.toggleFavorite, updateBookmark: h.updateBookmark }));
+vi.mock("@/lib/bookmarks/fetch-metadata", async (load) => ({ ...(await load<object>()), refreshBookmarkTitle: vi.fn(async () => {}) }));
+
+import BookmarksPage from "@/app/bookmarks/page";
+import QuotesPage from "@/app/quotes/page";
+import { ToastProvider } from "@/components/toast/ToastProvider";
+
+const quote = (id: string, text: string, extra: Partial<Quote> = {}): Quote => ({ id, text, author: "", link: "", favorite: false, sortRank: id, ...extra });
+const bookmark = (id: string, title: string, extra: Partial<Bookmark> = {}): Bookmark => ({
+  id, title, url: `https://${id}.example/page`, note: "", favorite: false, unread: true, addedAt: new Date(Date.now() - 3 * 86_400_000).toISOString(), sortRank: id, ...extra,
+});
+
+const show = (page: React.ReactElement) => render(<ToastProvider>{page}</ToastProvider>);
+const hero = (id: string) => within(document.getElementById(id)!);
+
+beforeEach(() => {
+  h.quotes = [];
+  h.bookmarks = [];
+  h.usedTagIds = new Set();
+  h.pageArgs.length = 0;
+  vi.clearAllMocks();
+  localStorage.clear();
+});
+
+describe("the quotes page", () => {
+  it("opens on the quote of the day, with the title row inside the panel", () => {
+    h.quotes = [quote("q1", "Only one", { author: "Ann", link: "https://www.source.example/x" })];
+    show(<QuotesPage />);
+    const day = hero("quote-of-the-day");
+    expect(day.getByRole("heading", { name: "Quote of the day" })).toBeTruthy();
+    expect(day.getByText("Only one")).toBeTruthy();
+    expect(day.getByRole("link", { name: "source.example" }).getAttribute("href")).toContain("source.example/x");
+    // Nothing else to show.
+    expect(day.queryByRole("button", { name: "Show another" })).toBeNull();
+
+    const panel = document.getElementById("quote-of-the-day")!.closest("[data-app='quotes']")!;
+    expect(within(panel as HTMLElement).getByTestId("phone-title")).toBeTruthy();
+    expect(document.querySelector("header")!.dataset.phoneTitle).toBe("none");
+    expect(screen.getByRole("heading", { name: /All quotes/ })).toBeTruthy();
+  });
+
+  it("shows another quote on request", () => {
+    h.quotes = [quote("q1", "First"), quote("q2", "Second")];
+    show(<QuotesPage />);
+    const shown = () => document.querySelector("#quote-of-the-day blockquote")!.textContent;
+    const before = shown();
+    fireEvent.click(hero("quote-of-the-day").getByRole("button", { name: "Show another" }));
+    expect(shown()).not.toBe(before);
+  });
+
+  it("keeps the title in the bar and offers a first quote when there are none", () => {
+    show(<QuotesPage />);
+    expect(document.querySelector("header")!.dataset.phoneTitle).toBe("bar");
+    expect(document.getElementById("quote-of-the-day")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add your first quote" }));
+    expect(screen.getByRole("dialog", { name: "New quote" })).toBeTruthy();
+  });
+
+  it("writes a new quote only once it is saved, and closes", async () => {
+    show(<QuotesPage />);
+    fireEvent.click(screen.getByRole("button", { name: "New quote" }));
+    const dialog = within(screen.getByRole("dialog", { name: "New quote" }));
+    // One kind of thing, so no choice of type.
+    expect(dialog.queryByText("Bookmark")).toBeNull();
+    const save = dialog.getByRole("button", { name: "Save" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    expect(h.createQuote).not.toHaveBeenCalled();
+
+    fireEvent.change(dialog.getByPlaceholderText("Quote"), { target: { value: "Stay" } });
+    await act(async () => { fireEvent.click(save); });
+    expect(h.createQuote).toHaveBeenCalledWith(expect.objectContaining({ text: "Stay" }));
+    expect(screen.getByText("Quote added")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "New quote" })).toBeNull());
+  });
+
+  it("sets a short quote larger than a long one", () => {
+    // A link counts as its label, not as the id behind it.
+    const linked = "See [[this|note:3f2504e0-4f89-41d3-9a0c-0305e82c3301]] and [[that|note:3f2504e0-4f89-41d3-9a0c-0305e82c3302]]";
+    h.quotes = [quote("q1", "Short"), quote("q2", "word ".repeat(60)), quote("q3", linked)];
+    show(<QuotesPage />);
+    const [short, long, withLinks] = screen.getAllByLabelText("Quote text").map((field) => field.className);
+    expect(short).not.toBe(long);
+    expect(withLinks).toBe(short);
+  });
+});
+
+describe("the bookmarks page", () => {
+  it("opens on a bookmark to revisit, which opens its own page", () => {
+    h.bookmarks = [bookmark("b1", "Only one", { note: "Read [[this|note:3f2504e0-4f89-41d3-9a0c-0305e82c3301]] twice" })];
+    show(<BookmarksPage />);
+    const panel = hero("revisit-bookmark");
+    for (const name of ["Only one", "Open"]) {
+      const link = panel.getByRole("link", { name });
+      expect([link.getAttribute("href"), link.getAttribute("target")]).toEqual(["https://b1.example/page", "_blank"]);
+    }
+    expect(panel.getByText("b1.example, saved 3d ago")).toBeTruthy();
+    expect(panel.getByText(/Read .* twice/).textContent).not.toContain("[[");
+    expect(panel.queryByRole("button", { name: "Another" })).toBeNull();
+    expect(document.querySelector("header")!.dataset.phoneTitle).toBe("none");
+  });
+
+  it("searches as you type and turns into an add field for a link", async () => {
+    h.bookmarks = [bookmark("b1", "Cats"), bookmark("b2", "Dogs")];
+    h.usedTagIds = new Set(["t1"]);
+    show(<BookmarksPage />);
+    const field = screen.getByRole("textbox", { name: "Search or paste a link" }) as HTMLInputElement;
+    const cards = () => screen.getAllByRole("textbox", { name: "Bookmark title" }).map((el) => (el as HTMLTextAreaElement).value);
+    expect(cards()).toEqual(["Cats", "Dogs"]);
+
+    const tagFilter = () => screen.queryByRole("button", { name: "Filter by tag" });
+    expect(tagFilter()).not.toBeNull();
+
+    fireEvent.change(field, { target: { value: "dog" } });
+    expect(cards()).toEqual(["Dogs"]);
+    fireEvent.change(field, { target: { value: "nothing" } });
+    expect(screen.getByText("No bookmarks match.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(cards()).toEqual(["Cats", "Dogs"]);
+
+    fireEvent.change(field, { target: { value: "https://new.example" } });
+    expect(tagFilter()).toBeNull();
+    // A link isn't a search term, so the list stays.
+    expect(cards()).toEqual(["Cats", "Dogs"]);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Add" })); });
+    expect(h.createBookmark).toHaveBeenCalledWith({ url: "https://new.example" });
+    expect(field.value).toBe("");
+  });
+
+  it("adds from its button without leaving an empty one behind", async () => {
+    show(<BookmarksPage />);
+    fireEvent.click(screen.getByRole("button", { name: "New bookmark" }));
+    const dialog = within(screen.getByRole("dialog", { name: "New bookmark" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+    expect(h.createBookmark).not.toHaveBeenCalled();
+  });
+
+  it("shows a note's line only when there is one", () => {
+    h.bookmarks = [bookmark("b1", "Cats"), bookmark("b2", "Dogs", { note: "Read" })];
+    show(<BookmarksPage />);
+    expect(screen.getAllByRole("textbox", { name: "Bookmark note" })).toHaveLength(1);
+  });
+
+  it("flips a card between read and unread", () => {
+    h.bookmarks = [bookmark("b1", "Cats")];
+    show(<BookmarksPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Mark as read" }));
+    expect(h.markRead).toHaveBeenCalledWith("b1", true);
+  });
+
+  it("keeps a title to one line, however it was pasted", () => {
+    h.bookmarks = [bookmark("b1", "Cats")];
+    show(<BookmarksPage />);
+    const title = screen.getByRole("textbox", { name: "Bookmark title" }) as HTMLTextAreaElement;
+    fireEvent.change(title, { target: { value: "Cats\n  and dogs" } });
+    expect(title.value).toBe("Cats and dogs");
+  });
+
+  const layout = (name: string) => within(screen.getByRole("group", { name: "Bookmarks layout" })).getByRole("button", { name });
+
+  it.each(["List", "Tiles"])("shows %s as links that open the page, and remembers it", (name) => {
+    h.bookmarks = [bookmark("b1", "Cats"), bookmark("b2", "", { unread: false })];
+    const first = show(<BookmarksPage />);
+    expect(layout("Cards").getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(layout(name));
+    first.unmount();
+    show(<BookmarksPage />);
+    expect(layout(name).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByRole("textbox", { name: "Bookmark title" })).toBeNull();
+
+    const items = screen.getAllByRole("article").map((el) => within(el));
+    expect(items[0].getByRole("link", { name: /Cats/ }).getAttribute("href")).toBe("https://b1.example/page");
+    // With no title it goes by its site.
+    expect(items[1].getByRole("link", { name: /b2\.example/ })).toBeTruthy();
+    fireEvent.click(items[0].getByRole("button", { name: "Mark as read" }));
+    expect(h.markRead).toHaveBeenCalledWith("b1", true);
+  });
+
+  it("edits and stars from a small view's menu", async () => {
+    h.bookmarks = [bookmark("b1", "Cats", { note: "Read" })];
+    show(<BookmarksPage />);
+    fireEvent.click(layout("List"));
+    const menu = async (item: string) => {
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "More actions" })); });
+      await act(async () => { fireEvent.click(screen.getByRole("menuitem", { name: item })); });
+    };
+    await menu("Star");
+    expect(h.toggleFavorite).toHaveBeenCalledWith("b1");
+    await menu("Edit");
+    const dialog = within(screen.getByRole("dialog", { name: "Edit bookmark" }));
+    expect((dialog.getByRole("textbox", { name: "Bookmark title" }) as HTMLTextAreaElement).value).toBe("Cats");
+    expect(dialog.getByRole("textbox", { name: "Bookmark note" })).toBeTruthy();
+  });
+
+  it("keeps the last words typed when the card goes away before they save", () => {
+    h.bookmarks = [bookmark("b1", "Cats")];
+    const { unmount } = show(<BookmarksPage />);
+    fireEvent.change(screen.getByRole("textbox", { name: "Bookmark title" }), { target: { value: "Dogs" } });
+    expect(h.updateBookmark).not.toHaveBeenCalled();
+    unmount();
+    expect(h.updateBookmark).toHaveBeenCalledTimes(1);
+    expect(h.updateBookmark).toHaveBeenCalledWith("b1", expect.objectContaining({ title: "Dogs" }));
+  });
+
+  it("offers only the field when there is nothing saved", () => {
+    show(<BookmarksPage />);
+    expect(document.getElementById("revisit-bookmark")).toBeNull();
+    expect(screen.getByText(/No bookmarks yet/)).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Search or paste a link" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Filter by tag" })).toBeNull();
+  });
+});

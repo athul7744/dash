@@ -1,20 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, Plus, Quote as QuoteIcon } from "lucide-react";
+import { Plus } from "lucide-react";
 
-import { AppHeader } from "@/components/AppHeader";
+import { AppHeader, PhoneTitleRow } from "@/components/AppHeader";
+import { NewItemDialog } from "@/components/capture/NewItemDialog";
 import { CollectionHeading } from "@/components/CollectionHeading";
-import { MobileBottomFabs } from "@/components/MobileBottomFabs";
 import { DashboardQuote } from "@/components/dashboard/DashboardQuote";
+import { EmptyState } from "@/components/shell/EmptyState";
+import { LoadMoreSentinel } from "@/components/shell/LoadMoreSentinel";
+import { HeroPanel } from "@/components/shell/HeroPanel";
+import { Button } from "@/components/ui/button";
+import { QUOTES_DRIFT, QUOTES_HERO_HEIGHT } from "@/components/quotes/hero";
 import { QuoteCard } from "@/components/quotes/QuoteCard";
 import { QuotesLoadingSkeleton } from "@/components/skeletons/QuotesLoadingSkeleton";
 import { useQuotesPage } from "@/hooks/use-quotes";
-import { useInfiniteScroll } from "@/hooks/use-infinite-scroll";
 import { useNewItemParam } from "@/hooks/use-new-item-param";
-import { createQuote } from "@/lib/quotes/quotes";
-import { getApp, HEADER_ACTION_BASE } from "@/lib/shared/apps";
-import { cn } from "@/lib/shared/utils";
+import { getApp } from "@/lib/shared/apps";
 
 const quotesApp = getApp("quotes");
 const PAGE_SIZE = 24;
@@ -22,17 +24,13 @@ const PAGE_SIZE = 24;
 export default function QuotesPage() {
   const [loadedCount, setLoadedCount] = useState(PAGE_SIZE);
   const { quotes, total, isLoading } = useQuotesPage(loadedCount);
-  const [justCreatedId, setJustCreatedId] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
 
   const hasMore = quotes.length < total;
-  const sentinelRef = useInfiniteScroll(() => setLoadedCount((n) => n + PAGE_SIZE), hasMore && !isLoading);
 
-  const addQuote = async () => {
-    const id = await createQuote();
-    setJustCreatedId(id);
-  };
+  const addQuote = () => setAdding(true);
 
-  // Command-palette "New quote" (?new=1) adds a fresh quote on arrival.
+  // Command-palette "New quote" (?new=1).
   useNewItemParam(addQuote, !isLoading);
 
   // Show the route skeleton until the first real result lands, so there's no
@@ -43,81 +41,56 @@ export default function QuotesPage() {
     <>
       <AppHeader
         app={quotesApp}
-        actions={
-          <button
-            type="button"
-            onClick={addQuote}
-            className={cn(HEADER_ACTION_BASE, quotesApp.accent.hoverText)}
-          >
-            <Plus className="h-4 w-4" />
-            New quote
-          </button>
-        }
+        mainAction={{ label: "New quote", onClick: addQuote }}
+        phoneTitle={total === 0 ? "bar" : "none"}
       />
 
-      <div className="skeleton-settle-in mx-auto max-w-7xl px-[var(--app-gutter-x)] py-8 pb-40">
+      <div className="skeleton-settle-in pb-[var(--mobile-bottom-fab-clearance)] sm:pb-15">
         {total === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-4 py-24 text-center">
-            <div className="rounded-2xl bg-rose-500/10 p-3 dark:bg-rose-500/20">
-              <QuoteIcon className="h-6 w-6 text-rose-600 dark:text-rose-400" />
-            </div>
-            <div className="space-y-1">
-              <p className="font-serif text-lg text-foreground">No quotes yet</p>
-              <p className="max-w-xs text-sm text-muted-foreground">
-                Collect lines worth remembering. One resurfaces on your dashboard each day.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={addQuote}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-foreground px-4 text-sm font-medium text-background transition-opacity hover:opacity-90"
+          <div className="mx-auto max-w-7xl px-[var(--app-gutter-x)] pt-6">
+            <EmptyState
+              action={
+                <Button onClick={addQuote}>
+                  <Plus aria-hidden />
+                  Add your first quote
+                </Button>
+              }
             >
-              <Plus className="h-4 w-4" />
-              Add your first quote
-            </button>
+              No quotes yet. Keep lines worth remembering, and one comes back on Dash each day.
+            </EmptyState>
           </div>
         ) : (
           <>
-            <DashboardQuote variant="hero" showAllLink={false} />
-
-            {/* Section break: the collection reads as a distinct zone from the daily hero. */}
-            <CollectionHeading label="All quotes" count={total} className="mt-12 mb-6 sm:mt-16" />
-
-            {/* Masonry — variable-height cards pack tightly into columns. content-visibility
-                keeps off-screen cards from costing layout/paint, so the DOM stays flat. */}
-            <div className="columns-1 gap-5 md:columns-2 lg:columns-3">
-              {quotes.map((quote) => (
-                <div key={quote.id} className="mb-5 break-inside-avoid [content-visibility:auto] [contain-intrinsic-size:auto_180px]">
-                  <QuoteCard quote={quote} autoFocus={quote.id === justCreatedId} />
-                </div>
-              ))}
-            </div>
-
-            {hasMore ? (
-              <div ref={sentinelRef} className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Loading more…
+            <HeroPanel app="quotes" drift={QUOTES_DRIFT} titleRow={<PhoneTitleRow app={quotesApp} />}>
+              <div className={QUOTES_HERO_HEIGHT}>
+                <DashboardQuote variant="hero" />
               </div>
-            ) : total > PAGE_SIZE ? (
-              <div className="py-8 text-center text-xs text-muted-foreground/70">All {total} quotes loaded</div>
-            ) : null}
+            </HeroPanel>
+
+            <div className="mx-auto max-w-7xl px-[var(--app-gutter-x)] pt-6 sm:pt-7.5">
+              <CollectionHeading label="All quotes" count={total} className="mb-3" />
+
+              {/* Masonry — variable-height cards pack tightly into columns. content-visibility
+                  keeps off-screen cards from costing layout/paint, so the DOM stays flat. */}
+              <div className="columns-1 gap-[18px] md:columns-2 lg:columns-3">
+                {quotes.map((quote) => (
+                  <div key={quote.id} className="mb-3.5 break-inside-avoid sm:mb-[18px] [content-visibility:auto] [contain-intrinsic-size:auto_180px]">
+                    <QuoteCard quote={quote} />
+                  </div>
+                ))}
+              </div>
+
+              {hasMore ? (
+                <LoadMoreSentinel loaded={quotes.length} busy={isLoading} onLoadMore={() => setLoadedCount((n) => n + PAGE_SIZE)} />
+              ) : total > PAGE_SIZE ? (
+                <p className="py-8 text-center text-sm text-muted-foreground">All {total} quotes loaded</p>
+              ) : null}
+            </div>
           </>
         )}
       </div>
 
-      <MobileBottomFabs
-        app={quotesApp}
-        centerContent={
-          <button
-            type="button"
-            onClick={addQuote}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground"
-          >
-            <Plus className="h-4 w-4 text-rose-600 dark:text-rose-400" />
-            New quote
-          </button>
-        }
-      />
+      <NewItemDialog target="quote" open={adding} onOpenChange={setAdding} />
     </>
   );
 }

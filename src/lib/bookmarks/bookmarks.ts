@@ -35,6 +35,9 @@ export interface Bookmark {
   sortRank: string;
 }
 
+/** The site a bookmark is on, for showing. */
+export const bookmarkHost = ({ url }: { url: string }) => (getLinkHost(url) ?? url).replace(/^www\./, "");
+
 /** Shape stored in `blocks.content` for a bookmark block. */
 interface BookmarkContent {
   url: string;

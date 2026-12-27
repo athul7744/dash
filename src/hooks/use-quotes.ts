@@ -14,8 +14,8 @@ export function useQuotes(): { quotes: Quote[]; isLoading: boolean } {
   return { quotes: items, isLoading };
 }
 
-/** A `limit`-sized window of quotes plus the total, for infinite scroll. */
+/** A `limit`-sized window of quotes, the newest first, plus the total, for infinite scroll. */
 export function useQuotesPage(limit: number): { quotes: Quote[]; total: number; isLoading: boolean } {
-  const { items, total, isLoading } = useSystemPageBlocksPaged("quote", QUOTES_KEY, QUOTE_BLOCK_TYPE, toQuote, { limit });
+  const { items, total, isLoading } = useSystemPageBlocksPaged("quote", QUOTES_KEY, QUOTE_BLOCK_TYPE, toQuote, { limit, newestFirst: true });
   return { quotes: items, total, isLoading };
 }

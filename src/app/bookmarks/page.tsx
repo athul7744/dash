@@ -1,29 +1,42 @@
 "use client";
 
-import { useDeferredValue, useMemo, useRef, useState } from "react";
-import { Bookmark as BookmarkIcon, Loader2, Plus, Search, X } from "lucide-react";
+import { useDeferredValue, useMemo, useState } from "react";
+import { Loader2, Plus, Search, X } from "lucide-react";
 
-import { AppHeader } from "@/components/AppHeader";
+import { AppHeader, PhoneTitleRow } from "@/components/AppHeader";
+import { NewItemDialog } from "@/components/capture/NewItemDialog";
 import { CollectionHeading } from "@/components/CollectionHeading";
+import { Button } from "@/components/ui/button";
 import { TagFilterButton } from "@/components/tags/TagFilterButton";
-import { MobileBottomFabs } from "@/components/MobileBottomFabs";
+import { EmptyState } from "@/components/shell/EmptyState";
+import { LoadMoreSentinel } from "@/components/shell/LoadMoreSentinel";
+import { HeroPanel } from "@/components/shell/HeroPanel";
+import { BOOKMARKS_DRIFT, BOOKMARKS_HERO_HEIGHT } from "@/components/bookmarks/hero";
 import { BookmarkCard } from "@/components/bookmarks/BookmarkCard";
+import { BookmarkLine, BookmarkTile } from "@/components/bookmarks/BookmarkCompact";
+import { BOOKMARK_VIEW_CLASS, BOOKMARK_VIEWS, useBookmarkView } from "@/components/bookmarks/view";
+import { ViewSwitch } from "@/components/shell/ViewSwitch";
 import { DashboardBookmarks } from "@/components/dashboard/DashboardBookmarks";
 import { BookmarksLoadingSkeleton } from "@/components/skeletons/BookmarksLoadingSkeleton";
 import { useBookmarksPage, useBookmarkFacets, useBookmarkSearch } from "@/hooks/use-bookmarks";
-import { useInfiniteScroll } from "@/hooks/use-infinite-scroll";
 import { useEntityTags } from "@/hooks/use-entity-tags";
 import { useEntityImages } from "@/hooks/use-entity-image";
 import { useSearchIndexReady } from "@/hooks/use-search-index";
 import { useNewItemParam } from "@/hooks/use-new-item-param";
 import { createBookmark } from "@/lib/bookmarks/bookmarks";
 import { refreshBookmarkTitle } from "@/lib/bookmarks/fetch-metadata";
-import { getApp, HEADER_ACTION_BASE } from "@/lib/shared/apps";
-import { cn } from "@/lib/shared/utils";
+import { getApp } from "@/lib/shared/apps";
 import { useAllTags } from "@/hooks/use-tags";
 
 const bookmarksApp = getApp("bookmarks");
 const PAGE_SIZE = 24;
+
+/** Each view's item, and the wrapper that keeps an off-screen one from costing layout or paint. */
+const ITEMS = {
+  cards: { Item: BookmarkCard, className: "mb-3 break-inside-avoid [content-visibility:auto] [contain-intrinsic-size:auto_110px]" },
+  list: { Item: BookmarkLine, className: "[content-visibility:auto] [contain-intrinsic-size:auto_48px]" },
+  tiles: { Item: BookmarkTile, className: "min-w-0 [content-visibility:auto] [contain-intrinsic-size:auto_190px]" },
+};
 
 /**
  * A single-token URL test for the omni-field: a scheme, a `www.`, or a
@@ -42,7 +55,9 @@ export default function BookmarksPage() {
   const [filterTagIds, setFilterTagIds] = useState<string[]>([]);
   // Ids of freshly-added bookmarks whose metadata fetch is still in flight.
   const [fetchingIds, setFetchingIds] = useState<string[]>([]);
-  const inputRef = useRef<HTMLInputElement | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [view, setView] = useBookmarkView();
+  const { Item, className: itemClass } = ITEMS[view];
 
   const trimmed = query.trim();
   const urlToAdd = looksLikeUrl(trimmed) ? trimmed : null;
@@ -81,7 +96,6 @@ export default function BookmarksPage() {
   const resultsLoading = searching && search.isLoading;
 
   const hasMore = bookmarks.length < matchTotal;
-  const sentinelRef = useInfiniteScroll(() => setLoadedCount((n) => n + PAGE_SIZE), hasMore && !resultsLoading);
 
   // Tags for the visible cards, batched into one query (entity_tags).
   const bookmarkIds = useMemo(() => bookmarks.map((b) => b.id), [bookmarks]);
@@ -99,38 +113,50 @@ export default function BookmarksPage() {
     );
   };
 
-  const focusInput = () => inputRef.current?.focus();
+  const openAdd = () => setAdding(true);
 
-  // Command-palette "New bookmark" (?new=1) focuses the add field on arrival.
-  useNewItemParam(focusInput, !browse.isLoading);
+  // Command-palette "New bookmark" (?new=1).
+  useNewItemParam(openAdd, !browse.isLoading);
 
   // Tags that are actually used (across all bookmarks), for a compact filter row.
   const usedTags = useMemo(() => allTags.filter((t) => usedTagIds.has(t.id)), [allTags, usedTagIds]);
 
-
-  // One field does both jobs, and carries the tag filter inside its own chrome —
-  // a filter is part of searching, not a second control beside it. `withTagFilter`
-  // keeps it out of the empty state, where there is nothing to filter yet.
+  // One field does both jobs, with the tag filter beside it. `withTagFilter` keeps
+  // the filter out of the empty state, where there is nothing to filter yet.
   const omniField = (withTagFilter = false) => (
-    <div className="mx-auto flex w-full max-w-xl items-center gap-2.5 rounded-full border border-border/65 bg-card/60 py-2.5 pl-4 pr-1.5 transition-colors focus-within:border-border">
-      {urlToAdd ? (
-        <Plus className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" />
-      ) : (
-        <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
-      )}
-      <input
-        ref={inputRef}
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && urlToAdd) {
-            e.preventDefault();
-            void addBookmark();
-          }
-        }}
-        placeholder="Search or paste a link…"
-        className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/50"
-      />
+    <div className="mx-auto flex w-full items-center gap-2.5 sm:max-w-xl">
+      <div className="flex h-12 min-w-0 flex-1 items-center gap-3 rounded-full border border-input bg-field pr-1.5 pl-[18px] transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
+        {urlToAdd ? (
+          <Plus className="size-[18px] shrink-0 text-app" aria-hidden />
+        ) : (
+          <Search className="size-[18px] shrink-0 text-muted-foreground" aria-hidden />
+        )}
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && urlToAdd) {
+              e.preventDefault();
+              void addBookmark();
+            }
+          }}
+          placeholder="Search or paste a link…"
+          aria-label="Search or paste a link"
+          className="h-full min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground"
+        />
+        {urlToAdd ? (
+          <Button onClick={() => void addBookmark()} className="h-9 max-sm:h-9">Add</Button>
+        ) : query ? (
+          <button
+            type="button"
+            onClick={() => setQuery("")}
+            aria-label="Clear"
+            className="relative grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground outline-none transition-colors after:absolute after:-inset-1 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="size-4" aria-hidden />
+          </button>
+        ) : null}
+      </div>
       {/* Hidden while a link is pasted: the field is then an add action, not a search. */}
       {withTagFilter && usedTags.length > 0 && !urlToAdd ? (
         <TagFilterButton
@@ -138,28 +164,8 @@ export default function BookmarksPage() {
           onChange={setFilterTagIds}
           summary="tag"
           tagColor
-          variant="inline"
-          size="md"
-          className="h-7 -my-1"
+          className="h-12 min-w-12 rounded-full px-3.5 sm:h-12 sm:px-4"
         />
-      ) : null}
-      {urlToAdd ? (
-        <button
-          type="button"
-          onClick={() => void addBookmark()}
-          className="inline-flex shrink-0 items-center rounded-full bg-sky-600 px-3 py-1 text-xs font-medium text-white transition-opacity hover:opacity-90 dark:bg-sky-500"
-        >
-          Add
-        </button>
-      ) : query ? (
-        <button
-          type="button"
-          onClick={() => setQuery("")}
-          aria-label="Clear"
-          className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-        >
-          <X className="h-3.5 w-3.5" />
-        </button>
       ) : null}
     </div>
   );
@@ -172,95 +178,71 @@ export default function BookmarksPage() {
     <>
       <AppHeader
         app={bookmarksApp}
-        actions={
-          <button
-            type="button"
-            onClick={focusInput}
-            className={cn(HEADER_ACTION_BASE, bookmarksApp.accent.hoverText)}
-          >
-            <Plus className="h-4 w-4" />
-            New bookmark
-          </button>
-        }
+        mainAction={{ label: "New bookmark", onClick: openAdd }}
+        phoneTitle={grandTotal === 0 ? "bar" : "none"}
       />
 
-      <div className="skeleton-settle-in mx-auto max-w-7xl px-[var(--app-gutter-x)] py-8 pb-40">
+      <div className="skeleton-settle-in pb-[var(--mobile-bottom-fab-clearance)] sm:pb-15">
         {grandTotal === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-4 py-24 text-center">
-            <div className="rounded-2xl bg-sky-500/10 p-3 dark:bg-sky-500/20">
-              <BookmarkIcon className="h-6 w-6 text-sky-600 dark:text-sky-400" />
-            </div>
-            <div className="space-y-1">
-              <p className="font-serif text-lg text-foreground">No bookmarks yet</p>
-              <p className="max-w-xs text-sm text-muted-foreground">
-                Save links worth returning to. One resurfaces on your dashboard each day.
-              </p>
-            </div>
-            <div className="w-full max-w-sm">{omniField()}</div>
+          <div className="mx-auto max-w-7xl px-[var(--app-gutter-x)] pt-6">
+            <EmptyState action={<div className="w-full max-w-sm">{omniField()}</div>}>
+              No bookmarks yet. Save links worth returning to, and one comes back on Dash each day.
+            </EmptyState>
           </div>
         ) : (
           <>
-            <DashboardBookmarks variant="hero" showAllLink={false} />
+            <HeroPanel app="bookmarks" drift={BOOKMARKS_DRIFT} titleRow={<PhoneTitleRow app={bookmarksApp} />}>
+              <div className={BOOKMARKS_HERO_HEIGHT}>
+                <DashboardBookmarks variant="hero" />
+              </div>
+            </HeroPanel>
 
-            {/* Section break: the collection reads as a distinct zone from the daily hero. */}
-            <CollectionHeading label="All bookmarks" count={grandTotal} className="mt-12 mb-6 sm:mt-16" />
+            <div className="mx-auto max-w-7xl px-[var(--app-gutter-x)] pt-[18px] sm:pt-7.5">
+              <div className="mb-[22px] sm:mb-7.5">{omniField(true)}</div>
 
-            <div className="mb-8">
-              {omniField(true)}
-            </div>
+              <CollectionHeading
+                label="All bookmarks"
+                count={grandTotal}
+                action={<ViewSwitch label="Bookmarks layout" options={BOOKMARK_VIEWS} value={view} onChange={setView} />}
+                className="mb-3"
+              />
 
-            {matchTotal === 0 ? (
-              resultsLoading ? (
-                <div className="flex justify-center py-16">
-                  <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-                </div>
-              ) : (
-                <p className="py-16 text-center text-sm text-muted-foreground">No bookmarks match.</p>
-              )
-            ) : (
-              <>
-                {/* content-visibility keeps off-screen cards from costing layout/paint. */}
-                <div className="columns-1 gap-5 md:columns-2 lg:columns-3">
-                  {bookmarks.map((bookmark) => (
-                    <div key={bookmark.id} className="mb-5 break-inside-avoid [content-visibility:auto] [contain-intrinsic-size:auto_200px]">
-                      <BookmarkCard
-                        bookmark={bookmark}
-                        loading={fetchingIds.includes(bookmark.id)}
-                        allTags={allTags}
-                        tagIds={bookmarkTags.get(bookmark.id) ?? []}
-                        image={bookmarkImages.get(bookmark.id) ?? null}
-                      />
-                    </div>
-                  ))}
-                </div>
-
-                {hasMore ? (
-                  <div ref={sentinelRef} className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Loading more…
+              {matchTotal === 0 ? (
+                resultsLoading ? (
+                  <div className="flex justify-center py-16">
+                    <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Searching" />
                   </div>
-                ) : matchTotal > PAGE_SIZE ? (
-                  <div className="py-8 text-center text-xs text-muted-foreground/70">All {matchTotal} bookmarks loaded</div>
-                ) : null}
-              </>
-            )}
+                ) : (
+                  <EmptyState>No bookmarks match.</EmptyState>
+                )
+              ) : (
+                <>
+                  <div className={BOOKMARK_VIEW_CLASS[view]}>
+                    {bookmarks.map((bookmark) => (
+                      <div key={bookmark.id} className={itemClass}>
+                        <Item
+                          bookmark={bookmark}
+                          loading={fetchingIds.includes(bookmark.id)}
+                          tagIds={bookmarkTags.get(bookmark.id) ?? []}
+                          image={bookmarkImages.get(bookmark.id) ?? null}
+                        />
+                      </div>
+                    ))}
+                  </div>
+
+                  {hasMore ? (
+                    <LoadMoreSentinel loaded={bookmarks.length} busy={resultsLoading} onLoadMore={() => setLoadedCount((n) => n + PAGE_SIZE)} />
+                  ) : matchTotal > PAGE_SIZE ? (
+                    <p className="py-8 text-center text-sm text-muted-foreground">All {matchTotal} bookmarks loaded</p>
+                  ) : null}
+                </>
+              )}
+            </div>
           </>
         )}
       </div>
 
-      <MobileBottomFabs
-        app={bookmarksApp}
-        centerContent={
-          <button
-            type="button"
-            onClick={focusInput}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground"
-          >
-            <Plus className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-            New bookmark
-          </button>
-        }
-      />
+      <NewItemDialog target="bookmark" open={adding} onOpenChange={setAdding} />
     </>
   );
 }

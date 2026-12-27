@@ -26,7 +26,7 @@ export function useBookmarks(): { bookmarks: Bookmark[]; isLoading: boolean } {
 }
 
 /**
- * A `limit`-sized window of bookmarks (for infinite scroll), filtered in SQL by
+ * A `limit`-sized window of bookmarks, the newest first (for infinite scroll), filtered in SQL by
  * any selected `tagIds` (match one) and a `search` term (title/note/url), so the
  * filter runs before the LIMIT rather than on an already-truncated window.
  */
@@ -53,6 +53,7 @@ export function useBookmarksPage(opts: { limit: number; tagIds: string[]; search
 
   const { items, total, isLoading } = useSystemPageBlocksPaged("bookmark", BOOKMARKS_KEY, BOOKMARK_BLOCK_TYPE, toBookmark, {
     limit: opts.limit,
+    newestFirst: true,
     where: conds.length ? conds.join(" AND ") : undefined,
     whereArgs: args,
   });

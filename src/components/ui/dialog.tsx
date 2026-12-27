@@ -5,6 +5,7 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 
 import { cn } from "@/lib/shared/utils"
 import { Button } from "@/components/ui/button"
+import { SHEET_CLASS, SHEET_MOTION_CLASS, SheetHandle } from "@/components/ui/sheet-handle"
 import { XIcon } from "lucide-react"
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
@@ -31,7 +32,7 @@ function DialogOverlay({
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 isolate z-50 bg-black/10 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+        "fixed inset-0 isolate z-50 bg-black/40 duration-200 dark:bg-black/70 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
         className
       )}
       {...props}
@@ -45,12 +46,15 @@ function DialogContent({
   showCloseButton = true,
   overlayClassName,
   disableDefaultAnimation = false,
+  sheet = true,
   initialFocus,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
   overlayClassName?: string
   disableDefaultAnimation?: boolean
+  /** On a phone, open as a sheet from the bottom edge. Off for a popup that anchors itself. */
+  sheet?: boolean
 }) {
   const defaultInitialFocus = React.useCallback((openType: string) => {
     if (openType === "touch") {
@@ -69,12 +73,15 @@ function DialogContent({
         data-slot="dialog-content"
         initialFocus={resolvedInitialFocus}
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm",
+          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-[28px] bg-popover p-6 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm",
           disableDefaultAnimation ? null : "data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          sheet && SHEET_CLASS,
+          sheet && !disableDefaultAnimation && SHEET_MOTION_CLASS,
           className
         )}
         {...props}
       >
+        {sheet ? <DialogPrimitive.Close nativeButton={false} render={<SheetHandle />} /> : null}
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close
@@ -82,7 +89,7 @@ function DialogContent({
             render={
               <Button
                 variant="ghost"
-                className="absolute top-2 right-2"
+                className="absolute top-3 right-3 rounded-full text-muted-foreground sm:top-4 sm:right-4"
                 size="icon-sm"
               />
             }
@@ -119,7 +126,7 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 sm:flex-row sm:justify-end",
+        "flex flex-col-reverse gap-2 pt-1 max-sm:[&>[data-slot=button]]:h-[52px] max-sm:[&>[data-slot=button]]:text-base sm:flex-row sm:justify-end",
         className
       )}
       {...props}
@@ -134,12 +141,20 @@ function DialogFooter({
   )
 }
 
-function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
+function DialogTitle({
+  className,
+  dot = true,
+  ...props
+}: DialogPrimitive.Title.Props & {
+  /** End the title in the app's coloured dot. Off for a title that is a question. */
+  dot?: boolean
+}) {
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
       className={cn(
-        "font-heading text-base leading-none font-medium",
+        "pr-9 font-heading text-[26px] leading-[1.1] font-bold tracking-tight sm:text-2xl",
+        dot && "app-dot",
         className
       )}
       {...props}

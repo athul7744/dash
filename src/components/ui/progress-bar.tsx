@@ -33,7 +33,7 @@ export function ProgressBar({
       title={`${label} ${done}/${total}`}
     >
       <div
-        className={cn("h-full bg-violet-500 transition-[width] duration-300 ease-out dark:bg-violet-400", barClassName)}
+        className={cn("h-full bg-app transition-[width] duration-300 ease-out", barClassName)}
         style={{ width: `${pct}%` }}
       />
     </div>

@@ -60,8 +60,9 @@ function CommandDialog({
         <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
       <DialogContent
+        sheet={false}
         className={cn(
-          "top-1/3 translate-y-0 overflow-hidden rounded-xl! p-0",
+          "top-1/3 translate-y-0 overflow-hidden rounded-3xl! p-0",
           className
         )}
         style={style}
@@ -77,16 +78,14 @@ function CommandDialog({
 
 function CommandInput({
   className,
-  leadingSlot,
   ...props
-}: React.ComponentProps<typeof CommandPrimitive.Input> & { leadingSlot?: React.ReactNode }) {
+}: React.ComponentProps<typeof CommandPrimitive.Input>) {
   return (
     <div data-slot="command-input-wrapper" className="p-1 pb-0">
-      <InputGroup className="h-8! rounded-lg! border-input/30 bg-[var(--field-surface)] shadow-none! *:data-[slot=input-group-addon]:pl-2!">
+      <InputGroup className="h-11! rounded-full! border-input/60 bg-[var(--field-surface)] shadow-none! *:data-[slot=input-group-addon]:pl-4!">
         <InputGroupAddon>
           <SearchIcon className="size-4 shrink-0 opacity-50" />
         </InputGroupAddon>
-        {leadingSlot ? <InputGroupAddon className="pr-0 pl-1!">{leadingSlot}</InputGroupAddon> : null}
         <CommandPrimitive.Input
           data-slot="command-input"
           className={cn(
@@ -186,7 +185,7 @@ function CommandShortcut({
     <span
       data-slot="command-shortcut"
       className={cn(
-        "ml-auto text-xs tracking-widest text-muted-foreground group-data-selected/command-item:text-foreground",
+        "ml-auto text-xs text-muted-foreground group-data-selected/command-item:text-foreground",
         className
       )}
       {...props}

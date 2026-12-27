@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { COLOR_HEX } from "@/components/tracker/widgets/types";
-import { ITEM_COLORS, ITEM_COLOR_PALETTE, itemColor } from "@/lib/shared/item-colors";
+import { ITEM_COLORS, ITEM_COLOR_PALETTE, itemColor, itemFill } from "@/lib/shared/item-colors";
 import { getTagColorClasses, getTagDotClass, tagColors, TAG_COLORS } from "@/lib/tasks/colors";
 import { ACTIVITY_CELL_CLASSES, ACTIVITY_COLORS, getActivityDotClass } from "@/lib/tracker/activities";
 import { MOOD_COLORS } from "@/lib/tracker/moods";
@@ -43,12 +43,24 @@ describe("assignable item colors", () => {
     expect(tagColors(["t2", "t3"], tags, 1)).toEqual(["rose"]);
   });
 
-  it("keeps light labels on opaque dark cells and dark-theme pastels on deeper fills", () => {
-    for (const color of ["olive", "purple", "slate", "zinc", "stone", "gray"] as const) {
-      expect(itemColor(color).cell).toMatch(/bg-\S+-[67]00(?:\s|$)/);
+  it("draws a year's moods lighter than a labelled cell", () => {
+    expect(itemColor("yellow").day).toBe("bg-yellow-300/80 dark:bg-yellow-700/70");
+    for (const color of ITEM_COLORS) {
+      expect(itemColor(color).day).toMatch(/^bg-/);
+      expect(itemColor(color).day).not.toBe(itemColor(color).cell.split(" ")[0]);
     }
-    for (const color of ["yellow", "green", "cyan"] as const) {
-      expect(itemColor(color).cell).toContain(`dark:bg-${color}-700/70`);
+  });
+
+  it("fills every cell with one opaque shade under white text, the same in both themes", () => {
+    for (const color of ITEM_COLORS) {
+      // Joined hours sit edge to edge, so a translucent fill would show seams.
+      expect(itemColor(color).cell).toMatch(/^bg-(?:[a-z]+-[678]00|\[#[0-9a-f]{6}\]) text-white$/);
     }
+  });
+
+  it("gives a shape the same fill its cell has", () => {
+    expect(itemFill("amber")).toBe("var(--color-amber-700)");
+    expect(itemFill("blush")).toBe("#9d4661");
+    expect(itemFill(undefined)).toBe(itemFill("slate"));
   });
 });

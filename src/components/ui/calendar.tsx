@@ -15,7 +15,7 @@ import { ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, XIcon } from "lucid
 
 /**
  * Quick picks offered under the grid. Picking a date off a calendar is three
- * clicks (open, page if needed, aim at a 28px cell) for what is almost always
+ * clicks (open, page if needed, aim at one cell) for what is almost always
  * one of these; the row is part of `Calendar` so every surface that selects a
  * single date gets it, not just the ones that remembered to add it.
  */
@@ -85,8 +85,8 @@ function Calendar({
             aria-pressed={isActive}
             onClick={() => onSelect(value)}
             className={cn(
-              "whitespace-nowrap rounded-md px-1 py-0.5 text-[11px] leading-4 font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-              isActive && "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary"
+              "whitespace-nowrap rounded-full px-2 py-1 text-xs leading-4 font-medium text-muted-foreground transition-colors max-sm:h-11 max-sm:px-3 max-sm:text-sm hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+              isActive && "bg-app-tint text-app hover:bg-app-tint hover:text-app"
             )}
           >
             {preset.label}
@@ -99,9 +99,9 @@ function Calendar({
           aria-label="Clear date"
           title="Clear date"
           onClick={() => onSelect(undefined)}
-          className="flex shrink-0 items-center justify-center rounded-md p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="flex shrink-0 items-center justify-center rounded-full p-1.5 text-muted-foreground transition-colors max-sm:size-11 hover:bg-muted hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
-          <XIcon className="size-3" />
+          <XIcon className="size-3.5" />
         </button>
       ) : null}
     </div>
@@ -111,7 +111,7 @@ function Calendar({
     <DayPicker
       showOutsideDays={showOutsideDays}
       className={cn(
-        "group/calendar bg-background p-2 [--cell-radius:var(--radius-md)] [--cell-size:--spacing(7)] in-data-[slot=card-content]:bg-transparent in-data-[slot=popover-content]:bg-transparent",
+        "group/calendar bg-background p-2 [--cell-radius:12px] [--cell-size:--spacing(8)] max-sm:[--cell-size:--spacing(11)] in-data-[slot=card-content]:bg-transparent in-data-[slot=popover-content]:bg-transparent",
         String.raw`rtl:**:[.rdp-button\_next>svg]:rotate-180`,
         String.raw`rtl:**:[.rdp-button\_previous>svg]:rotate-180`,
         className
@@ -176,7 +176,7 @@ function Calendar({
           "flex-1 rounded-(--cell-radius) text-[0.8rem] font-normal text-muted-foreground select-none",
           defaultClassNames.weekday
         ),
-        week: cn("mt-2 flex w-full", defaultClassNames.week),
+        week: cn("mt-1 flex w-full max-sm:mt-0", defaultClassNames.week),
         week_number_header: cn(
           "w-(--cell-size) select-none",
           defaultClassNames.week_number_header
@@ -202,7 +202,7 @@ function Calendar({
           defaultClassNames.range_end
         ),
         today: cn(
-          "rounded-(--cell-radius) bg-primary/10 text-primary ring-1 ring-inset ring-primary/60 data-[selected=true]:rounded-none",
+          "rounded-(--cell-radius) bg-app-tint text-app ring-1 ring-inset ring-app/60 data-[selected=true]:rounded-none",
           defaultClassNames.today
         ),
         outside: cn(
@@ -293,7 +293,7 @@ function CalendarDayButton({
       data-range-middle={modifiers.range_middle}
       data-today={modifiers.today}
       className={cn(
-        "data-[today=true]:font-semibold relative isolate z-10 flex aspect-square size-auto w-full min-w-(--cell-size) flex-col gap-1 border-0 leading-none font-normal group-data-[focused=true]/day:relative group-data-[focused=true]/day:z-10 group-data-[focused=true]/day:border-ring group-data-[focused=true]/day:ring-[3px] group-data-[focused=true]/day:ring-ring/50 data-[range-end=true]:rounded-(--cell-radius) data-[range-end=true]:rounded-r-(--cell-radius) data-[range-end=true]:bg-primary data-[range-end=true]:text-primary-foreground data-[range-middle=true]:rounded-none data-[range-middle=true]:bg-muted data-[range-middle=true]:text-foreground data-[range-start=true]:rounded-(--cell-radius) data-[range-start=true]:rounded-l-(--cell-radius) data-[range-start=true]:bg-primary data-[range-start=true]:text-primary-foreground data-[selected-single=true]:bg-primary data-[selected-single=true]:text-primary-foreground dark:hover:text-foreground [&>span]:text-xs [&>span]:opacity-70",
+        "data-[today=true]:font-semibold relative isolate z-10 flex aspect-square size-auto w-full min-w-(--cell-size) flex-col gap-1 border-0 leading-none font-normal group-data-[focused=true]/day:relative group-data-[focused=true]/day:z-10 group-data-[focused=true]/day:border-ring group-data-[focused=true]/day:ring-[3px] group-data-[focused=true]/day:ring-ring/50 data-[range-end=true]:rounded-(--cell-radius) data-[range-end=true]:rounded-r-(--cell-radius) data-[range-end=true]:bg-app data-[range-end=true]:text-on-app data-[range-middle=true]:rounded-none data-[range-middle=true]:bg-muted data-[range-middle=true]:text-foreground data-[range-start=true]:rounded-(--cell-radius) data-[range-start=true]:rounded-l-(--cell-radius) data-[range-start=true]:bg-app data-[range-start=true]:text-on-app rounded-(--cell-radius) data-[selected-single=true]:bg-app data-[selected-single=true]:text-on-app dark:hover:text-foreground [&>span]:text-xs [&>span]:opacity-70",
         defaultClassNames.day,
         className
       )}

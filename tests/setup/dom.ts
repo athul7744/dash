@@ -49,3 +49,19 @@ if (typeof globalThis.IntersectionObserver === "undefined") {
     thresholds = [];
   } as unknown as typeof IntersectionObserver;
 }
+
+// jsdom has no PointerEvent, so a fired pointer event would arrive without its
+// coordinates and every drag would measure NaN.
+if (typeof globalThis.PointerEvent === "undefined") {
+  globalThis.PointerEvent = class extends MouseEvent {
+    readonly pointerId: number;
+    readonly pointerType: string;
+    readonly isPrimary: boolean | undefined;
+    constructor(type: string, init: PointerEventInit = {}) {
+      super(type, init);
+      this.pointerId = init.pointerId ?? 1;
+      this.pointerType = init.pointerType ?? "mouse";
+      this.isPrimary = init.isPrimary;
+    }
+  } as unknown as typeof PointerEvent;
+}

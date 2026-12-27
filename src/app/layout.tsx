@@ -1,12 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Lora, Fraunces, Hanken_Grotesk, Bricolage_Grotesque, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { DRIFT_STORAGE_KEY } from "@/lib/shared/drift";
 import { ThemeProvider } from "@/components/theme-provider";
 import { PowerSyncProvider } from "@/components/powersync-provider";
 import { CaptureProvider } from "@/components/capture/CaptureProvider";
 import { AppUpdateWatcher } from "@/components/AppUpdateWatcher";
 import { FlushOnHide } from "@/components/FlushOnHide";
 import { CommandPaletteProvider } from "@/components/command/CommandPaletteProvider";
+import { KeyboardInset } from "@/components/shell/KeyboardInset";
 import { PreventZoom } from "@/components/PreventZoom";
 import { ToastProvider } from "@/components/toast/ToastProvider";
 import { Analytics } from "@vercel/analytics/next";
@@ -23,10 +25,11 @@ const bricolage = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-br
 // Monospace — fills the previously-dangling --font-geist-mono reference.
 const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono", display: "swap" });
 
-// Applied before paint so the chosen display font has no flash of the default.
+// Applied before paint so the chosen display font has no flash of the default,
+// and a background told to hold still never moves.
 // Targets <body> (where the --font-* vars live); the inline script is body's
 // first child, so document.body already exists when it runs.
-const DISPLAY_FONT_INIT = `try{var f=localStorage.getItem("display-font");if(f&&f!=="fraunces")document.body.setAttribute("data-display-font",f)}catch(e){}`;
+const BODY_PREFS_INIT = `try{var f=localStorage.getItem("display-font");if(f&&f!=="fraunces")document.body.setAttribute("data-display-font",f);if(localStorage.getItem("${DRIFT_STORAGE_KEY}")==="off")document.body.setAttribute("data-drift","off")}catch(e){}`;
 
 export const metadata: Metadata = {
   title: "Dash.",
@@ -50,8 +53,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#4f46e5" },
-    { media: "(prefers-color-scheme: dark)", color: "#6366f1" },
+    { media: "(prefers-color-scheme: light)", color: "#fafafa" },
+    { media: "(prefers-color-scheme: dark)", color: "#050506" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -71,8 +74,9 @@ export default function RootLayout({
         spellCheck={false}
         className={`${inter.variable} ${lora.variable} ${fraunces.variable} ${hanken.variable} ${bricolage.variable} ${geistMono.variable} font-sans min-h-screen flex flex-col antialiased bg-background text-foreground`}
       >
-        <script dangerouslySetInnerHTML={{ __html: DISPLAY_FONT_INIT }} />
+        <script dangerouslySetInnerHTML={{ __html: BODY_PREFS_INIT }} />
         <PreventZoom />
+        <KeyboardInset />
         <ThemeProvider
           attribute="class"
           defaultTheme="system"

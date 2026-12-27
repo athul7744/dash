@@ -6,6 +6,10 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --color-app: var(--app-accent);
+  --color-app-tint: var(--app-tint);
+  --color-on-app: var(--on-app);
+  --color-field: var(--field-surface);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
@@ -60,7 +64,13 @@
 
 :root {
   --app-gutter-x: 1rem;
-  --mobile-bottom-fab-clearance: calc(env(safe-area-inset-bottom, 0px) + 88px);
+  /* Phone chrome, measured up from the bottom edge: the app bar, then whatever
+     toasts are showing, then the main button. `--toast-lift` is set by
+     ToastProvider and is 0 while nothing is showing. */
+  --app-bar-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  --app-bar-top: calc(var(--app-bar-bottom) + 56px);
+  --main-button-bottom: calc(var(--app-bar-top) + 10px);
+  --mobile-bottom-fab-clearance: calc(var(--main-button-bottom) + 72px);
   /* Motion tokens — mirror src/lib/shared/motion.ts (the single source of truth). */
   --motion-duration-fast: 120ms;
   --motion-duration-base: 200ms;
@@ -68,24 +78,24 @@
   --motion-ease-standard: cubic-bezier(0.2, 0.9, 0.2, 1);
   --motion-ease-exit: cubic-bezier(0.4, 0, 1, 1);
   --motion-stagger-step: 24ms;
-  --background: oklch(0.985 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: var(--color-indigo-600);
+  --background: #fafafa;
+  --foreground: #0c0c0f;
+  --card: #ffffff;
+  --card-foreground: #0c0c0f;
+  --popover: #ffffff;
+  --popover-foreground: #0c0c0f;
+  --primary: #2f5be0;
   --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
+  --secondary: #ececf0;
   --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
+  --muted: #ececf0;
+  --muted-foreground: #5c5c68;
+  --accent: #e4e4e9;
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --field-surface: oklch(0.94 0.006 220);
+  --border: rgb(12 12 15 / 11%);
+  --input: rgb(12 12 15 / 18%);
+  --field-surface: #edf1f2;
   --ring: oklch(0.708 0 0);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
@@ -95,7 +105,7 @@
   --radius: 0.625rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: var(--color-indigo-600);
+  --sidebar-primary: #2f5be0;
   --sidebar-primary-foreground: oklch(0.985 0 0);
   --sidebar-accent: oklch(0.97 0 0);
   --sidebar-accent-foreground: oklch(0.205 0 0);
@@ -108,29 +118,29 @@
 
 @media (min-width: 768px) {
   :root {
-    --app-gutter-x: 2rem;
+    --app-gutter-x: 1.5rem;
   }
 }
 
 .dark {
-  --background: oklch(0.1 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.12 0 0);
+  --background: #050506;
+  --foreground: #fafafa;
+  --card: #121216;
   --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.14 0 0);
+  --popover: #17171b;
   --popover-foreground: oklch(0.985 0 0);
-  --primary: var(--color-indigo-500);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.18 0 0);
+  --primary: #7ea2ff;
+  --primary-foreground: #050506;
+  --secondary: #1b1b20;
   --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.16 0 0);
-  --muted-foreground: oklch(0.65 0 0);
-  --accent: oklch(0.18 0 0);
+  --muted: #1b1b20;
+  --muted-foreground: #a3a3ad;
+  --accent: #26262c;
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 8%);
-  --input: oklch(1 0 0 / 12%);
-  --field-surface: oklch(0.21 0.006 220);
+  --border: rgb(255 255 255 / 10%);
+  --input: rgb(255 255 255 / 20%);
+  --field-surface: #171c1e;
   --ring: oklch(0.556 0 0);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
@@ -139,13 +149,95 @@
   --chart-5: oklch(0.269 0 0);
   --sidebar: oklch(0.205 0 0);
   --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: var(--color-indigo-500);
+  --sidebar-primary: #7ea2ff;
   --sidebar-primary-foreground: oklch(0.985 0 0);
   --sidebar-accent: oklch(0.269 0 0);
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
   --skeleton-sheen: oklch(0.24 0 0);
+}
+
+
+/* ── App accents ──
+   `data-app` names whose accent applies below it: `bg-app`, `text-app`,
+   `bg-app-tint` and `text-on-app` all read these. AppHeader stamps the current
+   app on <body>, so a dialog portalled out of the page still wears it; a tile
+   for another app's item sets its own. */
+:root {
+  --app-accent: #2f5be0;
+  --app-tint: #e4ebfd;
+  --on-app: #ffffff;
+}
+.dark {
+  --app-accent: #7ea2ff;
+  --app-tint: #131d3b;
+  --on-app: #050506;
+}
+[data-app="home"] { --app-accent: #2f5be0; --app-tint: #e4ebfd; }
+.dark [data-app="home"] { --app-accent: #7ea2ff; --app-tint: #131d3b; }
+[data-app="tasks"] { --app-accent: #2f5be0; --app-tint: #e4ebfd; }
+.dark [data-app="tasks"] { --app-accent: #7ea2ff; --app-tint: #131d3b; }
+[data-app="tracker"] { --app-accent: #0a766c; --app-tint: #d5f3ec; }
+.dark [data-app="tracker"] { --app-accent: #2dd4bf; --app-tint: #082c27; }
+[data-app="notes"] { --app-accent: #a55608; --app-tint: #fdeecb; }
+.dark [data-app="notes"] { --app-accent: #fbab2c; --app-tint: #31210a; }
+/* The journal is a note, but wears a yellow of its own wherever it is written. */
+[data-app="journal"] { --app-accent: #9e5e00; --app-tint: #fef3c2; }
+.dark [data-app="journal"] { --app-accent: #facc15; --app-tint: #2e2607; }
+[data-app="quotes"] { --app-accent: #cb1a41; --app-tint: #fde5e6; }
+.dark [data-app="quotes"] { --app-accent: #fb7185; --app-tint: #3a1219; }
+[data-app="bookmarks"] { --app-accent: #026fa7; --app-tint: #daeffb; }
+.dark [data-app="bookmarks"] { --app-accent: #38bdf8; --app-tint: #0a2738; }
+[data-app="events"] { --app-accent: #9d33cf; --app-tint: #f6e6fb; }
+.dark [data-app="events"] { --app-accent: #d694ff; --app-tint: #2c1838; }
+[data-app="day"] { --app-accent: #35791a; --app-tint: #e2f4d6; }
+.dark [data-app="day"] { --app-accent: #86dc5a; --app-tint: #152b12; }
+[data-app="year"] { --app-accent: #c02679; --app-tint: #fde4f0; }
+.dark [data-app="year"] { --app-accent: #f97fbf; --app-tint: #381529; }
+[data-app="graph"] { --app-accent: #b94110; --app-tint: #fde7da; }
+.dark [data-app="graph"] { --app-accent: #ff8a4c; --app-tint: #381b0c; }
+[data-app="trash"] { --app-accent: #475569; --app-tint: #e7eaef; }
+.dark [data-app="trash"] { --app-accent: #94a3b8; --app-tint: #1b1f27; }
+[data-app="tags"] { --app-accent: #5c5c68; --app-tint: #ececf0; }
+.dark [data-app="tags"] { --app-accent: #a3a3ad; --app-tint: #1b1b20; }
+
+/* ── Texture and movement ── */
+
+/* Hatching means "nothing here": empty hours, empty lists, days still to come.
+   `--hatch` sets the line colour. */
+.hatch {
+  background-image: repeating-linear-gradient(135deg, var(--hatch, color-mix(in oklab, var(--foreground) 11%, transparent)) 0 1px, transparent 1px 8px);
+}
+
+/* A slow drift of three soft colours. Transform only, so it stays cheap on a
+   phone; the three durations share no small multiple, so it never visibly loops. */
+@keyframes driftA {
+  from { transform: translate3d(-22%, -12%, 0) scale(1); }
+  to { transform: translate3d(62%, 46%, 0) scale(1.35); }
+}
+@keyframes driftB {
+  from { transform: translate3d(26%, 34%, 0) scale(1.25); }
+  to { transform: translate3d(-68%, -24%, 0) scale(0.85); }
+}
+@keyframes driftC {
+  from { transform: translate3d(-24%, 22%, 0) scale(0.9); }
+  to { transform: translate3d(72%, -46%, 0) scale(1.3); }
+}
+.drift-blob { opacity: calc(var(--drift-strength, 0.4) * 0.65); }
+.dark .drift-blob { opacity: var(--drift-strength, 0.4); }
+.drift-a { animation: driftA 9s ease-in-out infinite alternate; }
+.drift-b { animation: driftB 11s ease-in-out infinite alternate; }
+.drift-c { animation: driftC 14s ease-in-out infinite alternate; }
+body[data-drift="off"] .drift-blob { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .drift-blob { animation: none !important; }
+}
+
+/* A sheet's title ends in the app's dot, like the app's own name does. */
+.app-dot::after {
+  content: "." / "";
+  color: var(--app-accent);
 }
 
 /* ── Selectable display / heading font ──
@@ -285,17 +377,6 @@ body[data-display-font="bricolage"] {
 }
 
 /* Fade out for deleting elements */
-@keyframes fadeSlideOut {
-  from {
-    opacity: 1;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-}
-
 /* Gentle pulse for syncing indicator */
 @keyframes gentlePulse {
   0%, 100% { opacity: 1; }
@@ -327,14 +408,6 @@ body[data-display-font="bricolage"] {
 /* Utility classes — all timed via the shared motion tokens above. */
 .animate-fade-slide-in {
   animation: fadeSlideIn var(--motion-duration-slow) var(--motion-ease-standard) both;
-}
-
-.animate-fade-slide-in-soft {
-  animation: fadeSlideIn 0.42s cubic-bezier(0.16, 0.84, 0.24, 1) both;
-}
-
-.animate-fade-slide-out {
-  animation: fadeSlideOut var(--motion-duration-base) var(--motion-ease-exit) both;
 }
 
 .animate-gentle-pulse {
@@ -509,8 +582,8 @@ body[data-display-font="bricolage"] {
   align-items: center;
   gap: 0.125rem;
   padding: 0.25rem;
-  border-radius: 0.625rem;
-  border: 1px solid color-mix(in oklab, var(--color-border) 60%, transparent);
+  border-radius: 1.125rem;
+  border: 1px solid var(--color-border);
   background: var(--color-popover);
   box-shadow: 0 8px 24px -8px rgb(0 0 0 / 0.28);
   opacity: 0;
@@ -538,7 +611,7 @@ body[data-display-font="bricolage"] {
   padding: 0;
   border: 0;
   background: transparent;
-  border-radius: 0.375rem;
+  border-radius: 999px;
   font-size: 0.95rem;
   color: var(--color-muted-foreground);
   cursor: pointer;
@@ -552,6 +625,10 @@ body[data-display-font="bricolage"] {
 
 .note-link-ctl.is-copied {
   color: var(--color-emerald-600, #059669);
+}
+
+@media (max-width: 639px) {
+  .note-link-ctl { width: 2.75rem; height: 2.75rem; }
 }
 
 /* Edit form (shown when the pencil is clicked). */
@@ -835,7 +912,7 @@ body[data-display-font="bricolage"] {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   color: var(--color-muted-foreground);
 }
 
@@ -920,7 +997,7 @@ body[data-display-font="bricolage"] {
 }
 
 .ProseMirror {
-  --note-body-ink: color-mix(in oklab, #cdd6f4 24%, var(--color-foreground) 76%);
+  --note-body-ink: color-mix(in oklab, var(--color-foreground) 94%, var(--color-background));
   color: var(--note-body-ink);
 }
 
@@ -1049,7 +1126,8 @@ body[data-display-font="bricolage"] {
   border-color: color-mix(in oklab, currentColor 55%, transparent);
 }
 .note-task-line.is-checked .note-task-checkbox {
-  background: var(--color-primary, oklch(0.6 0.15 250));
+  /* Green is "done" in every app. */
+  background-color: var(--color-emerald-600);
   border-color: transparent;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
   background-size: 0.8rem;
@@ -1119,6 +1197,54 @@ body[data-display-font="bricolage"] {
   font-family: var(--font-heading), Georgia, serif;
 }
 
+/* An open note, as against the journal: larger text, set flush with the title,
+   with the block grips hanging in the page's margin. */
+.note-sheet .ProseMirror {
+  padding-left: 0;
+}
+.note-sheet .ProseMirror p,
+.note-sheet .ProseMirror li {
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+.note-sheet .note-block { --note-first-line: 1.8rem; }
+.note-sheet .note-block:has(> .note-block-content > h1) { --note-first-line: 2.1rem; margin-top: 1.25rem; }
+.note-sheet .note-block:has(> .note-block-content > h2) { --note-first-line: 1.95rem; margin-top: 1.125rem; }
+.note-sheet .note-block:has(> .note-block-content > h3) { --note-first-line: 1.65rem; margin-top: 0.875rem; }
+.note-sheet .note-block:has(> .note-block-content > h4) { --note-first-line: 1.45rem; margin-top: 0.625rem; }
+.note-sheet .note-block:has(> .note-block-content > h5) { --note-first-line: 1.3rem; margin-top: 0.5rem; }
+.note-sheet .ProseMirror > .note-block:first-child { margin-top: 0; }
+.note-sheet .ProseMirror h1 { font-size: 1.75rem; }
+.note-sheet .ProseMirror h2 { font-size: 1.5625rem; }
+.note-sheet .ProseMirror h3 { font-size: 1.3125rem; }
+.note-sheet .ProseMirror h4 { font-size: 1.125rem; }
+.note-sheet .ProseMirror h5 { font-size: 1rem; }
+.note-sheet .ProseMirror :is(h1, h2, h3, h4, h5) {
+  --note-heading-bottom-space: 0.375rem;
+}
+.note-sheet .ProseMirror :is(h1, h2, h3, h4, h5)::after {
+  display: none;
+}
+.note-sheet .note-task-checkbox {
+  margin-top: 0.3rem;
+  height: 1.2rem;
+  width: 1.2rem;
+}
+.note-sheet .note-block:has(> .note-block-content > .note-task-line) > .note-block-grip {
+  top: 0.275rem;
+}
+.note-sheet .note-banner {
+  margin-bottom: 0;
+  border-radius: 18px;
+}
+/* The page's own margin is narrower on a phone, and the grip has to fit in it. */
+@media (max-width: 639px) {
+  .note-sheet .note-block-grip { left: -1.25rem; }
+}
+@media (min-width: 640px) {
+  .note-sheet .note-banner { height: 190px; border-radius: 22px; }
+}
+
 .ProseMirror h1,
 .ProseMirror h2,
 .ProseMirror h3,
@@ -1150,7 +1276,6 @@ body[data-display-font="bricolage"] {
   line-height: 1.25;
   font-weight: 700;
   letter-spacing: -0.02em;
-  --note-heading-accent: color-mix(in oklab, #f5e0dc 48%, var(--color-foreground));
   --note-heading-divider-opacity: 0.18;
   --note-heading-divider-gap: 11px;
 }
@@ -1160,7 +1285,6 @@ body[data-display-font="bricolage"] {
   line-height: 1.3;
   font-weight: 700;
   letter-spacing: -0.015em;
-  --note-heading-accent: color-mix(in oklab, #cba6f7 38%, var(--color-foreground));
   --note-heading-divider-opacity: 0.20;
   --note-heading-divider-gap: 10px;
 }
@@ -1169,7 +1293,6 @@ body[data-display-font="bricolage"] {
   font-size: 1.125rem;
   line-height: 1.35;
   font-weight: 600;
-  --note-heading-accent: color-mix(in oklab, #89b4fa 26%, var(--color-foreground));
   --note-heading-divider-opacity: 0.22;
   --note-heading-divider-gap: 8px;
 }
@@ -1178,7 +1301,6 @@ body[data-display-font="bricolage"] {
   font-size: 1rem;
   line-height: 1.4;
   font-weight: 600;
-  --note-heading-accent: color-mix(in oklab, #94e2d5 14%, var(--color-foreground));
   --note-heading-divider-opacity: 0.24;
   --note-heading-divider-gap: 7px;
 }
@@ -1187,7 +1309,6 @@ body[data-display-font="bricolage"] {
   font-size: 0.92rem;
   line-height: 1.45;
   font-weight: 600;
-  --note-heading-accent: color-mix(in oklab, #bac2de 20%, var(--color-muted-foreground));
   --note-heading-divider-opacity: 0.28;
   --note-heading-divider-gap: 6px;
 }
@@ -1257,7 +1378,7 @@ body[data-display-font="bricolage"] {
   background: transparent;
   color: color-mix(in oklab, var(--color-foreground) 56%, var(--color-background));
   font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   padding: 0.15rem 0.4rem;
   border-radius: 0.25rem;
   cursor: pointer;
@@ -1282,7 +1403,7 @@ body[data-display-font="bricolage"] {
   flex-direction: column;
   border: 1px solid color-mix(in oklab, var(--color-foreground) 14%, transparent);
   border-radius: 0.5rem;
-  background: color-mix(in oklab, var(--color-foreground) 4%, var(--color-background));
+  background: var(--color-popover);
   box-shadow: 0 4px 16px color-mix(in oklab, var(--color-foreground) 12%, transparent);
   overflow: hidden;
 }
@@ -1294,7 +1415,7 @@ body[data-display-font="bricolage"] {
   background: transparent;
   color: var(--color-foreground);
   font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   padding: 0.4rem 0.5rem;
   outline: none;
 }
@@ -1672,8 +1793,8 @@ body[data-display-font="bricolage"] {
   }
 
   .note-banner-controls button {
-    width: 2rem;
-    height: 2rem;
+    width: 2.5rem;
+    height: 2.5rem;
   }
 }
 

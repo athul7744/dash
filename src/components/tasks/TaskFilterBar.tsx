@@ -15,7 +15,7 @@ const STATE_PILLS = ["pending", "completed", "trashed"] as const;
 const PRIORITY_PILLS = ["low", "medium", "high", "urgent"] as const;
 
 const STATE_ACTIVE: Record<(typeof STATE_PILLS)[number], string> = {
-  pending: "bg-indigo-100 text-indigo-700 dark:bg-indigo-800 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-700",
+  pending: "bg-app text-on-app",
   completed: "bg-emerald-100 text-emerald-700 dark:bg-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-700",
   trashed: "bg-rose-100 text-rose-700 dark:bg-rose-800 dark:text-rose-200 border border-rose-200 dark:border-rose-700",
 };
@@ -27,7 +27,7 @@ const PRIORITY_ACTIVE: Record<(typeof PRIORITY_PILLS)[number], string> = {
   urgent: "bg-red-100 text-red-700 dark:bg-red-800 dark:text-red-200 border border-red-200 dark:border-red-700",
 };
 
-const PILL_BASE = "h-8 px-4 font-heading text-sm font-medium rounded-full transition-all capitalize shrink-0 flex items-center gap-1.5";
+const PILL_BASE = "relative h-[38px] px-[15px] font-heading text-[15px] leading-none font-semibold rounded-full transition-colors capitalize shrink-0 flex items-center gap-1.5 outline-none after:absolute after:inset-x-0 after:-inset-y-[3px] focus-visible:ring-2 focus-visible:ring-ring";
 const PILL_IDLE = "bg-muted text-muted-foreground hover:text-foreground hover:bg-accent border border-transparent";
 
 interface TaskFilterBarProps {
@@ -44,9 +44,9 @@ interface TaskFilterBarProps {
 
 /**
  * The tasks list's filter row: scrolling state/priority/tag pills, with the tag
- * filter and the sort menu pinned over the right edge. The pills scroll under a
- * divider and a shadow rather than carrying those two controls out of reach, and
- * the controls are square and ringed so they read as tools, not as more filters.
+ * filter and the sort menu held at the right edge, where scrolling can't carry
+ * them out of reach. Those two are square and ringed so they read as tools, not
+ * as more filters.
  */
 export function TaskFilterBar({
   filterStates,
@@ -111,14 +111,18 @@ export function TaskFilterBar({
   useScrollAffordance(scrollerRef, pills.length);
 
   return (
-    <div className="flex items-stretch gap-2">
+    <div className="-my-1.5 flex items-stretch sm:gap-4">
       <div
         ref={scrollerRef}
-        className="pill-scroller flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-1.5"
+        role="group"
+        aria-label="Filters"
+        className="pill-scroller flex min-w-0 flex-1 items-center gap-[7px] overflow-x-auto py-1.5 max-sm:-ml-4 max-sm:pr-3 max-sm:pl-4 sm:gap-2"
       >
         {pills.map((pill) => (
           <button
             key={pill.id}
+            type="button"
+            aria-pressed={pill.isActive}
             onClick={pill.onClick}
             className={cn(PILL_BASE, pill.isActive ? pill.activeClass : PILL_IDLE)}
           >
@@ -128,11 +132,9 @@ export function TaskFilterBar({
         ))}
       </div>
 
-      {/* A sibling, not an overlay: when the pair sat on top of the row the last
-          pills could be scrolled to the end and still end up underneath it, with
-          no further scroll left to bring them out. The scrolled edge is now a
-          fade on the row itself, which only appears when there is more to see. */}
-      <div className="relative flex shrink-0 items-center gap-2 border-l border-border bg-background py-1.5 pl-2">
+      {/* A sibling, not an overlay: on top of the row, the last pills would end up
+          underneath it with no further scroll left to bring them out. */}
+      <div className="flex shrink-0 items-center gap-[7px] bg-background py-1.5 max-sm:border-l max-sm:border-border max-sm:pl-[7px] sm:gap-2">
         <TagFilterButton selectedTagIds={filterTags} onChange={onFilterTagsChange} summary="count" />
 
         <TaskSortMenu sort={sort} onChange={onSortChange} />

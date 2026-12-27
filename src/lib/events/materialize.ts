@@ -5,17 +5,23 @@ import { getCurrentUserId } from "@/lib/shared/auth";
 import { SYSTEM_PAGE_NAMESPACE, systemPageId } from "@/lib/notes/system-pages";
 import { dueOccurrence } from "@/lib/events/schedule";
 import {
+  deleteOccurrence,
   logOccurrence,
   markLogged,
   markMaterialized,
+  restoreScheduleSlot,
   markTaskGenerated,
   parseEventContent,
   EVENT_BLOCK_TYPE,
   EVENTS_KEY,
   OCCURRENCE_BLOCK_TYPE,
   OCCURRENCE_SUBJECT_SQL,
+  type EventContent,
   type OccurrenceSource,
 } from "@/lib/events/events";
+import type { Task } from "@/lib/powersync/AppSchema";
+import { flushExecutes, flushUpdate } from "@/lib/shared/debounced-update";
+import { purgeEntity } from "@/lib/shared/trash";
 import { createTask } from "@/lib/tasks/create-task";
 
 /** An event's tag ids — membership lives in `entity_tags`, not `content.tags`. */
@@ -85,6 +91,88 @@ export function materializeDueEvents(): Promise<number> {
   return inFlight;
 }
 
+/** Deterministic, so a duplicate pass writes the same row and never logs twice. */
+const completionLogId = (subjectId: string, key: string) => uuidv5(`${subjectId}:log:${key}`, SYSTEM_PAGE_NAMESPACE);
+
+/** The id of the task step 2 below makes for an occurrence, the same on every device. */
+const scheduledTaskId = (eventId: string, key: string) => uuidv5(`${eventId}:${key}`, SYSTEM_PAGE_NAMESPACE);
+
+/** What step 2 below gives an occurrence's task, besides its due date. */
+const scheduledTaskFields = (thing: EventContent) => ({
+  title: thing.taskTitle.trim() || thing.title,
+  link: thing.taskLink.trim() || thing.link || null,
+  priority: thing.priority,
+});
+
+/**
+ * Call as a task is completed; the result undoes what the reconciler did about it,
+ * if it has run in between: the occurrence step 1 below logs, and the next task
+ * when step 2 has already made it. A log from an earlier completion stays.
+ *
+ * Once somebody has used that next task, the schedule has moved on for good, and
+ * the event is left as it is, log included.
+ */
+export async function trackCompletionLog(taskId: string): Promise<() => Promise<void>> {
+  const since = new Date().toISOString();
+  const rows = await db.getAll<{ id: string; content: string | null }>(
+    `SELECT id, content FROM blocks WHERE type = ? AND deleted_at IS NULL AND json_extract(content, '$.lastTaskId') = ?`,
+    [EVENT_BLOCK_TYPE, taskId],
+  );
+  const tracked = rows.map((row) => ({ id: row.id, before: parseEventContent(row.content) })).filter(({ before }) => before.lastMaterializedKey);
+
+  return async () => {
+    await inFlight?.catch(() => {});
+    for (const { id, before } of tracked) {
+      const { lastMaterializedKey: key, lastLoggedKey } = before;
+      const row = await db.getOptional<{ content: string | null }>(`SELECT content FROM blocks WHERE id = ? LIMIT 1`, [id]);
+      if (!row || !key) continue;
+      const now = parseEventContent(row.content);
+      const movedOn = now.lastTaskId !== taskId;
+      const nextTaskId = now.lastTaskId;
+
+      // The next task goes only when the scheduler made it since then and nobody has
+      // touched it, so that removing it loses nothing.
+      if (movedOn) {
+        const nextKey = now.lastMaterializedKey;
+        if (!nextTaskId || !nextKey || nextTaskId !== scheduledTaskId(id, nextKey)) continue;
+        // An edit still waiting to be saved counts as a touch.
+        await flushExecutes();
+        await flushUpdate(nextTaskId, "tasks");
+
+        const task = await db.getOptional<Task>(`SELECT * FROM tasks WHERE id = ? LIMIT 1`, [nextTaskId]);
+        if (!task || task.state !== "pending" || (task.created_at ?? "") < since) continue;
+        const made = scheduledTaskFields(now);
+        if (task.title !== made.title || (task.link ?? null) !== made.link || task.priority !== made.priority) continue;
+        // Due at local midnight, as made: another time that day is somebody's edit.
+        const [year, month, day] = nextKey.split("-").map(Number);
+        if (!task.due_date || new Date(task.due_date).getTime() !== new Date(year, month - 1, day).getTime()) continue;
+
+        const added = await db.getOptional<{ found: number }>(
+          `SELECT 1 AS found WHERE EXISTS (SELECT 1 FROM tasks WHERE parent_id = ?)
+             OR EXISTS (SELECT 1 FROM edges WHERE target_id = ?)
+             OR EXISTS (SELECT 1 FROM blocks WHERE type = ? AND ${OCCURRENCE_SUBJECT_SQL} = ?)`,
+          [nextTaskId, nextTaskId, OCCURRENCE_BLOCK_TYPE, nextTaskId],
+        );
+        if (added) continue;
+        const tags = await db.getAll<{ tag_id: string }>(`SELECT tag_id FROM entity_tags WHERE entity_id = ? AND entity_kind = 'task'`, [nextTaskId]);
+        if (tags.map((t) => t.tag_id).sort().join() !== (await eventTagIds(id)).sort().join()) continue;
+      }
+
+      if (key !== lastLoggedKey && now.lastLoggedKey === key) await deleteOccurrence(completionLogId(before.subjectId ?? id, key));
+      else if (!movedOn) continue;
+
+      await restoreScheduleSlot(id, {
+        lastTaskId: taskId,
+        lastMaterializedKey: key,
+        lastLoggedKey,
+        // Making a one-off's task retires the event.
+        ...(movedOn && now.schedule?.freq === "once" ? { active: before.active } : {}),
+      });
+      if (movedOn && nextTaskId) await purgeEntity("task", nextTaskId);
+    }
+  };
+}
+
 async function runMaterialize(): Promise<number> {
   const userId = await getCurrentUserId();
   if (!userId) return 0;
@@ -117,9 +205,7 @@ async function runMaterialize(): Promise<number> {
         // A `manual:` key marks an ad-hoc (user-generated) task — log it as
         // source "task"; a scheduled task logs as "schedule".
         const source: OccurrenceSource = thing.lastMaterializedKey.startsWith("manual:") ? "task" : "schedule";
-        // Deterministic id: a duplicate pass writes the same row (INSERT OR IGNORE),
-        // so the completion can never be double-logged.
-        const occId = uuidv5(`${subjectId}:log:${thing.lastMaterializedKey}`, SYSTEM_PAGE_NAMESPACE);
+        const occId = completionLogId(subjectId, thing.lastMaterializedKey);
         await logOccurrence(subjectId, { id: occId, at: task.updated_at ?? now.toISOString(), source, subjectKind });
         await markLogged(row.id, thing.lastMaterializedKey);
       }
@@ -154,16 +240,14 @@ async function runMaterialize(): Promise<number> {
       if (prev && prev.state === "pending") continue;
     }
 
-    const taskId = uuidv5(`${row.id}:${due.key}`, SYSTEM_PAGE_NAMESPACE);
+    const taskId = scheduledTaskId(row.id, due.key);
     const exists = await db.getOptional<{ id: string }>(`SELECT id FROM tasks WHERE id = ? LIMIT 1`, [taskId]);
     if (!exists) {
       await createTask({
         id: taskId,
-        title: thing.taskTitle.trim() || thing.title,
-        link: thing.taskLink.trim() || thing.link || null,
+        ...scheduledTaskFields(thing),
         dueDate: due.occurrence,
         tags: await eventTagIds(row.id),
-        priority: thing.priority,
       });
       created += 1;
     }

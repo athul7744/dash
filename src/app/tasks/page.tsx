@@ -4,25 +4,27 @@ import { useQuery } from '@powersync/react';
 
 import { useCachedQuery } from '@/hooks/use-cached-query';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Plus, Tag as TagIcon, X, ListTodo, Loader2 } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Task } from '@/lib/powersync/AppSchema';
 import { TaskCard } from '@/components/tasks/TaskCard';
-import { ManageTagsDialog } from '@/components/tasks/ManageTagsDialog';
 import { v4 as uuidv4 } from 'uuid';
 import { cn } from '@/lib/shared/utils';
 import { DURATION, EASE } from '@/lib/shared/motion';
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { AppHeader } from "@/components/AppHeader";
-import { MobileBottomFabs } from "@/components/MobileBottomFabs";
-import { TasksContentSkeleton, TasksFilterRowSkeleton } from "../../components/tasks/TasksPageSkeleton";
-import { getApp, HEADER_ACTION_BASE } from "@/lib/shared/apps";
+import { CollectionHeading } from "@/components/CollectionHeading";
+import { EmptyState } from "@/components/shell/EmptyState";
+import { useToast } from "@/components/toast/ToastProvider";
+import { LoadMoreSentinel } from "@/components/shell/LoadMoreSentinel";
+import { ManageTagsLink } from "@/components/tasks/ManageTagsLink";
+import { TasksContentSkeleton, TasksFilterRowSkeleton } from "@/components/tasks/TasksPageSkeleton";
+import { getApp } from "@/lib/shared/apps";
 import { useNewItemParam } from "@/hooks/use-new-item-param";
 import { useEntityTags } from "@/hooks/use-entity-tags";
-import { hasPendingWrites, flushAllUpdates } from "@/lib/shared/debounced-update";
 import { buildTaskOrderBy, isTaskSort, type TaskSort } from "@/lib/tasks/tasks";
+import { buildDueGroupQuery, dueGroupLimits, groupTasksByDue, type DueGroupId, type DueGroupRow } from "@/lib/tasks/due-groups";
 import { TaskFilterBar } from "@/components/tasks/TaskFilterBar";
 import { useAllTags } from '@/hooks/use-tags';
 
@@ -30,33 +32,25 @@ const tasksApp = getApp("tasks");
 
 /** Cards in the first screens are rendered eagerly — see the content-visibility note below. */
 const EAGER_CARD_COUNT = 6;
+/** How many top-level tasks the flat list loads at a time. */
+const PAGE_SIZE = 20;
+/** The same for each due-date section; four of them can be on screen at once. */
+const GROUP_PAGE_SIZE = 12;
 
 export default function Home() {
   const reduce = useReducedMotion();
 
-  // Warn user and flush pending writes if they try to leave during debounce window
-  useEffect(() => {
-    const handler = (e: BeforeUnloadEvent) => {
-      if (hasPendingWrites()) {
-        flushAllUpdates();
-        e.preventDefault();
-      }
-    };
-    window.addEventListener('beforeunload', handler);
-    return () => window.removeEventListener('beforeunload', handler);
-  }, []);
-  
   const [filterStates, setFilterStates] = useState<string[]>(['pending']);
   const [filterPriorities, setFilterPriorities] = useState<string[]>([]);
   const [filterTags, setFilterTags] = useState<string[]>([]);
-  const [isManageTagsOpen, setIsManageTagsOpen] = useState(false);
-  
-  // Infinite scroll: how many top-level tasks are loaded. Grows by PAGE_SIZE as
-  // the sentinel nears the viewport; resets when filters change.
-  const PAGE_SIZE = 20;
-  const [loadedCount, setLoadedCount] = useState(PAGE_SIZE);
 
-  const [newTasks, setNewTasks] = useState<Task[]>([]);
+  // Infinite scroll: how many top-level tasks are loaded, for the flat list and
+  // for each due-date section. They grow as a sentinel nears the viewport and
+  // reset when the filters change.
+  const [loadedCount, setLoadedCount] = useState(PAGE_SIZE);
+  const [groupLimits, setGroupLimits] = useState(() => dueGroupLimits(GROUP_PAGE_SIZE));
+
+  const [newTask, setNewTask] = useState<Task | null>(null);
 
   // Order lives in the URL so it survives a reload, the back button, and opening
   // a task and returning. `?sort=` is the whole state — an unknown value falls
@@ -104,11 +98,15 @@ export default function Home() {
   const whereClause = parentConditions.join(' AND ');
   const orderBy = `ORDER BY ${buildTaskOrderBy(sort)}`;
 
-  // One page of top-level tasks (the DB does the paging — only these rows land in JS).
-  const { data: topLevelTasks, isLoading: loadingTasks } = useCachedQuery<Task>(
-    `SELECT * FROM tasks WHERE ${whereClause} ${orderBy} LIMIT ?`,
-    [...filterArgs, loadedCount],
-  );
+  // Due-date sections only make sense for tasks still to do: a finished or
+  // trashed one is neither overdue nor upcoming.
+  const grouped = sort === 'due' && filterStates.length === 1 && filterStates[0] === 'pending';
+
+  // The DB does the paging — only these rows land in JS.
+  const listQuery = grouped
+    ? buildDueGroupQuery(whereClause, filterArgs, groupLimits, new Date())
+    : { sql: `SELECT * FROM tasks WHERE ${whereClause} ${orderBy} LIMIT ?`, params: [...filterArgs, loadedCount] };
+  const { data: topLevelTasks, isLoading: loadingTasks } = useCachedQuery<Task>(listQuery.sql, listQuery.params);
 
   // Total matching top-level tasks — drives "load more?" without counting in JS.
   const { data: countRows = [] } = useQuery<{ c: number }>(
@@ -116,7 +114,6 @@ export default function Home() {
     filterArgs,
   );
   const totalTopLevel = countRows[0]?.c ?? 0;
-  const hasMore = topLevelTasks.length < totalTopLevel;
 
   // Subtasks for the loaded parents only (scoped, not the whole table).
   const parentIds = topLevelTasks.map((t) => t.id);
@@ -127,41 +124,51 @@ export default function Home() {
     parentIds,
   );
 
-  // Reset the scroll window whenever the filters change (adjust-during-render, so
+  // Reset the scroll windows whenever the filters change (adjust-during-render, so
   // no setState-in-effect).
   const filterKey = `${filterStates.join()}|${filterPriorities.join()}|${filterTags.join()}|${sort}`;
   const [prevFilterKey, setPrevFilterKey] = useState(filterKey);
   if (prevFilterKey !== filterKey) {
     setPrevFilterKey(filterKey);
     setLoadedCount(PAGE_SIZE);
+    setGroupLimits(dueGroupLimits(GROUP_PAGE_SIZE));
   }
 
-  // Drop a draft once its real row arrives in the query, so the card doesn't jump
-  // (also during render — converges once lengths match).
-  if (newTasks.length > 0 && topLevelTasks.length > 0) {
-    const stillDrafts = newTasks.filter(nt => !topLevelTasks.some(t => t.id === nt.id));
-    if (stillDrafts.length !== newTasks.length) setNewTasks(stillDrafts);
-  }
+  // The draft gives way as soon as its real row is in the list.
+  const draft = newTask && !topLevelTasks.some((t) => t.id === newTask.id) ? newTask : null;
+
+  const mainRef = useRef<HTMLElement | null>(null);
+  const { toast } = useToast();
 
   const handleAddNewTask = () => {
-    const tempTask = {
+    // One draft at a time: asking again goes back to it.
+    if (draft) {
+      mainRef.current?.scrollTo({ top: 0 });
+      mainRef.current?.querySelector<HTMLElement>(`[data-draft] [aria-label="Task title"]`)?.focus();
+      return;
+    }
+    setNewTask({
       id: uuidv4(),
       title: "",
       priority: "medium",
       link: "",
       state: "pending",
       due_date: "",
-    } as Task;
-    setNewTasks(prev => [tempTask, ...prev]);
-    // Drafts always render at the top, so no need to move the scroll window.
+    } as Task);
+    // It renders at the top, which may be far above where the list is scrolled to.
+    mainRef.current?.scrollTo({ top: 0 });
     // If we add a task while viewing 'completed' or 'trashed' and NOT 'pending', ensure 'pending' is selected
-    if (!filterStates.includes('pending')) {
+    // (no state picked means all of them, so that needs nothing)
+    if (filterStates.length > 0 && !filterStates.includes('pending')) {
       setFilterStates(prev => [...prev, 'pending']);
     }
   };
 
-  const handleCancelNewTask = (id: string) => {
-    setNewTasks(prev => prev.filter(t => t.id !== id));
+  // The saved row can sort below what is loaded, so the list alone may not show
+  // that the save worked.
+  const handleDraftSaved = () => {
+    setNewTask(null);
+    toast({ message: "Task added" });
   };
 
   const resetFilters = () => {
@@ -187,31 +194,42 @@ export default function Home() {
   // Subtasks grouped by parent (scoped query, so only loaded parents' children).
   const getSubtasks = (parentId: string) => subtaskRows.filter(t => t.parent_id === parentId);
 
-  // Drafts first, then the query rows, so a fresh draft renders at the top.
-  const combinedTasks = [
-    ...newTasks.filter(nt => !topLevelTasks.some((t) => t.id === nt.id)),
-    ...topLevelTasks,
-  ];
-
   // Tags for the visible parent cards, batched into one query (entity_tags).
   const taskTags = useEntityTags(topLevelTasks.map((t) => t.id));
 
-  // Infinite scroll — grow the window when the sentinel nears the viewport.
-  const mainRef = useRef<HTMLElement | null>(null);
-  const sentinelRef = useRef<HTMLDivElement | null>(null);
-  const loadMore = useCallback(() => {
-    if (hasMore && !loadingTasks) setLoadedCount((n) => n + PAGE_SIZE);
-  }, [hasMore, loadingTasks]);
-  useEffect(() => {
-    const el = sentinelRef.current;
-    if (!el || !hasMore) return;
-    const io = new IntersectionObserver(
-      (entries) => { if (entries[0].isIntersecting) loadMore(); },
-      { root: mainRef.current, rootMargin: '600px 0px' },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [hasMore, loadMore]);
+  const loadMore = () => setLoadedCount((n) => n + PAGE_SIZE);
+  const loadMoreOf = (id: DueGroupId) => setGroupLimits((limits) => ({ ...limits, [id]: limits[id] + GROUP_PAGE_SIZE }));
+
+  // For one frame after switching views the rows are still the other view's.
+  const groups = grouped ? groupTasksByDue(topLevelTasks as DueGroupRow[]) : [];
+  const allLoaded = grouped
+    ? groups.every((group) => group.total <= groupLimits[group.id])
+    : totalTopLevel <= loadedCount;
+
+  // content-visibility skips layout/paint for off-screen cards, so DOM cost stays
+  // flat however many are loaded; the remembered intrinsic size keeps the
+  // scrollbar stable. Not on the first cards though: on content that is already on
+  // screen it only makes the browser work out visibility boundaries before the
+  // first paint.
+  const renderCard = (task: Task, index: number, isDraft = false) => (
+    <div
+      key={task.id}
+      data-draft={isDraft || undefined}
+      className={cn(
+        "break-inside-avoid",
+        index >= EAGER_CARD_COUNT && "[content-visibility:auto] [contain-intrinsic-size:auto_150px]"
+      )}
+    >
+      <TaskCard
+        task={task}
+        subtasks={isDraft ? [] : getSubtasks(task.id)}
+        tagIds={taskTags.get(task.id) ?? []}
+        isNew={isDraft}
+        onNewCancel={() => setNewTask(null)}
+        onNewSaved={handleDraftSaved}
+      />
+    </div>
+  );
 
   const isInitialLoading = loadingTags || (loadingTasks && topLevelTasks.length === 0);
 
@@ -221,25 +239,8 @@ export default function Home() {
       {/* Shared Header with App Switcher */}
       <AppHeader
         app={tasksApp}
-        mobileMenuItems={
-          <DropdownMenuItem onClick={() => setIsManageTagsOpen(true)}>
-            <span>Manage Tags</span>
-            <TagIcon className="ml-auto h-4 w-4 text-muted-foreground" />
-          </DropdownMenuItem>
-        }
-        actions={
-          <>
-            <ManageTagsDialog />
-            <button
-              type="button"
-              onClick={handleAddNewTask}
-              className={cn(HEADER_ACTION_BASE, tasksApp.accent.hoverText)}
-            >
-              <Plus className="h-4 w-4" />
-              New task
-            </button>
-          </>
-        }
+        mainAction={{ label: "New task", onClick: handleAddNewTask }}
+        actions={<ManageTagsLink />}
       >
         {isInitialLoading ? (
           <TasksFilterRowSkeleton />
@@ -258,99 +259,80 @@ export default function Home() {
         )}
       </AppHeader>
 
-      <ManageTagsDialog open={isManageTagsOpen} onOpenChange={setIsManageTagsOpen} hideTrigger />
-
       {isInitialLoading ? <TasksContentSkeleton /> : <motion.main
         ref={mainRef}
         initial={reduce ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: DURATION.base, ease: EASE.standard }}
-        className="flex-1 overflow-y-auto overflow-x-hidden px-[var(--app-gutter-x)] py-4 pb-[var(--mobile-bottom-fab-clearance)] sm:pb-4 md:py-8 md:pb-8">
-        <div className="max-w-7xl mx-auto h-full flex flex-col">
-          
-          {/* Task List */}
-          {topLevelTasks.length === 0 && newTasks.length === 0 ? (
-            <div className="flex flex-col items-center justify-center flex-1 py-24 text-center animate-fade-slide-in">
-              <ListTodo className="h-8 w-8 text-muted-foreground/40 mb-4" />
-              {hasAnyTask ? (
-                <>
-                  <p className="text-muted-foreground text-sm">No tasks match your filters</p>
-                  <Button onClick={resetFilters} variant="ghost" className="gap-2 mt-4 text-primary">
-                    <X className="h-4 w-4" />
+        className="flex-1 overflow-x-hidden overflow-y-auto px-[var(--app-gutter-x)] pt-[22px] pb-[var(--mobile-bottom-fab-clearance)] sm:pt-7 sm:pb-15">
+        <div className="mx-auto max-w-7xl">
+          {topLevelTasks.length === 0 && !draft ? (
+            hasAnyTask ? (
+              <EmptyState
+                action={
+                  <Button onClick={resetFilters} variant="outline">
+                    <X aria-hidden />
                     Clear filters
                   </Button>
-                </>
-              ) : (
-                <>
-                  <p className="text-muted-foreground text-sm">No tasks yet</p>
-                  <p className="text-muted-foreground/70 text-xs mt-1">Add your first one to get started.</p>
-                  <Button onClick={handleAddNewTask} variant="ghost" className="gap-2 mt-4 text-primary">
-                    <Plus className="h-4 w-4" />
+                }
+              >
+                No tasks match your filters.
+              </EmptyState>
+            ) : (
+              <EmptyState
+                action={
+                  <Button onClick={handleAddNewTask}>
+                    <Plus aria-hidden />
                     New task
                   </Button>
-                </>
-              )}
-            </div>
+                }
+              >
+                No tasks yet. Add your first one to get started.
+              </EmptyState>
+            )
           ) : (
-            <div className="flex flex-col">
-              <div className="columns-1 gap-6 space-y-6 px-0.5 pb-24 sm:px-1 sm:pb-4 md:columns-2 xl:columns-3">
-                <AnimatePresence>
-                  {combinedTasks.map((task, index) => {
-                    const isDraft = newTasks.some(nt => nt.id === task.id);
-                    // content-visibility skips layout/paint for off-screen cards,
-                    // so DOM cost stays flat however many are loaded; the
-                    // remembered intrinsic size keeps the scrollbar stable. Not on
-                    // the first cards though: on content that is already on
-                    // screen it only makes the browser work out visibility
-                    // boundaries before the first paint.
-                    return (
-                      <div
-                        key={task.id}
-                        className={cn(
-                          "break-inside-avoid",
-                          index >= EAGER_CARD_COUNT && "[content-visibility:auto] [contain-intrinsic-size:auto_240px]"
-                        )}
-                      >
-                        <TaskCard
-                          task={task}
-                          subtasks={isDraft ? [] : getSubtasks(task.id)}
-                          tagIds={taskTags.get(task.id) ?? []}
-                          isNew={isDraft}
-                          onNewCancel={() => handleCancelNewTask(task.id)}
-                        />
-                      </div>
-                    );
-                  })}
-                </AnimatePresence>
-              </div>
-
-              {/* Infinite-scroll sentinel + status */}
-              {hasMore ? (
-                <div ref={sentinelRef} className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Loading more…
+            <>
+              {grouped ? (
+                <>
+                  <AnimatePresence>
+                    {draft ? <div key={draft.id} className="mb-5 sm:max-w-[400px]">{renderCard(draft, 0, true)}</div> : null}
+                  </AnimatePresence>
+                  {/* Sections stack on a phone and stand side by side from `sm`,
+                      wrapping to a second row when the window can't hold them all. */}
+                  <div className="flex flex-col gap-5 sm:flex-row sm:flex-wrap sm:items-start sm:gap-x-[22px] sm:gap-y-8">
+                    {groups.map((group) => (
+                      <section key={group.id} aria-label={group.label} className="min-w-0 sm:max-w-[400px] sm:min-w-[270px] sm:flex-1 sm:basis-0">
+                        <CollectionHeading label={group.label} count={group.total} late={group.id === "overdue"} className="mb-3" />
+                        <div className="flex flex-col gap-3">
+                          <AnimatePresence>
+                            {group.tasks.map((task, index) => renderCard(task, index))}
+                          </AnimatePresence>
+                        </div>
+                        {group.total > groupLimits[group.id] ? (
+                          <LoadMoreSentinel loaded={group.tasks.length} busy={loadingTasks} onLoadMore={() => loadMoreOf(group.id)} />
+                        ) : null}
+                      </section>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <div className="columns-1 gap-[22px] space-y-3 md:columns-2 xl:columns-3">
+                  <AnimatePresence>
+                    {draft ? renderCard(draft, 0, true) : null}
+                    {topLevelTasks.map((task, index) => renderCard(task, index))}
+                  </AnimatePresence>
                 </div>
-              ) : totalTopLevel > PAGE_SIZE ? (
-                <div className="py-8 text-center text-xs text-muted-foreground/70">All {totalTopLevel} tasks loaded</div>
+              )}
+
+              {!grouped && !allLoaded ? <LoadMoreSentinel loaded={topLevelTasks.length} busy={loadingTasks} onLoadMore={loadMore} /> : null}
+              {allLoaded && totalTopLevel > PAGE_SIZE ? (
+                <p className="py-8 text-center text-sm text-muted-foreground">All {totalTopLevel} tasks loaded</p>
               ) : null}
-            </div>
+            </>
           )}
         </div>
       </motion.main>}
 
-      <MobileBottomFabs
-        app={tasksApp}
-        centerContent={
-          <button
-            type="button"
-            onClick={handleAddNewTask}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground"
-          >
-            <Plus className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-            New task
-          </button>
-        }
-      />
     </div>
   );
 }

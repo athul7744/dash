@@ -2,7 +2,7 @@ import * as React from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Task } from "@/lib/powersync/AppSchema";
 import { usePowerSync } from "@powersync/react";
-import { Check, Trash2, CornerDownRight, Undo2, Plus, Tag as TagIcon, Ellipsis } from "lucide-react";
+import { Check, Trash2, CornerDownRight, Undo2, ListPlus, Plus, Tag as TagIcon, Ellipsis } from "lucide-react";
 import { DURATION, EASE, SPRING_SOFT } from "@/lib/shared/motion";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,12 +24,15 @@ import { reconcileEntityRefs } from "@/lib/links/links";
 import { setEntityTags, deleteEntityTags } from "@/lib/tags/entity-tags";
 import { cascadeOccurrences, purgeEntity } from "@/lib/shared/trash";
 import { useTaskTrashToast } from "@/hooks/use-trash-action";
+import { useCompletedToast } from "@/hooks/use-completed-toast";
+import { useSwipeAction } from "@/hooks/use-swipe-action";
 import { useOptimisticTagIds } from "@/hooks/use-entity-tags";
-import { parseRefTokens } from "@/lib/links/tokens";
+import { stripRefs } from "@/lib/links/tokens";
 import { createTask } from "@/lib/tasks/create-task";
 import { asTaskPriority } from "@/lib/tasks/tasks";
+import { logLinkedEvents, recordTaskState, restoreTaskStates, trackTaskCompletion } from "@/lib/tasks/undo-state";
 import { logger } from "@/lib/shared/logger";
-import { logOccurrence, deleteSubjectOccurrences } from "@/lib/events/events";
+import { deleteSubjectOccurrences } from "@/lib/events/events";
 import { TaskMetadataEditor } from "@/components/tasks/TaskMetadataEditor";
 import { TaskLink } from "@/components/tasks/TaskLink";
 import { TagSelector } from "@/components/tags/TagSelector";
@@ -42,9 +45,73 @@ interface TaskCardProps {
   tagIds?: string[];
   isNew?: boolean;
   onNewCancel?: () => void;
+  /** The draft's row is written; the list shows it from here on. */
+  onNewSaved?: () => void;
 }
 
-export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel }: TaskCardProps) {
+/** A bare icon control on the card: 36px to look at on a phone, 44px to press. */
+const TOOL =
+  "relative flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none transition-[color,background-color,opacity] after:absolute after:-inset-1 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:size-9";
+
+/** More segments than this are too thin to count, so the bar becomes one piece. */
+const MAX_SEGMENTS = 20;
+
+/** The round tick, in a 44px target. */
+function CheckButton({ done, label, small, onToggle }: { done: boolean; label: string; small?: boolean; onToggle: () => void }) {
+  const reduce = useReducedMotion();
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-label={`${done ? "Reopen" : "Complete"} ${label}`}
+      aria-pressed={done}
+      className="group/check grid size-11 shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <span
+        className={cn(
+          "grid place-items-center rounded-full border-2 transition-colors duration-300 ease-out",
+          small ? "size-[22px]" : "size-[26px]",
+          done ? "border-emerald-500 bg-emerald-500 text-white" : "border-foreground/40 group-hover/check:border-emerald-500",
+        )}
+      >
+        <AnimatePresence>
+          {done && (
+            <motion.span
+              initial={reduce ? false : { scale: 0, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={reduce ? { opacity: 0 } : { scale: 0, opacity: 0 }}
+              transition={SPRING_SOFT}
+            >
+              <Check className={small ? "size-[13px]" : "size-4"} strokeWidth={3.4} aria-hidden />
+            </motion.span>
+          )}
+        </AnimatePresence>
+      </span>
+    </button>
+  );
+}
+
+/** How far along the subtasks are: one segment each, and the count. */
+function SubtaskProgress({ done, total }: { done: number; total: number }) {
+  return (
+    <div className="flex items-center gap-2.5" role="img" aria-label={`${done} of ${total} subtasks done`}>
+      {total <= MAX_SEGMENTS ? (
+        <span className="flex flex-1 gap-[3px]">
+          {Array.from({ length: total }, (_, i) => (
+            <span key={i} className={cn("h-2 flex-1 rounded-[3px] transition-colors", i < done ? "bg-emerald-500" : "bg-foreground/12")} />
+          ))}
+        </span>
+      ) : (
+        <span className="h-2 flex-1 overflow-hidden rounded-[3px] bg-foreground/12">
+          <span className="block h-full bg-emerald-500" style={{ width: `${(done / total) * 100}%` }} />
+        </span>
+      )}
+      <span className="font-heading text-base leading-none font-bold tabular-nums">{done} of {total}</span>
+    </div>
+  );
+}
+
+export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNewSaved }: TaskCardProps) {
   const db = usePowerSync();
   const persistedTaskState = task.state ?? "pending";
   // Local, editable copies of the persisted fields; each re-syncs when its prop
@@ -57,6 +124,10 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel }: Ta
   const [selectedTagIds, setSelectedTagIds] = useOptimisticTagIds(tagIds);
   const [optimisticState, setOptimisticState] = useDerivedState(persistedTaskState, (s) => s);
   const taskTrashToast = useTaskTrashToast();
+  const completedToast = useCompletedToast();
+  const [showFinished, setShowFinished] = React.useState(false);
+  // A task without subtasks has no subtask panel until one is asked for.
+  const [composing, setComposing] = React.useState(false);
 
   const [newSubtaskTitle, setNewSubtaskTitle] = React.useState("");
   const [isSaving, setIsSaving] = React.useState(false);
@@ -143,14 +214,13 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel }: Ta
         dueDate: dueDate ?? null,
         tags: selectedTagIds,
       });
+      onNewSaved?.();
     } catch (error) {
       // Keep the draft on screen so the typed text survives, and put the button
-      // back rather than leaving it on "Saving..." for ever.
+      // back rather than leaving it on "Saving…" for ever.
       logger.error("Failed to save task", error);
       setSaveError("Couldn't save this task. Try again.");
     } finally {
-      // The card unmounts once the row arrives; until then (or if it never
-      // does) the button has to be usable again.
       setIsSaving(false);
     }
   };
@@ -178,17 +248,26 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel }: Ta
     );
   };
 
+  /** The task's state and its subtasks', as the card shows them, for an Undo to put back. */
+  const recordFamily = (state: string) => [
+    recordTaskState(task, state),
+    ...subtasks.map((st) => recordTaskState(st, optimisticSubtaskStates[st.id] ?? st.state ?? 'pending')),
+  ];
+
+  const showStates = (records: ReturnType<typeof recordFamily>) => {
+    setOptimisticState(records[0].state);
+    setOptimisticSubtaskStates((prev) => ({ ...prev, ...Object.fromEntries(records.slice(1).map((r) => [r.id, r.state])) }));
+  };
+
   const toggleTaskState = async (t: Task) => {
     const persistedState = t.state ?? "pending";
     const currentState = t.parent_id ? (optimisticSubtaskStates[t.id] ?? persistedState) : optimisticState;
     const newState = currentState === 'completed' ? 'pending' : 'completed';
 
+    const before = t.parent_id ? [] : recordFamily(currentState);
+
     // Cross-app tie: completing a task that links an Event logs an occurrence.
-    if (newState === 'completed') {
-      for (const tok of parseRefTokens(t.title ?? "")) {
-        if (tok.kind === "event" && tok.id) void logOccurrence(tok.id, { source: "task" });
-      }
-    }
+    const logged = newState === 'completed' ? logLinkedEvents(t.title) : [];
 
     if (!t.parent_id) {
       setOptimisticState(newState);
@@ -211,6 +290,14 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel }: Ta
       subtasks.forEach(st => persistStateChange(st, 'completed'));
     } else if (!t.parent_id && currentState !== persistedState) {
       subtasks.forEach(st => persistStateChange(st, st.state ?? 'pending'));
+    }
+
+    if (newState === 'completed' && !t.parent_id) {
+      const undo = trackTaskCompletion(t.id, before, logged);
+      completedToast(title, () => {
+        showStates(before);
+        undo().catch((error) => logger.error("Failed to undo completing a task", error));
+      });
     }
   };
 
@@ -240,10 +327,15 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel }: Ta
     } else {
       // Move to trash — debounced state flip, plus the shared undo toast and the
       // occurrence-log cascade (hidden while trashed, restored on undo).
+      const before = recordFamily(optimisticState);
       setOptimisticState('trashed');
       persistStateChange(t, 'trashed');
       subtasks.forEach(st => persistStateChange(st, 'trashed'));
-      taskTrashToast(t.id, t.title ?? undefined, () => restoreTask());
+      taskTrashToast(t.id, stripRefs(t.title ?? ""), () => {
+        showStates(before);
+        restoreTaskStates(before);
+        void cascadeOccurrences(t.id, false);
+      });
     }
   };
 
@@ -267,51 +359,48 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel }: Ta
   // --- Derived UI State ---
 
   const isTrashed = optimisticState === 'trashed';
+  const isDone = optimisticState === 'completed';
+  const stateOf = (st: Task) => optimisticSubtaskStates[st.id] || st.state;
+  const finishedCount = combinedSubtasks.filter((st) => stateOf(st) === 'completed').length;
+  // The trash has no fold: it shows all that would come back.
+  const shownSubtasks = combinedSubtasks.filter((st) => isTrashed || showFinished || stateOf(st) !== 'completed');
+  const showSubtaskPanel = !isNew && (combinedSubtasks.length > 0 || (composing && !isTrashed));
+
+  const swipe = useSwipeAction(!isNew && !isTrashed, () => void toggleTaskState(task));
 
   return (
     <motion.div
       layout={false}
       initial={reduce ? false : { opacity: 0, y: 8 }}
-      animate={{ opacity: optimisticState === 'completed' ? 0.6 : 1, y: 0 }}
+      animate={{ opacity: 1, y: 0 }}
       exit={reduce ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.98 }}
       transition={{ duration: DURATION.base, ease: EASE.standard }}
       className={cn(
-      "group relative flex flex-col rounded-xl border shadow-sm hover:shadow-md mb-4 overflow-hidden break-inside-avoid",
-      "transition-[background-color,border-color] duration-500 ease-out",
-      optimisticState === 'trashed'
-        ? "bg-rose-50/40 dark:bg-rose-950/15 border-rose-200/40 dark:border-rose-800/30"
-        : "bg-muted/40 dark:bg-card/80 border-border",
-      optimisticState === 'completed' ? "bg-muted/50" : ""
-    )}>
-      {/* Main Task Header — roomy vertical padding, tighter side padding on mobile */}
-      <div className="flex flex-col gap-1 px-3 py-4 sm:p-4">
-        {/* Checkbox + title + actions share the top line; checkbox centered to the title */}
-        <div className="flex items-center gap-3 min-w-0">
-          {!isNew && !isTrashed && (
-            <button
-              onClick={() => toggleTaskState(task)}
-              className={cn(
-                "h-5 w-5 rounded-full border-[1.5px] flex items-center justify-center shrink-0 transition-all duration-300 ease-out",
-                optimisticState === 'completed'
-                  ? "bg-emerald-500 border-emerald-500 text-white"
-                  : "border-muted-foreground/30 hover:border-emerald-500/50"
-              )}
-            >
-              <AnimatePresence>
-                {optimisticState === 'completed' && (
-                  <motion.span
-                    initial={reduce ? false : { scale: 0, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    exit={reduce ? { opacity: 0 } : { scale: 0, opacity: 0 }}
-                    transition={SPRING_SOFT}
-                    className="flex items-center justify-center"
-                  >
-                    <Check className="h-3.5 w-3.5 stroke-[3]" />
-                  </motion.span>
-                )}
-              </AnimatePresence>
-            </button>
-          )}
+        "group relative rounded-[18px] break-inside-avoid",
+        swipe.swiping && "overflow-hidden bg-emerald-600",
+      )}
+    >
+      {swipe.swiping ? (
+        <span aria-hidden className="absolute inset-y-0 left-5 flex items-center gap-2 font-heading text-base font-bold text-white">
+          {isDone ? <Undo2 className="size-5" /> : <Check className="size-5" strokeWidth={3} />}
+          {isDone ? "Reopen" : "Done"}
+        </span>
+      ) : null}
+      <motion.div
+        style={{ x: swipe.x }}
+        {...swipe.handlers}
+        className={cn(
+          "relative flex touch-pan-y flex-col overflow-hidden rounded-[18px] border",
+          "transition-[background-color,border-color] duration-500 ease-out",
+          isTrashed ? "border-rose-200/60 bg-rose-50/40 dark:border-rose-800/30 dark:bg-rose-950/15" : "border-border bg-card",
+        )}
+      >
+      <div className={cn("flex py-2.5 pr-3.5", isNew || isTrashed ? "pl-4" : "pl-1.5")}>
+        {!isNew && !isTrashed && (
+          <CheckButton done={isDone} label={stripRefs(title) || "task"} onToggle={() => void toggleTaskState(task)} />
+        )}
+        <div className={cn("min-w-0 flex-1 pt-2.5", !isNew && !isTrashed && "pl-1")}>
+          <div className="flex items-start gap-2.5">
             <RefField
               value={title}
               autoFocus={isNew}
@@ -320,7 +409,7 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel }: Ta
               maxLength={250}
               excludeId={task.id}
               ariaLabel="Task title"
-              placeholder="Task Title..."
+              placeholder="Task title…"
               onChange={(v) => {
                 if (isTrashed) return;
                 setTitle(v);
@@ -328,80 +417,101 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel }: Ta
               }}
               onBlur={() => { if (!isNew && !isTrashed) handleUpdate("title", title); }}
               onCommit={() => { if (isNew) void handleSaveNew(); }}
-              className={`flex-1 block bg-transparent text-[15px] font-semibold leading-snug ${task.state === 'completed' || isTrashed ? 'line-through text-muted-foreground' : 'text-card-foreground'}`}
+              className={cn(
+                "block min-w-0 flex-1 bg-transparent text-[17px] leading-[1.35] font-semibold",
+                isDone || isTrashed ? "text-muted-foreground line-through" : "text-card-foreground",
+              )}
             />
 
-            {/* Actions: Link + Tag + Priority + Restore + Trash */}
-            <div className="flex items-center gap-1.5 shrink-0">
-              {!isTrashed && (
-                <TaskLink
-                  link={link}
-                  onLinkChange={(value) => {
-                    setLink(value);
-                    if (!isNew) handleUpdate("link", value.trim() || null);
-                  }}
-                />
-              )}
+            {!isTrashed && (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  aria-label={`Priority: ${priority}`}
+                  title={`Priority: ${priority}`}
+                  className="relative grid size-6 shrink-0 place-items-center rounded-full outline-none after:absolute after:-inset-2.5 focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span className={cn("size-3.5 rounded-full ring-4 transition-colors", PRIORITY_COLORS[priority]?.bg, PRIORITY_COLORS[priority]?.ring)} />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-36">
+                  {PRIORITY_LEVELS.map((p) => (
+                    <DropdownMenuItem
+                      key={p}
+                      onClick={() => { setPriority(p); if (!isNew) handleUpdate("priority", p); }}
+                      className="cursor-pointer capitalize"
+                    >
+                      <span className={cn("size-2.5 rounded-full", PRIORITY_COLORS[p].bg)} />
+                      {p}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
 
-              {!isTrashed && (
-                <TagSelector
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5">
+            {!isTrashed && (
+              <>
+                <TaskMetadataEditor
+                  completed={isDone}
+                  dueDate={dueDate}
+                  onDueDateChange={(date) => {
+                    setDueDate(date);
+                    if (!isNew) handleUpdate("due_date", date ? date.toISOString() : null);
+                  }}
                   selectedTagIds={selectedTagIds}
-                  onSelectedTagIdsChange={(ids) => {
-                    setSelectedTagIds(ids);
-                    if (!isNew) void setEntityTags(task.id, "task", ids);
-                  }}
-                  showSelectedTags={false}
-                  triggerContent={<TagIcon className="h-4 w-4" />}
-                  triggerClassName="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground/70 hover:bg-accent hover:text-foreground transition-colors"
+                  onSelectedTagIdsChange={setSelectedTagIds}
+                  density="compact"
+                  dueDateFormat="MMM d, yyyy"
+                  showTags={false}
                 />
-              )}
+                <SelectedTagPills tagIds={selectedTagIds} linked={!isNew} />
+              </>
+            )}
 
+            <div className="ml-auto flex items-center gap-1 max-sm:-my-1 max-sm:gap-2">
               {!isTrashed && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    className="flex h-6 w-6 items-center justify-center focus:outline-none rounded-md ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                    title={`Priority: ${priority}`}
-                  >
-                    <div
-                      className={cn(
-                        "h-3 w-3 rounded-full shadow-sm ring-2 ring-offset-1 ring-offset-background transition-colors",
-                        PRIORITY_COLORS[priority]?.bg || PRIORITY_COLORS.medium.bg,
-                        PRIORITY_COLORS[priority]?.ring || PRIORITY_COLORS.medium.ring
-                      )}
-                    />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-32">
-                    {PRIORITY_LEVELS.map((p) => (
-                      <DropdownMenuItem
-                        key={p}
-                        onClick={() => { setPriority(p); if (!isNew) handleUpdate("priority", p); }}
-                        className="flex items-center gap-2 cursor-pointer capitalize"
-                      >
-                        <div className={cn("h-2.5 w-2.5 rounded-full", PRIORITY_COLORS[p].bg)} />
-                        {p}
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                <>
+                  <TaskLink
+                    link={link}
+                    onLinkChange={(value) => {
+                      setLink(value);
+                      if (!isNew) handleUpdate("link", value.trim() || null);
+                    }}
+                  />
+                  <TagSelector
+                    selectedTagIds={selectedTagIds}
+                    onSelectedTagIdsChange={(ids) => {
+                      setSelectedTagIds(ids);
+                      if (!isNew) void setEntityTags(task.id, "task", ids);
+                    }}
+                    showSelectedTags={false}
+                    align="end"
+                    triggerProps={{ "aria-label": "Tags", title: "Tags" }}
+                    triggerContent={<TagIcon className="size-4" aria-hidden />}
+                    triggerClassName={TOOL}
+                  />
+                  {!isNew && !showSubtaskPanel && (
+                    <button type="button" aria-label="Add a subtask" title="Add a subtask" onClick={() => setComposing(true)} className={TOOL}>
+                      <ListPlus className="size-4" aria-hidden />
+                    </button>
+                  )}
+                </>
               )}
 
               {isTrashed && !isNew && (
-                <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground/50 hover:text-emerald-600 shrink-0 transition-colors" onClick={restoreTask} title="Restore task">
-                  <Undo2 className="h-4 w-4" />
-                </Button>
+                <button type="button" onClick={restoreTask} aria-label="Restore task" title="Restore task" className={cn(TOOL, "hover:text-emerald-600")}>
+                  <Undo2 className="size-4" aria-hidden />
+                </button>
               )}
 
               {!isNew && (
                 <DropdownMenu>
-                  <DropdownMenuTrigger
-                    aria-label="More actions"
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground/50 transition-colors hover:bg-accent hover:text-foreground focus:outline-none"
-                  >
-                    <Ellipsis className="h-4 w-4" />
+                  <DropdownMenuTrigger aria-label="More actions" className={TOOL}>
+                    <Ellipsis className="size-4" aria-hidden />
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-44">
+                  <DropdownMenuContent align="end" className="w-48">
                     <DropdownMenuItem variant="destructive" onClick={() => trashTask(task)}>
-                      <Trash2 className="h-4 w-4" />
+                      <Trash2 aria-hidden />
                       {isTrashed ? "Delete permanently" : "Move to trash"}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
@@ -410,128 +520,110 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel }: Ta
             </div>
           </div>
 
-          {/* Meta line — due date, due badge, and tag pills share one wrapping row,
-              now on their own full-width line below the title/actions so tags stretch
-              the whole card. Hidden for trashed tasks. */}
-        {!isTrashed && (
-          <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-1", !isNew && "pl-8")}>
-            <TaskMetadataEditor
-              completed={optimisticState === 'completed'}
-              dueDate={dueDate}
-              onDueDateChange={(date) => {
-                setDueDate(date);
-                if (!isNew) handleUpdate("due_date", date ? date.toISOString() : null);
-              }}
-              selectedTagIds={selectedTagIds}
-              onSelectedTagIdsChange={setSelectedTagIds}
-              density="compact"
-              dueDateFormat="MMM d, yyyy"
-              showTags={false}
-              className="mt-0 pb-0"
-            />
-            <SelectedTagPills tagIds={selectedTagIds} />
-          </div>
-        )}
-        {!isTrashed && !isNew ? <LinkedFrom targetId={task.id} className="ml-8 self-start" /> : null}
+          {!isTrashed && !isNew ? <LinkedFrom targetId={task.id} className="mt-1.5" /> : null}
+        </div>
       </div>
 
-      {/* Subtasks Section */}
-      {!isNew && (
-        <div className="bg-muted/50 dark:bg-black/20 border-t border-border px-2.5 py-3 pl-3 sm:p-3 sm:pl-4 flex flex-col gap-1.5">
-          <AnimatePresence initial={false}>
-          {combinedSubtasks.map((st) => {
-            const currentState = optimisticSubtaskStates[st.id] || st.state;
-            return (
-              <motion.div
-                key={st.id}
-                layout={!reduce}
-                initial={reduce ? false : { opacity: 0, y: 6 }}
-                animate={{ opacity: currentState === 'completed' ? 0.6 : 1, y: 0 }}
-                exit={reduce ? { opacity: 0 } : { opacity: 0, y: 4 }}
-                transition={{ duration: DURATION.base, ease: EASE.standard }}
-                className="flex items-center gap-2 group/subtask"
-              >
-                <CornerDownRight className="h-3.5 w-3.5 text-muted-foreground/40 shrink-0 ml-1 mt-0.5" />
-                {!isTrashed && (
-                  <button
-                    onClick={() => toggleTaskState(st)}
-                    className={cn(
-                      "h-4 w-4 rounded-full border-[1.5px] flex items-center justify-center shrink-0 transition-all duration-300 ease-out mt-0.5",
-                      currentState === 'completed'
-                        ? "bg-emerald-500 border-emerald-500 text-white"
-                        : "border-muted-foreground/30 hover:border-emerald-500/50"
-                    )}
+      {showSubtaskPanel && (
+        <div data-no-swipe className="border-t border-border bg-muted/40 px-3.5 pt-3.5 pb-1.5 dark:bg-black/45">
+          {combinedSubtasks.length > 0 && !isTrashed ? <SubtaskProgress done={finishedCount} total={combinedSubtasks.length} /> : null}
+
+          <div className={cn(combinedSubtasks.length > 0 && !isTrashed && "pt-1.5")}>
+            <AnimatePresence initial={false}>
+              {shownSubtasks.map((st) => {
+                const done = stateOf(st) === 'completed';
+                return (
+                  <motion.div
+                    key={st.id}
+                    layout={!reduce}
+                    initial={reduce ? false : { opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={reduce ? { opacity: 0 } : { opacity: 0, y: 4 }}
+                    transition={{ duration: DURATION.base, ease: EASE.standard }}
+                    className="group/subtask flex min-h-11 items-center"
                   >
-                    <AnimatePresence>
-                      {currentState === 'completed' && (
-                        <motion.span
-                          initial={reduce ? false : { scale: 0, opacity: 0 }}
-                          animate={{ scale: 1, opacity: 1 }}
-                          exit={reduce ? { opacity: 0 } : { scale: 0, opacity: 0 }}
-                          transition={SPRING_SOFT}
-                          className="flex items-center justify-center"
-                        >
-                          <Check className="h-2.5 w-2.5 stroke-[3]" />
-                        </motion.span>
+                    <CornerDownRight className="ml-0.5 size-[15px] shrink-0 text-muted-foreground/60" aria-hidden />
+                    {!isTrashed ? (
+                      <CheckButton small done={done} label={stripRefs(st.title ?? "") || "subtask"} onToggle={() => void toggleTaskState(st)} />
+                    ) : null}
+
+                    <RefField
+                      value={st.title || ""}
+                      singleLine
+                      readOnly={isTrashed}
+                      maxLength={250}
+                      excludeId={st.id}
+                      ariaLabel="Subtask title"
+                      onChange={(v) => { if (!isTrashed) debouncedUpdate(st.id, 'title', v); }}
+                      className={cn(
+                        "block min-w-0 flex-1 bg-transparent py-1 text-[15px] leading-snug",
+                        isTrashed && "pl-3",
+                        done || isTrashed ? "text-muted-foreground line-through" : "text-card-foreground",
                       )}
-                    </AnimatePresence>
-                  </button>
-                )}
+                    />
 
+                    {!isTrashed && (
+                      <button
+                        type="button"
+                        aria-label={`Delete ${stripRefs(st.title ?? "") || "subtask"}`}
+                        title="Delete subtask"
+                        onClick={() => void trashTask(st)}
+                        className={cn(TOOL, "-mr-1.5 opacity-0 group-hover/subtask:opacity-100 hover:text-destructive focus-visible:opacity-100 pointer-coarse:opacity-100")}
+                      >
+                        <Trash2 className="size-3.5" aria-hidden />
+                      </button>
+                    )}
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
+
+            {finishedCount > 0 && !isTrashed ? (
+              <button
+                type="button"
+                aria-expanded={showFinished}
+                onClick={() => setShowFinished((shown) => !shown)}
+                className="flex h-11 w-full items-center gap-3 rounded-lg pl-[31px] text-sm font-semibold text-emerald-700 outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-emerald-400"
+              >
+                <Check className="size-4" strokeWidth={3} aria-hidden />
+                {showFinished ? "Hide finished" : `Show ${finishedCount} finished`}
+              </button>
+            ) : null}
+
+            {!isTrashed && (
+              <div className="flex min-h-11 items-center gap-3 pl-[31px]">
+                <Plus className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                 <RefField
-                  value={st.title || ""}
+                  value={newSubtaskTitle}
+                  autoFocus={composing}
                   singleLine
-                  readOnly={isTrashed}
+                  clearOnCommit
                   maxLength={250}
-                  excludeId={st.id}
-                  ariaLabel="Subtask title"
-                  onChange={(v) => { if (!isTrashed) debouncedUpdate(st.id, 'title', v); }}
-                  className={`flex-1 block bg-transparent text-[13px] min-h-[20px] pt-0.5 ${currentState === 'completed' || isTrashed ? 'line-through text-muted-foreground' : 'text-card-foreground'}`}
+                  excludeId={task.id}
+                  ariaLabel="Add subtask"
+                  placeholder="Add subtask"
+                  onChange={setNewSubtaskTitle}
+                  onBlur={() => { if (!newSubtaskTitle.trim()) setComposing(false); }}
+                  onCommit={() => void commitNewSubtask()}
+                  className="block min-w-0 flex-1 bg-transparent py-1 text-[15px] text-muted-foreground"
                 />
-
-                {!isTrashed && (
-                  <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 text-muted-foreground/50 hover:text-destructive transition-all shrink-0" onClick={() => trashTask(st)}>
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                )}
-              </motion.div>
-            );
-          })}
-          </AnimatePresence>
-
-          {/* Add Subtask — hidden for trashed */}
-          {!isTrashed && (
-            <div className="flex items-start gap-3 mt-1 p-1">
-              <Plus className="h-3.5 w-3.5 text-primary ml-1.5 shrink-0 mt-0.5" />
-              <RefField
-                value={newSubtaskTitle}
-                singleLine
-                clearOnCommit
-                maxLength={250}
-                excludeId={task.id}
-                ariaLabel="Add subtask"
-                placeholder="Add subtask"
-                onChange={setNewSubtaskTitle}
-                onCommit={() => void commitNewSubtask()}
-                className="flex-1 block bg-transparent text-[13px] text-muted-foreground min-h-[20px]"
-              />
-            </div>
-          )}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
       {/* Save/Cancel for Drafts */}
       {isNew && (
-        <div className="bg-muted/10 border-t border-border p-2 flex items-center justify-end gap-2">
-          {saveError ? (
-            <p role="alert" className="mr-auto text-xs text-destructive">{saveError}</p>
-          ) : null}
-          <Button variant="ghost" size="sm" onClick={onNewCancel} disabled={isSaving}>Cancel</Button>
-          <Button size="sm" onClick={handleSaveNew} disabled={!title.trim() || isSaving}>
-            {isSaving ? "Saving..." : "Save Task"}
+        <div className="flex items-center justify-end gap-2 border-t border-border p-2.5">
+          {saveError ? <p role="alert" className="mr-auto pl-1.5 text-sm text-destructive">{saveError}</p> : null}
+          <Button variant="ghost" onClick={onNewCancel} disabled={isSaving}>Cancel</Button>
+          <Button onClick={handleSaveNew} disabled={!title.trim() || isSaving}>
+            {isSaving ? "Saving…" : "Save task"}
           </Button>
         </div>
       )}
+      </motion.div>
     </motion.div>
   );
 }

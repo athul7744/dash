@@ -129,9 +129,11 @@ export function getDueDateInfo(dueDate: Date | undefined): {
   bg: string;
   text: string;
   label: string;
+  /** What to compare; the label is only wording. */
+  when: "overdue" | "today" | "later" | null;
 } {
   if (!dueDate) {
-    return { show: false, bg: "", text: "", label: "" };
+    return { show: false, bg: "", text: "", label: "", when: null };
   }
 
   const today = new Date();
@@ -139,36 +141,20 @@ export function getDueDateInfo(dueDate: Date | undefined): {
   const due = new Date(dueDate);
   due.setHours(0, 0, 0, 0);
 
-  const diffDays = Math.ceil((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  // Rounded, since a day the clocks change on is 23 or 25 hours long.
+  const diffDays = Math.round((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 
   if (diffDays < 0) {
-    return {
-      show: true,
-      bg: "bg-red-500/20 dark:bg-red-900/40",
-      text: "text-red-700 dark:text-red-400 font-bold",
-      label: "Overdue",
-    };
+    return { show: true, bg: "bg-red-100 dark:bg-red-950", text: "text-red-700 dark:text-red-300", label: "Overdue", when: "overdue" };
   }
   if (diffDays === 0) {
-    return {
-      show: true,
-      bg: "bg-red-500/10 dark:bg-red-500/20",
-      text: "text-red-600 dark:text-red-400 font-bold",
-      label: "Due Today",
-    };
-  }
-  if (diffDays <= 2) {
-    return {
-      show: true,
-      bg: "bg-orange-500/10 dark:bg-orange-500/20",
-      text: "text-orange-600 dark:text-orange-400 font-semibold",
-      label: `Due in ${diffDays} ${diffDays === 1 ? "Day" : "Days"}`,
-    };
+    return { show: true, bg: "bg-amber-100 dark:bg-amber-950", text: "text-amber-800 dark:text-amber-300", label: "Due today", when: "today" };
   }
   return {
     show: true,
-    bg: "bg-green-500/10 dark:bg-green-500/20",
-    text: "text-green-600 dark:text-green-400 font-medium",
-    label: `Due in ${diffDays} Days`,
+    bg: "bg-green-100 dark:bg-green-950",
+    text: "text-green-800 dark:text-green-300",
+    label: `In ${diffDays} ${diffDays === 1 ? "day" : "days"}`,
+    when: "later",
   };
 }

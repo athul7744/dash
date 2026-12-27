@@ -27,12 +27,12 @@ interface TaskMetadataEditorProps {
 
 const VARIANTS = {
   compact: {
-    row: "mt-0.5 pb-0.5",
-    dueTrigger: "h-6 px-1.5 -ml-1.5 text-xs",
+    row: "",
+    dueTrigger: "h-7 -ml-1.5 px-1.5 text-sm font-medium",
   },
   default: {
     row: "mt-4",
-    dueTrigger: "h-8 px-2 text-xs border border-transparent",
+    dueTrigger: "h-9 px-2 text-sm font-medium",
   },
 } as const;
 
@@ -55,16 +55,16 @@ export function TaskMetadataEditor({
 
   return (
     <>
-      <div className={cn("flex flex-wrap items-center gap-1.5", variant.row, className)}>
+      <div className={cn("flex flex-wrap items-center gap-2", variant.row, className)}>
         <Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
           <PopoverTrigger
             className={cn(
-              "flex items-center justify-start text-left font-normal leading-none hover:bg-accent hover:text-accent-foreground rounded-md transition-colors shrink-0 whitespace-nowrap",
+              "relative flex shrink-0 items-center rounded-lg leading-none whitespace-nowrap outline-none transition-colors after:absolute after:inset-x-0 after:-inset-y-2 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
               variant.dueTrigger,
               !dueDate && "text-muted-foreground"
             )}
           >
-            <CalendarIcon className="mr-1.5 h-3.5 w-3.5 shrink-0" />
+            <CalendarIcon className="mr-1.5 size-[15px] shrink-0 text-muted-foreground" aria-hidden />
             {dueDate ? format(dueDate, dueDateFormat) : <span>Pick a date</span>}
           </PopoverTrigger>
           <PopoverContent className="w-auto p-0" align="start">
@@ -85,7 +85,11 @@ export function TaskMetadataEditor({
           <button
             type="button"
             onClick={() => setIsCalendarOpen(true)}
-            className={`h-5 inline-flex items-center text-[10px] uppercase tracking-wider font-bold px-1.5 rounded-sm ${dueDateInfo.bg} ${dueDateInfo.text} whitespace-nowrap shrink-0 cursor-pointer transition-opacity hover:opacity-85`}
+            className={cn(
+              "relative inline-flex shrink-0 cursor-pointer items-center rounded-[7px] px-2 py-1 text-xs leading-[1.2] font-semibold whitespace-nowrap outline-none transition-opacity after:absolute after:inset-x-0 after:-inset-y-2.5 hover:opacity-85 focus-visible:ring-2 focus-visible:ring-ring",
+              dueDateInfo.bg,
+              dueDateInfo.text,
+            )}
           >
             {dueDateInfo.label}
           </button>

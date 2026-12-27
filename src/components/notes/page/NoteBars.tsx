@@ -1,0 +1,251 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { Copy, Ellipsis, Keyboard, Link2, ListChecks, List, PanelLeft, Plus, Redo2, Star, Tag, Timer, Trash2, Undo2 } from "lucide-react";
+
+import { SyncIndicator } from "@/components/SyncIndicator";
+import { EventComposeDialog } from "@/components/events/EventLogNow";
+import { MarkdownCheatsheetDialog } from "@/components/notes/MarkdownCheatsheetDialog";
+import { MoreMenu } from "@/components/shell/AppBar";
+import { TagSelector } from "@/components/tags/TagSelector";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/shared/utils";
+
+/** A page holds this many tags at most. */
+export const MAX_PAGE_TAGS = 5;
+
+const BAR_BUTTON =
+  "grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-35 sm:size-9";
+
+function BarButton({ label, className, children, ...props }: { label: string } & React.ComponentProps<"button">) {
+  return (
+    <button type="button" aria-label={label} title={label} className={cn(BAR_BUTTON, className)} {...props}>
+      {children}
+    </button>
+  );
+}
+
+// ─── The bar over an open note ───────────────────────────────────────────────
+
+export type NoteBarProps = {
+  pageId: string;
+  timestamp: { relative: string; absolute: string } | null;
+  showAbsoluteTime: boolean;
+  onToggleTimestamp: () => void;
+  isFavorite: boolean;
+  /** Whether the open note has loaded; its own actions wait for it. */
+  isReady: boolean;
+  isPagesOpen: boolean;
+  onTogglePages: () => void;
+  onOpenOutline: () => void;
+  onToggleFavorite: () => void;
+  onCopyDocument: () => void;
+  onDelete: () => void;
+  onUndo: () => void;
+  onRedo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  /** The path to this page. */
+  path: ReactNode;
+  /** Hides the outline button where the margin already shows the outline. */
+  outlineButtonClassName?: string;
+};
+
+function EditedTime({ timestamp, showAbsoluteTime, onToggleTimestamp, className }: Pick<NoteBarProps, "timestamp" | "showAbsoluteTime" | "onToggleTimestamp"> & { className?: string }) {
+  if (!timestamp) return null;
+  return (
+    <button
+      type="button"
+      onClick={onToggleTimestamp}
+      title={timestamp.absolute}
+      className={cn("truncate rounded-md text-left text-[13px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring", className)}
+    >
+      {showAbsoluteTime ? timestamp.absolute : `Edited ${timestamp.relative}`}
+    </button>
+  );
+}
+
+function FavoriteButton({ isFavorite, isReady, onToggleFavorite }: Pick<NoteBarProps, "isFavorite" | "isReady" | "onToggleFavorite">) {
+  return (
+    <BarButton
+      label={isFavorite ? "Remove from favorites" : "Add to favorites"}
+      aria-pressed={isFavorite}
+      disabled={!isReady}
+      onClick={onToggleFavorite}
+      className={cn(isFavorite && "text-app hover:text-app")}
+    >
+      <Star className={cn("size-5 sm:size-[18px]", isFavorite && "fill-current")} aria-hidden />
+    </BarButton>
+  );
+}
+
+/** The phone's top bar: the pages drawer, when the note was edited, and what to do with it, over the path. */
+export function NotePhoneBar(props: NoteBarProps) {
+  return (
+    <div className="shrink-0 border-b border-border bg-background px-2 pt-[env(safe-area-inset-top,0px)] sm:hidden" data-notes-phone-bar>
+      <div className="flex h-[46px] items-center">
+        <BarButton label="Notes" aria-expanded={props.isPagesOpen} onClick={props.onTogglePages}>
+          <PanelLeft className="size-[21px]" aria-hidden />
+        </BarButton>
+        <div className="flex min-w-0 flex-1 pl-1">
+          <EditedTime {...props} className="h-11" />
+        </div>
+        <SyncIndicator dotOnly />
+        <BarButton label="In this note" disabled={!props.isReady} onClick={props.onOpenOutline}>
+          <List className="size-5" aria-hidden />
+        </BarButton>
+        <FavoriteButton {...props} />
+        <NotePageMenu key={props.pageId} {...props} placement="phone" />
+      </div>
+      <div className="-mt-1 px-2.5">{props.path}</div>
+    </div>
+  );
+}
+
+/** The slim bar over the note on a desktop. */
+export function NoteDesktopBar(props: NoteBarProps) {
+  return (
+    <div data-notes-chrome-bar className="hidden h-[52px] shrink-0 items-center gap-1 border-b border-border px-3 sm:flex">
+      <BarButton
+        label={props.isPagesOpen ? "Hide notes panel" : "Show notes panel"}
+        aria-pressed={props.isPagesOpen}
+        onClick={props.onTogglePages}
+      >
+        <PanelLeft className="size-[18px]" aria-hidden />
+      </BarButton>
+      <div className="min-w-0 flex-1 px-1.5">{props.path}</div>
+      <EditedTime {...props} className="mr-1.5 h-9 shrink-0" />
+      <BarButton label="Undo" disabled={!props.canUndo} onClick={props.onUndo}>
+        <Undo2 className="size-[18px]" aria-hidden />
+      </BarButton>
+      <BarButton label="Redo" disabled={!props.canRedo} onClick={props.onRedo}>
+        <Redo2 className="size-[18px]" aria-hidden />
+      </BarButton>
+      <BarButton label="In this note" disabled={!props.isReady} onClick={props.onOpenOutline} className={props.outlineButtonClassName}>
+        <List className="size-[18px]" aria-hidden />
+      </BarButton>
+      <FavoriteButton {...props} />
+      <NotePageMenu key={props.pageId} {...props} placement="desktop" />
+    </div>
+  );
+}
+
+/**
+ * The page's own actions. On a phone they lead the screen's More menu; a desktop
+ * has that menu in its header already, so there they stand alone.
+ */
+function NotePageMenu({
+  pageId,
+  isReady,
+  onCopyDocument,
+  onDelete,
+  placement,
+}: Pick<NoteBarProps, "pageId" | "isReady" | "onCopyDocument" | "onDelete"> & { placement: "phone" | "desktop" }) {
+  const [isCheatsheetOpen, setIsCheatsheetOpen] = useState(false);
+  const [isLogOpen, setIsLogOpen] = useState(false);
+
+  // A dialog hides everything behind it from assistive tech, so nothing back
+  // there may still hold the focus when one opens.
+  const fromMenu = (open: () => void) => () => {
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    open();
+  };
+
+  const items = (
+    <>
+      <DropdownMenuItem disabled={!isReady} onClick={fromMenu(() => setIsLogOpen(true))}>
+        <Timer aria-hidden />
+        Log an event
+      </DropdownMenuItem>
+      <DropdownMenuItem disabled={!isReady} onClick={onCopyDocument}>
+        <Copy aria-hidden />
+        Copy document
+      </DropdownMenuItem>
+      <DropdownMenuItem onClick={fromMenu(() => setIsCheatsheetOpen(true))}>
+        <Keyboard aria-hidden />
+        Shortcuts
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem disabled={!isReady} variant="destructive" onClick={fromMenu(onDelete)}>
+        <Trash2 aria-hidden />
+        Delete note
+      </DropdownMenuItem>
+    </>
+  );
+
+  return (
+    <>
+      {placement === "phone" ? (
+        <MoreMenu items={items} current="notes" placement="phone" />
+      ) : (
+        <DropdownMenu>
+          <DropdownMenuTrigger className={BAR_BUTTON} aria-label="Note actions" title="Note actions">
+            <Ellipsis className="size-[18px]" aria-hidden />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-48">
+            {items}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+      <MarkdownCheatsheetDialog open={isCheatsheetOpen} onOpenChange={setIsCheatsheetOpen} />
+      <EventComposeDialog subjectId={pageId} subjectKind="note" open={isLogOpen} onOpenChange={setIsLogOpen} />
+    </>
+  );
+}
+
+// ─── The phone's tools ───────────────────────────────────────────────────────
+
+type NoteToolsProps = {
+  isReady: boolean;
+  canUndo: boolean;
+  canRedo: boolean;
+  tagIds: string[];
+  onInsert: () => void;
+  onLink: () => void;
+  onChecklist: () => void;
+  onTagIdsChange: (tagIds: string[]) => void;
+  onUndo: () => void;
+  onRedo: () => void;
+};
+
+/**
+ * The tools in the phone's app bar. Pressing one must not take the focus: that
+ * would drop the keyboard and the caret the tool is about to work at.
+ */
+export function NoteTools({ isReady, canUndo, canRedo, tagIds, onInsert, onLink, onChecklist, onTagIdsChange, onUndo, onRedo }: NoteToolsProps) {
+  const keepFocus = {
+    onPointerDown: (event: React.PointerEvent) => event.preventDefault(),
+    onMouseDown: (event: React.MouseEvent) => event.preventDefault(),
+  };
+
+  return (
+    <>
+      <BarButton label="Add a block" disabled={!isReady} onClick={onInsert} {...keepFocus}>
+        <Plus className="size-5" aria-hidden />
+      </BarButton>
+      <BarButton label="Link something" disabled={!isReady} onClick={onLink} {...keepFocus}>
+        <Link2 className="size-5" aria-hidden />
+      </BarButton>
+      <BarButton label="Checklist" disabled={!isReady} onClick={onChecklist} {...keepFocus}>
+        <ListChecks className="size-5" aria-hidden />
+      </BarButton>
+      <TagSelector
+        selectedTagIds={tagIds}
+        onSelectedTagIdsChange={onTagIdsChange}
+        showSelectedTags={false}
+        maxSelected={MAX_PAGE_TAGS}
+        align="center"
+        popoverWidthClassName="w-[260px]"
+        triggerProps={{ "aria-label": "Tags", title: "Tags", disabled: !isReady }}
+        triggerClassName={BAR_BUTTON}
+        triggerContent={<Tag className="size-[19px]" aria-hidden />}
+      />
+      <BarButton label="Undo" disabled={!canUndo} onClick={onUndo} {...keepFocus}>
+        <Undo2 className="size-5" aria-hidden />
+      </BarButton>
+      <BarButton label="Redo" disabled={!canRedo} onClick={onRedo} {...keepFocus}>
+        <Redo2 className="size-5" aria-hidden />
+      </BarButton>
+    </>
+  );
+}

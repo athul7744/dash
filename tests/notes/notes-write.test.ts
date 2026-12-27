@@ -41,4 +41,15 @@ describe("notes writes", () => {
     expect(pageInsertCall).toBeTruthy();
     expect(blockInsertCall).toBeTruthy();
   });
+
+  it("leaves nothing waiting to be saved once the page is made", async () => {
+    const { createStarterPage } = await import("@/lib/notes/notes");
+    const { hasPendingWrites } = await import("@/lib/shared/debounced-update");
+
+    await createStarterPage("Quiet starter");
+
+    const executeCalls = executeMock.mock.calls as unknown[][];
+    expect(executeCalls.some((call) => String(call[0]).startsWith("UPDATE pages SET updated_at"))).toBe(true);
+    expect(hasPendingWrites()).toBe(false);
+  });
 });

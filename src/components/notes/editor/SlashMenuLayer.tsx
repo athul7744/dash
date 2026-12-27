@@ -7,7 +7,7 @@
  * via a capture-phase listener. One instance per editor (like BlockMenuLayer).
  */
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 import type { Editor } from "@tiptap/core";
 
@@ -25,18 +25,7 @@ import { applySlashCommand, getSlashContext, type SlashContext } from "@/lib/not
 import { useToast } from "@/components/toast/ToastProvider";
 import { Calendar } from "@/components/ui/calendar";
 
-// left/top are container-relative (for absolute positioning); viewportBottom is
-// the caret's viewport y, used only to decide whether to flip above.
-type Caret = { left: number; top: number; bottom: number; viewportBottom: number };
-
-// Soft per-section accent for the menu icon (the app is otherwise monochrome).
-const SECTION_ICON_ACCENT: Record<string, string> = {
-  basic: "text-foreground/55",
-  structure: "text-sky-500 dark:text-sky-400",
-  media: "text-teal-500 dark:text-teal-400",
-  dates: "text-slate-500 dark:text-slate-400",
-  advanced: "text-violet-500 dark:text-violet-400",
-};
+import { AnchoredMenu, EDITOR_MENU_HEADING, EDITOR_MENU_ITEM, type MenuAnchor } from "./menu-position";
 
 // Swatch fill per block-color command — the saturated hues from the
 // `.block-color-*` rules in globals.css (readable on both themes).
@@ -63,20 +52,18 @@ export function SlashMenuLayer({
 }) {
   const { toast } = useToast();
   const [query, setQuery] = useState<string | null>(null);
-  const [caret, setCaret] = useState<Caret | null>(null);
+  const [caret, setCaret] = useState<MenuAnchor | null>(null);
   const [index, setIndex] = useState(0);
-  const [placement, setPlacement] = useState<"below" | "above">("below");
   // Open when the user chooses "Pick a date…": a calendar anchored at the caret
   // that inserts the chosen date into the block the slash was typed in.
-  const [datePicker, setDatePicker] = useState<{ command: SlashCommand; ctx: SlashContext; left: number; top: number } | null>(null);
+  const [datePicker, setDatePicker] = useState<{ command: SlashCommand; ctx: SlashContext; anchor: MenuAnchor } | null>(null);
   const datePickerRef = useRef<HTMLDivElement | null>(null);
   // Open when the user chooses "Link preview": a URL field anchored at the
   // caret, which turns the address into a card in the block the slash was in.
-  const [linkPrompt, setLinkPrompt] = useState<{ command: SlashCommand; ctx: SlashContext; left: number; top: number } | null>(null);
+  const [linkPrompt, setLinkPrompt] = useState<{ command: SlashCommand; ctx: SlashContext; anchor: MenuAnchor } | null>(null);
   const [linkUrl, setLinkUrl] = useState("");
   const [fetchingLink, setFetchingLink] = useState(false);
   const linkPromptRef = useRef<HTMLDivElement | null>(null);
-  const menuRef = useRef<HTMLDivElement | null>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const indexRef = useRef(0);
   const prevQueryRef = useRef<string | null>(null);
@@ -122,14 +109,8 @@ export function SlashMenuLayer({
       }
       setQuery(ctx.query);
       const coords = editor.view.coordsAtPos(editor.state.selection.from);
-      const container = containerRef.current;
-      const rect = container?.getBoundingClientRect() ?? { left: 0, top: 0 };
-      setCaret({
-        left: coords.left - rect.left,
-        top: coords.top - rect.top,
-        bottom: coords.bottom - rect.top,
-        viewportBottom: coords.bottom,
-      });
+      const origin = containerRef.current?.getBoundingClientRect() ?? { left: 0, top: 0 };
+      setCaret({ left: coords.left - origin.left, top: coords.top - origin.top, bottom: coords.bottom - origin.top });
     };
     editor.on("transaction", update);
     editor.on("focus", update);
@@ -153,7 +134,7 @@ export function SlashMenuLayer({
       // slash text stays in the block (doc unchanged) so `ctx` is still valid
       // when a date is chosen.
       if (command.custom === "date-picker") {
-        setDatePicker({ command, ctx, left: caret?.left ?? 0, top: caret?.bottom ?? 0 });
+        setDatePicker({ command, ctx, anchor: caret ?? { left: 0, top: 0, bottom: 0 } });
         close();
         return;
       }
@@ -168,14 +149,14 @@ export function SlashMenuLayer({
             return;
           }
           applySlashCommand(editor, { ...command, createContent: emptyDocument }, ctx);
-          await insertImageFiles(editor.view, files, { onError: (message) => toast({ message }) });
+          await insertImageFiles(editor.view, files, { onError: (message) => toast({ kind: "failed", message }) });
         });
         return;
       }
       // "Link preview" asks for the address first. The slash text stays put
       // (doc unchanged) so `ctx` is still valid when one is given.
       if (command.custom === "link-embed") {
-        setLinkPrompt({ command, ctx, left: caret?.left ?? 0, top: caret?.bottom ?? 0 });
+        setLinkPrompt({ command, ctx, anchor: caret ?? { left: 0, top: 0, bottom: 0 } });
         setLinkUrl("");
         close();
         return;
@@ -194,7 +175,7 @@ export function SlashMenuLayer({
     try {
       // Clear the slash text first, so the card lands where it was typed.
       applySlashCommand(editor, { ...linkPrompt.command, createContent: emptyDocument }, linkPrompt.ctx);
-      await insertLinkEmbed(editor.view, url, { onError: (message) => toast({ message }) });
+      await insertLinkEmbed(editor.view, url, { onError: (message) => toast({ kind: "failed", message }) });
     } finally {
       setFetchingLink(false);
       setLinkPrompt(null);
@@ -294,34 +275,17 @@ export function SlashMenuLayer({
     return () => window.removeEventListener("keydown", handler, true);
   }, [query, close, apply, flat]);
 
-  // Flip above the caret when there isn't room below (uses viewport y).
-  useLayoutEffect(() => {
-    if (!caret || !menuRef.current) return;
-    const height = menuRef.current.offsetHeight;
-    setPlacement(caret.viewportBottom + height + 8 > window.innerHeight ? "above" : "below");
-  }, [caret, query]);
-
   if (datePicker) {
     return (
-      <div
-        ref={datePickerRef}
-        data-slash-date-picker="true"
-        className="absolute z-50 rounded-xl border border-border/60 bg-popover/95 p-1 text-popover-foreground shadow-lg backdrop-blur-sm"
-        style={{ left: datePicker.left, top: datePicker.top + 6 }}
-      >
+      <AnchoredMenu innerRef={datePickerRef} anchor={datePicker.anchor} containerRef={containerRef} data-slash-date-picker="true" className="z-50">
         <Calendar mode="single" autoFocus onSelect={pickDate} />
-      </div>
+      </AnchoredMenu>
     );
   }
 
   if (linkPrompt) {
     return (
-      <div
-        ref={linkPromptRef}
-        data-slash-link-prompt="true"
-        className="absolute z-50 w-72 rounded-xl border border-border/60 bg-popover/95 p-2 text-popover-foreground shadow-lg backdrop-blur-sm"
-        style={{ left: linkPrompt.left, top: linkPrompt.top + 6 }}
-      >
+      <AnchoredMenu innerRef={linkPromptRef} anchor={linkPrompt.anchor} containerRef={containerRef} data-slash-link-prompt="true" className="z-50 w-80 p-2">
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -337,17 +301,17 @@ export function SlashMenuLayer({
             placeholder="https://…"
             disabled={fetchingLink}
             aria-label="Web address to preview"
-            className="min-w-0 flex-1 rounded-lg border border-border/60 bg-background px-2 py-1.5 text-sm outline-none focus-visible:border-ring disabled:opacity-60"
+            className="h-11 min-w-0 flex-1 rounded-full border border-input bg-field px-4 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 sm:h-9 sm:text-sm"
           />
           <button
             type="submit"
             disabled={fetchingLink || !linkUrl.trim()}
-            className="shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
+            className="h-11 shrink-0 rounded-full px-3 text-sm font-semibold text-app outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 sm:h-9"
           >
             {fetchingLink ? "Adding…" : "Add"}
           </button>
         </form>
-      </div>
+      </AnchoredMenu>
     );
   }
 
@@ -355,24 +319,21 @@ export function SlashMenuLayer({
 
   let flatIndex = -1;
   return (
-    <div
-      ref={menuRef}
+    <AnchoredMenu
+      anchor={caret}
+      containerRef={containerRef}
       data-slash-menu="true"
-      className="absolute z-50 max-h-72 w-64 overflow-y-auto rounded-xl border border-border/60 bg-popover/95 p-1.5 text-popover-foreground shadow-lg backdrop-blur-sm scrollbar-none"
-      style={
-        placement === "below"
-          ? { left: caret.left, top: caret.bottom + 6 }
-          : { left: caret.left, top: caret.top - 6, transform: "translateY(-100%)" }
-      }
+      maxHeight={320}
+      className="z-50 w-64 [scrollbar-width:none]"
     >
       {grouped.length === 0 ? (
-        <div className="px-2 py-3 text-center text-xs text-muted-foreground">
+        <div className="px-2 py-3 text-center text-sm text-muted-foreground">
           {scope === "dates" ? "No dates found." : "No blocks found."}
         </div>
       ) : (
         grouped.map((section) => (
           <div key={section.id} className="mb-1 last:mb-0">
-            <div className="px-1.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            <div className={EDITOR_MENU_HEADING}>
               {section.title}
             </div>
             {section.commands.map((command) => {
@@ -391,30 +352,28 @@ export function SlashMenuLayer({
                   onMouseDown={(event) => event.preventDefault()}
                   onMouseEnter={() => setIndex(itemIndex)}
                   onClick={() => apply(command)}
-                  className={`flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-[13px] leading-5 outline-none ${
-                    active ? "bg-muted/80 text-foreground" : "text-foreground/95 hover:bg-muted/50"
-                  }`}
+                  className={`${EDITOR_MENU_ITEM} ${active ? "bg-accent" : ""}`}
                 >
                   {command.section === "color" ? (
                     command.id === "color-none" ? (
-                      <span className="h-3.5 w-3.5 shrink-0 rounded-full border border-dashed border-muted-foreground/60" />
+                      <span className="size-4 shrink-0 rounded-full border border-dashed border-muted-foreground/60" />
                     ) : (
                       <span
-                        className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/10 dark:border-white/20"
+                        className="size-4 shrink-0 rounded-full border border-black/10 dark:border-white/20"
                         style={{ backgroundColor: COLOR_SWATCH[command.id.replace("color-", "")] }}
                       />
                     )
                   ) : (
-                    <Icon className={`h-3.5 w-3.5 shrink-0 ${SECTION_ICON_ACCENT[command.section] ?? "text-muted-foreground"}`} />
+                    <Icon className="size-4 shrink-0 text-muted-foreground" />
                   )}
                   <span className="min-w-0 flex-1 truncate font-medium">{command.title}</span>
-                  <span className="shrink-0 text-[10px] tracking-[0.12em] text-muted-foreground">{command.shortcut}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{command.shortcut}</span>
                 </button>
               );
             })}
           </div>
         ))
       )}
-    </div>
+    </AnchoredMenu>
   );
 }

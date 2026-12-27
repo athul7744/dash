@@ -47,7 +47,7 @@ function PropertySelector({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
-        className="flex h-7 items-center gap-1.5 rounded-md border border-border/60 bg-background px-2 text-xs font-medium shadow-xs hover:bg-muted/50 transition-colors cursor-pointer"
+        className="flex h-7 items-center gap-1.5 rounded-full border border-input bg-field px-2.5 text-xs max-sm:h-10 max-sm:px-3.5 max-sm:text-sm font-medium hover:bg-accent transition-colors cursor-pointer"
       >
         <PropertyIcon
           propertyId={propertyId}
@@ -56,7 +56,7 @@ function PropertySelector({
           className="h-3 w-3 text-muted-foreground"
         />
         <span className="truncate max-w-[80px]">{current?.name ?? "Property"}</span>
-        <ChevronDown className="h-3 w-3 text-muted-foreground/60" />
+        <ChevronDown className="h-3 w-3 text-muted-foreground" />
       </PopoverTrigger>
       <PopoverContent className="w-48 p-1" align="start">
         <div className="max-h-52 overflow-y-auto space-y-0.5">
@@ -103,10 +103,10 @@ function OperatorSelector({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
-        className="flex h-7 items-center gap-1 rounded-md border border-border/60 bg-background px-2 text-xs shadow-xs hover:bg-muted/50 transition-colors cursor-pointer"
+        className="flex h-7 items-center gap-1 rounded-full border border-input bg-field px-2.5 text-xs max-sm:h-10 max-sm:px-3.5 max-sm:text-sm hover:bg-accent transition-colors cursor-pointer"
       >
         <span className="text-muted-foreground">{current?.label ?? operator}</span>
-        <ChevronDown className="h-3 w-3 text-muted-foreground/60" />
+        <ChevronDown className="h-3 w-3 text-muted-foreground" />
       </PopoverTrigger>
       <PopoverContent className="w-40 p-1" align="start">
         <div className="max-h-48 overflow-y-auto space-y-0.5">
@@ -171,7 +171,7 @@ function FilterValueEditor({
     return (
       <Input
         type="number"
-        className="h-7 w-20 px-2 text-xs"
+        className="h-7 w-20 px-2.5 text-xs max-sm:h-10 max-sm:text-base"
         value={stringValue}
         placeholder="0"
         onChange={(e) => onChange(e.target.value)}
@@ -182,7 +182,7 @@ function FilterValueEditor({
   return (
     <Input
       type="text"
-      className="h-7 w-28 px-2 text-xs"
+      className="h-7 w-28 px-2.5 text-xs max-sm:h-10 max-sm:text-base"
       value={stringValue}
       placeholder="value"
       onChange={(e) => onChange(e.target.value)}
@@ -212,15 +212,15 @@ function DurationFilterValue({ value, onChange }: { value: string; onChange: (v:
     <div className="flex items-center gap-1">
       <Input
         type="number"
-        className="h-7 w-14 px-2 text-xs"
+        className="h-7 w-14 px-2.5 text-xs max-sm:h-10 max-sm:text-base"
         value={amount}
         min={1}
         onChange={(e) => handleChange(parseInt(e.target.value, 10) || 1, unit)}
       />
       <Popover>
-        <PopoverTrigger className="flex h-7 items-center gap-1 rounded-md border border-border/60 bg-background px-2 text-xs shadow-xs hover:bg-muted/50 transition-colors cursor-pointer">
+        <PopoverTrigger className="flex h-7 items-center gap-1 rounded-full border border-input bg-field px-2.5 text-xs max-sm:h-10 max-sm:px-3.5 max-sm:text-sm hover:bg-accent transition-colors cursor-pointer">
           <span>{DURATION_UNITS.find((u) => u.value === unit)?.label ?? "days"}</span>
-          <ChevronDown className="h-3 w-3 text-muted-foreground/60" />
+          <ChevronDown className="h-3 w-3 text-muted-foreground" />
         </PopoverTrigger>
         <PopoverContent className="w-28 p-1" align="start">
           {DURATION_UNITS.map((u) => (
@@ -249,10 +249,10 @@ function DateFilterValue({ value, onChange }: { value: string; onChange: (v: unk
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
-        className="flex h-7 items-center gap-1.5 rounded-md border border-border/60 bg-background px-2 text-xs shadow-xs hover:bg-muted/50 transition-colors cursor-pointer"
+        className="flex h-7 items-center gap-1.5 rounded-full border border-input bg-field px-2.5 text-xs max-sm:h-10 max-sm:px-3.5 max-sm:text-sm hover:bg-accent transition-colors cursor-pointer"
       >
         <CalendarIcon className="h-3 w-3 text-muted-foreground" />
-        <span className={cn(!value && "text-muted-foreground/50")}>
+        <span className={cn(!value && "text-muted-foreground")}>
           {dateVal ? format(dateVal, "MMM d, yyyy") : "Pick date"}
         </span>
       </PopoverTrigger>
@@ -291,25 +291,25 @@ function SelectFilterValue({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         className={cn(
-          "flex h-7 items-center gap-1 rounded-md border border-border/60 bg-background px-2 text-xs shadow-xs hover:bg-muted/50 transition-colors cursor-pointer",
-          !value && "text-muted-foreground/50"
+          "flex h-7 items-center gap-1 rounded-full border border-input bg-field px-2.5 text-xs max-sm:h-10 max-sm:px-3.5 max-sm:text-sm hover:bg-accent transition-colors cursor-pointer",
+          !value && "text-muted-foreground"
         )}
       >
         {value ? (
-          <span className={cn("px-1.5 py-0.5 rounded text-[10px] font-medium", getOptionBadgeStyle(value))}>
+          <span className={cn("px-1.5 py-0.5 rounded text-xs font-medium", getOptionBadgeStyle(value))}>
             {value}
           </span>
         ) : (
           "Select..."
         )}
-        <ChevronDown className="h-3 w-3 text-muted-foreground/60 ml-0.5" />
+        <ChevronDown className="h-3 w-3 text-muted-foreground ml-0.5" />
       </PopoverTrigger>
       <PopoverContent className="w-44 p-1.5" align="start">
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search..."
-          className="h-7 text-xs px-2 mb-1.5 focus-visible:ring-1 focus-visible:ring-ring border-muted/50"
+          className="h-8 text-xs px-2.5 mb-1.5 max-sm:h-11 max-sm:text-base focus-visible:ring-1 focus-visible:ring-ring border-muted/50"
           autoFocus
         />
         <div className="max-h-40 overflow-y-auto space-y-0.5">
@@ -319,14 +319,14 @@ function SelectFilterValue({
               className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-xs text-foreground hover:bg-muted/70 transition-colors text-left"
               onClick={() => { onChange(opt); setOpen(false); setSearch(""); }}
             >
-              <span className={cn("px-1.5 py-0.5 rounded text-[10px] font-medium", getOptionBadgeStyle(opt))}>
+              <span className={cn("px-1.5 py-0.5 rounded text-xs font-medium", getOptionBadgeStyle(opt))}>
                 {opt}
               </span>
               {value === opt && <Check className="h-3 w-3 ml-auto text-muted-foreground" />}
             </button>
           ))}
           {filtered.length === 0 && (
-            <p className="py-2 text-center text-[11px] text-muted-foreground">No options</p>
+            <p className="py-2 text-center text-xs text-muted-foreground">No options</p>
           )}
         </div>
       </PopoverContent>
@@ -358,8 +358,8 @@ function TagsFilterValue({ value, onChange, allTags }: { value: string[]; onChan
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         className={cn(
-          "flex h-7 items-center gap-1 rounded-md border border-border/60 bg-background px-2 text-xs shadow-xs hover:bg-muted/50 transition-colors cursor-pointer max-w-[200px]",
-          value.length === 0 && "text-muted-foreground/50"
+          "flex h-7 items-center gap-1 rounded-full border border-input bg-field px-2.5 text-xs max-sm:h-10 max-sm:px-3.5 max-sm:text-sm hover:bg-accent transition-colors cursor-pointer max-w-[200px]",
+          value.length === 0 && "text-muted-foreground"
         )}
       >
         {selectedTags.length > 0 ? (
@@ -368,7 +368,7 @@ function TagsFilterValue({ value, onChange, allTags }: { value: string[]; onChan
               <span
                 key={tag.id}
                 className={cn(
-                  "inline-flex h-4 shrink-0 items-center gap-1 rounded-sm px-1.5 py-0 text-[10px] font-medium shadow-none",
+                  "inline-flex h-5 shrink-0 items-center gap-1 rounded-md px-1.5 py-0 text-xs font-medium shadow-none",
                   getTagColorClasses(tag.color || "slate"),
                 )}
               >
@@ -380,14 +380,14 @@ function TagsFilterValue({ value, onChange, allTags }: { value: string[]; onChan
         ) : (
           "Select tags..."
         )}
-        <ChevronDown className="h-3 w-3 text-muted-foreground/60 ml-0.5 shrink-0" />
+        <ChevronDown className="h-3 w-3 text-muted-foreground ml-0.5 shrink-0" />
       </PopoverTrigger>
       <PopoverContent className="w-48 p-1.5" align="start">
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search tags..."
-          className="h-7 text-xs px-2 mb-1.5 focus-visible:ring-1 focus-visible:ring-ring border-muted/50"
+          className="h-8 text-xs px-2.5 mb-1.5 max-sm:h-11 max-sm:text-base focus-visible:ring-1 focus-visible:ring-ring border-muted/50"
           autoFocus
         />
         <div className="max-h-40 overflow-y-auto space-y-0.5">
@@ -411,7 +411,7 @@ function TagsFilterValue({ value, onChange, allTags }: { value: string[]; onChan
             );
           })}
           {filtered.length === 0 && (
-            <p className="py-2 text-center text-[11px] text-muted-foreground">No tags found</p>
+            <p className="py-2 text-center text-xs text-muted-foreground">No tags found</p>
           )}
         </div>
       </PopoverContent>
@@ -465,7 +465,7 @@ export function FilterRow({
       )}
 
       <button
-        className="ml-auto flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground/60 hover:text-foreground hover:bg-muted/50 transition-colors"
+        className="relative ml-auto flex h-7 w-7 items-center justify-center rounded-full after:absolute after:-inset-2 text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
         onClick={onRemove}
       >
         <X className="h-3.5 w-3.5" />

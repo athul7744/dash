@@ -17,7 +17,3 @@ export const OVERVIEW_VIEWS: { value: OverviewView; label: string }[] = [
   { value: "gallery", label: "Gallery" },
   { value: "spine", label: "Timeline" },
 ];
-
-export function isOverviewView(value: unknown): value is OverviewView {
-  return typeof value === "string" && OVERVIEW_VIEWS.some((v) => v.value === value);
-}

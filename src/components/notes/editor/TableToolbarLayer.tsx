@@ -95,7 +95,7 @@ function runAtFocusedCell(editor: Editor, cellPos: number | null, action: () => 
 }
 
 const MENU_ITEM_CLASS =
-  "group/dropdown-menu-item relative flex w-full cursor-default items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0";
+  "group/dropdown-menu-item relative flex w-full cursor-default items-center min-h-11 gap-2.5 rounded-xl px-2.5 text-left text-[15px] outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 disabled:pointer-events-none disabled:opacity-50 hover:bg-accent sm:min-h-8 sm:text-sm [&_svg]:pointer-events-none [&_svg]:shrink-0";
 
 export function TableToolbarLayer({
   editor,
@@ -182,7 +182,7 @@ export function TableToolbarLayer({
           type="button"
           title="Table options"
           aria-label="Table options"
-          className="inline-flex size-7 items-center justify-center rounded-md border border-border/50 bg-card/95 text-muted-foreground shadow-sm backdrop-blur-sm transition-colors hover:bg-accent/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="relative inline-flex size-8 items-center justify-center rounded-full border border-border bg-popover text-muted-foreground shadow-sm transition-colors max-sm:after:absolute max-sm:after:-inset-1.5 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           onMouseDown={(event) => {
             focusedCellPosRef.current = getFocusedCellPos(editor);
             event.preventDefault();
@@ -200,7 +200,7 @@ export function TableToolbarLayer({
           <div
             ref={panelRef}
             data-slot="dropdown-menu-content"
-            className="absolute top-[calc(100%+0.375rem)] right-0 z-20 w-44 min-w-32 overflow-hidden rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10"
+            className="absolute top-[calc(100%+0.375rem)] right-0 z-20 w-44 min-w-32 overflow-hidden rounded-[18px] border border-border bg-popover p-1.5 text-popover-foreground shadow-lg"
             onMouseDown={(event) => {
               event.preventDefault();
               event.stopPropagation();
@@ -227,7 +227,7 @@ export function TableToolbarLayer({
             <button
               type="button"
               disabled={!state.canDeleteTable}
-              className={`${MENU_ITEM_CLASS} text-destructive focus:bg-destructive/10 focus:text-destructive`}
+              className={`${MENU_ITEM_CLASS} text-red-700 dark:text-red-300`}
               onClick={() => act(() => editor.commands.deleteTable())}
             >
               <Trash2 className="h-3.5 w-3.5" />

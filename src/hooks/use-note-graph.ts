@@ -11,7 +11,7 @@ import { parseProperties, normalizePageEmoji } from "@/components/notes/page/uti
 import { useEntityTags } from "@/hooks/use-entity-tags";
 import { buildGraph, type GraphNode, type NoteGraph, type PageEdgeRow } from "@/lib/notes/graph";
 import { refTypeSql } from "@/lib/links/links";
-import { stripRefs, REF_KIND_HUE, type RefKind } from "@/lib/links/tokens";
+import { stripRefs, type RefKind } from "@/lib/links/tokens";
 import { itemColor } from "@/lib/shared/item-colors";
 import { dayLabelFromPageTitle } from "@/lib/notes/system-pages";
 import type { Task } from "@/lib/powersync/AppSchema";
@@ -153,13 +153,12 @@ export function useNoteGraph(): NoteGraphData {
     });
 
     // Every non-note entity becomes a node input (not just the linked ones), so
-    // an unlinked item can surface too. Labels/colors mirror the app accents.
-    const kindColor = (kind: RefKind) => `var(--color-${REF_KIND_HUE[kind]}-500)`;
+    // an unlinked item can surface too. Their colour is their app's, which the canvas adds.
     const nonNoteInputs = [
-      ...rootTasks.map((t) => ({ id: t.id, kind: "task" as RefKind, title: stripRefs(t.title ?? "") || "Untitled task", emoji: null, tagColor: kindColor("task") })),
-      ...bookmarks.map((b) => ({ id: b.id, kind: "bookmark" as RefKind, title: b.title || b.url || "Untitled bookmark", emoji: null, tagColor: kindColor("bookmark") })),
-      ...quotes.map((q) => ({ id: q.id, kind: "quote" as RefKind, title: stripRefs(q.text || "") || "Untitled quote", emoji: null, tagColor: kindColor("quote") })),
-      ...events.map((e) => ({ id: e.id, kind: "event" as RefKind, title: stripRefs(e.title || "") || "Untitled event", emoji: null, tagColor: kindColor("event") })),
+      ...rootTasks.map((t) => ({ id: t.id, kind: "task" as RefKind, title: stripRefs(t.title ?? "") || "Untitled task", emoji: null, tagColor: null })),
+      ...bookmarks.map((b) => ({ id: b.id, kind: "bookmark" as RefKind, title: b.title || b.url || "Untitled bookmark", emoji: null, tagColor: null })),
+      ...quotes.map((q) => ({ id: q.id, kind: "quote" as RefKind, title: stripRefs(q.text || "") || "Untitled quote", emoji: null, tagColor: null })),
+      ...events.map((e) => ({ id: e.id, kind: "event" as RefKind, title: stripRefs(e.title || "") || "Untitled event", emoji: null, tagColor: null })),
     ];
 
     // Resolve edges first: a day is a node only if something links to it, so the
@@ -177,7 +176,7 @@ export function useNoteGraph(): NoteGraphData {
         kind: "day" as RefKind,
         title: dayLabelFromPageTitle(page.title),
         emoji: null,
-        tagColor: kindColor("day"),
+        tagColor: null,
       }));
 
     const inputs = [...noteInputs, ...nonNoteInputs, ...dayInputs];

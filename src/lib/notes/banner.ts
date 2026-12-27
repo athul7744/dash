@@ -17,7 +17,6 @@ import { attachFile } from "@/lib/storage/attachments";
 import { isAllowed, MAX_ATTACHMENT_BYTES } from "@/lib/storage/paths";
 import { fetchRemoteImage, imageFileNameFromUrl } from "@/lib/storage/remote-image";
 import type { AttachmentRecord } from "@/lib/powersync/AppSchema";
-import type { JsonValue } from "@/lib/shared/types";
 
 /** Centre — what a banner shows until it's repositioned. */
 export const DEFAULT_BANNER_ALIGN = 50;
@@ -30,8 +29,6 @@ export interface PageBanner {
 }
 
 type PageProperties = Record<string, unknown>;
-/** What `updateNotePageProperties` accepts — the page blob is free-form JSON. */
-type WritableProperties = Record<string, JsonValue>;
 
 /** Clamp to the 0–100 the CSS position is expressed in, rounded to whole percents. */
 export function clampAlign(value: unknown): number {
@@ -55,19 +52,11 @@ export function readPageBanner(properties: PageProperties | null | undefined): P
  * stays, listed in the page's attachments, since it may be an image the page uses
  * elsewhere and a listed file is a smaller loss than deleted bytes.
  */
-export function writePageBanner(pageId: string, properties: PageProperties, next: PageBanner | null): void {
-  const rest = { ...properties } as WritableProperties;
-  delete rest.banner;
-  delete rest.bannerAlign;
-  if (!next) {
-    updateNotePageProperties(pageId, rest);
-    return;
-  }
+export function writePageBanner(pageId: string, next: PageBanner | null): void {
   updateNotePageProperties(pageId, {
-    ...rest,
-    banner: next.attachmentId,
+    banner: next?.attachmentId,
     // The default is what an absent key already means, so don't store it.
-    ...(next.align === DEFAULT_BANNER_ALIGN ? {} : { bannerAlign: clampAlign(next.align) }),
+    bannerAlign: !next || next.align === DEFAULT_BANNER_ALIGN ? undefined : clampAlign(next.align),
   });
 }
 

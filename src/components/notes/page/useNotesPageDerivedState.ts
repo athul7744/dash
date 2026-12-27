@@ -8,12 +8,12 @@ import { DEFAULT_BANNER_ALIGN, readPageBanner } from "@/lib/notes/banner";
 import { normalizeNotePageTitle } from "@/lib/notes/notes";
 import type { Tag } from "@/lib/powersync/AppSchema";
 
-import { type NormalizedNotePage, type TagDirectoryEntry } from "./types";
+import type { NormalizedNotePage } from "./types";
 import { getPageDescription, normalizePageEmoji, parseProperties, resolveNoteTags } from "./utils";
 import { useAllTags } from "@/hooks/use-tags";
 
 type UseNotesPageDerivedStateParams = {
-  /** Every page, without summaries — the title/emoji index and the tag directory. */
+  /** Every page, without summaries: the index of titles and emoji. */
   allPages: NotePageRow[];
   /**
    * The same pages *with* summaries, loaded only while the search popup is open.
@@ -65,7 +65,7 @@ export function useNotesPageDerivedState({
   );
   const tagsByPage = useEntityTags(pageIds);
 
-  const normalizedPages = useMemo<NormalizedNotePage[]>(
+  const recentNormalizedPages = useMemo<NormalizedNotePage[]>(
     () => normalizePages(recentPages, availableTags, tagsByPage),
     [availableTags, recentPages, tagsByPage]
   );
@@ -151,44 +151,12 @@ export function useNotesPageDerivedState({
     [availableTags, favoritePageRows, tagsByPage]
   );
 
-  const tagDirectory = useMemo<TagDirectoryEntry[]>(() => {
-    const tagMap = new Map<string, TagDirectoryEntry>();
-
-    normalizedPages.forEach((page) => {
-      page.tags.forEach((tag) => {
-        const entry = tagMap.get(tag.key);
-
-        if (entry) {
-          entry.count += 1;
-          entry.pages.push(page);
-          return;
-        }
-
-        tagMap.set(tag.key, {
-          key: tag.key,
-          label: tag.name,
-          color: tag.color,
-          count: 1,
-          pages: [page],
-        });
-      });
-    });
-
-    return Array.from(tagMap.values()).sort((left, right) => {
-      if (right.count !== left.count) {
-        return right.count - left.count;
-      }
-
-      return left.label.localeCompare(right.label);
-    });
-  }, [normalizedPages]);
-
   const recentAccessPages = useMemo(
-    () => normalizedPages.filter((page) => {
+    () => recentNormalizedPages.filter((page) => {
       const properties = parseProperties(page.properties);
       return properties.favorite !== true;
     }),
-    [normalizedPages]
+    [recentNormalizedPages]
   );
 
   return {
@@ -196,12 +164,11 @@ export function useNotesPageDerivedState({
     canCreatePageFromSearch: normalizedSearchQuery.length > 0 && !exactSearchMatch,
     favoritePages,
     filteredSearchPages,
-    normalizedPages,
     normalizedSearchQuery,
     notePageIdByTitle,
     notePageTitles,
     notePageEmojiByTitle,
     recentAccessPages,
-    tagDirectory,
+    tagsByPage,
   };
 }

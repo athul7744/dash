@@ -107,16 +107,17 @@ export function IconPicker({
         <input
           ref={inputRef}
           type="text"
-          placeholder="Search icons..."
+          placeholder="Search icons"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="h-8 w-full rounded-lg border border-border/60 bg-background pl-8 pr-8 text-sm outline-none placeholder:text-muted-foreground/60 focus:border-ring"
+          className="h-9 w-full rounded-full border border-input bg-field pl-8 pr-9 text-sm outline-none placeholder:text-muted-foreground focus:border-ring max-sm:h-11 max-sm:text-base"
         />
         {query && (
           <button
             type="button"
             onClick={() => setQuery("")}
-            className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            aria-label="Clear"
+            className="absolute right-3 after:absolute after:-inset-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -130,7 +131,7 @@ export function IconPicker({
             key={cat.id}
             type="button"
             className={cn(
-              "shrink-0 rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors",
+              "shrink-0 rounded-full px-2.5 py-1 text-xs max-sm:px-3.5 max-sm:py-2.5 max-sm:text-sm font-medium transition-colors",
               category === cat.id
                 ? "bg-accent text-accent-foreground"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -143,7 +144,7 @@ export function IconPicker({
       </div>
 
       {/* Icon grid (virtualized) */}
-      <div className="px-1 pb-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground/70">
+      <div className="px-1 pb-0.5 text-xs font-medium text-muted-foreground">
         {query ? `${filtered.length} result${filtered.length !== 1 ? "s" : ""}` : category === "all" ? `${filtered.length} icons` : CATEGORIES.find((c) => c.id === category)?.label}
       </div>
       <div
@@ -168,7 +169,7 @@ export function IconPicker({
                   type="button"
                   title={icon.n.replace(/-/g, " ")}
                   className={cn(
-                    "flex size-8 items-center justify-center rounded-md transition-colors hover:bg-muted",
+                    "flex size-8 items-center justify-center rounded-[10px] transition-colors hover:bg-muted",
                     value === icon.n ? "bg-accent" : ""
                   )}
                   onClick={() => onSelect(icon.n)}
@@ -187,7 +188,7 @@ export function IconPicker({
       {onClear && value ? (
         <button
           type="button"
-          className="flex h-7 items-center justify-center rounded-lg px-2.5 text-[12px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="flex h-8 items-center justify-center rounded-full px-3 text-xs max-sm:h-11 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           onClick={onClear}
         >
           Remove icon

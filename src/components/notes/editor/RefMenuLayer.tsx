@@ -13,7 +13,7 @@
  * mounted `RefMenuResults` child, so they run only while the menu is open.
  */
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isValid, parseISO } from "date-fns";
 import { createPortal } from "react-dom";
 import type { Editor } from "@tiptap/core";
@@ -21,13 +21,13 @@ import type { Editor } from "@tiptap/core";
 import { getPageReferenceQuery } from "@/lib/notes/editor-document-helpers";
 import { useEntitySearch, type EntitySearchResult } from "@/hooks/use-entity-search";
 import { ensureJournalPage } from "@/hooks/use-journal";
-import { ENTITY_REF_NODE_TYPE, REF_KIND_ICON, refKindAccentVar } from "@/lib/links/tokens";
+import { EntityTile } from "@/components/shell/EntityTile";
+import { ENTITY_REF_NODE_TYPE, REF_KIND_APP, REF_KIND_ICON } from "@/lib/links/tokens";
 import { cn } from "@/lib/shared/utils";
 
-/** Caret position in viewport coordinates (from ProseMirror coordsAtPos). */
-type Caret = { left: number; top: number; bottom: number };
+import { AnchoredMenu, EDITOR_MENU_HEADING, EDITOR_MENU_ITEM, type MenuAnchor } from "./menu-position";
+
 const MAX_RESULTS = 8;
-const MARGIN = 8;
 
 export function RefMenuLayer({
   editor,
@@ -39,7 +39,7 @@ export function RefMenuLayer({
 }) {
   const [range, setRange] = useState<{ from: number; to: number } | null>(null);
   const [query, setQuery] = useState("");
-  const [caret, setCaret] = useState<Caret | null>(null);
+  const [caret, setCaret] = useState<MenuAnchor | null>(null);
 
   const close = useCallback(() => {
     setRange(null);
@@ -105,25 +105,6 @@ export function RefMenuLayer({
   );
 }
 
-/**
- * Chip icon in the kind's accent.
- *
- * Keyed off `REF_KIND_ICON` rather than `getApp(`${kind}s`)`: a day has no app
- * behind it, and that lookup silently falls back to the first app rather than
- * saying so.
- */
-function KindIcon({ kind }: { kind: EntitySearchResult["kind"] }) {
-  const Icon = REF_KIND_ICON[kind];
-  return (
-    <span
-      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md"
-      style={{ backgroundColor: `color-mix(in oklab, ${refKindAccentVar(kind)} 12%, transparent)` }}
-    >
-      <Icon className="h-3 w-3" style={{ color: refKindAccentVar(kind) }} />
-    </span>
-  );
-}
-
 function RefMenuResults({
   editor,
   range,
@@ -135,13 +116,11 @@ function RefMenuResults({
   editor: Editor;
   range: { from: number; to: number };
   query: string;
-  caret: Caret;
+  caret: MenuAnchor;
   excludeId?: string | null;
   onClose: () => void;
 }) {
   const [index, setIndex] = useState(0);
-  const [box, setBox] = useState<{ left: number; top: number } | null>(null);
-  const menuRef = useRef<HTMLDivElement | null>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const indexRef = useRef(0);
 
@@ -213,38 +192,13 @@ function RefMenuResults({
     return () => window.removeEventListener("keydown", handler, true);
   }, [onClose, insert]);
 
-  // Measure, then clamp to the viewport: flip above the caret when there's no
-  // room below, and shift left so the menu never runs past the right edge.
-  useLayoutEffect(() => {
-    const el = menuRef.current;
-    if (!el) return;
-    const w = el.offsetWidth;
-    const h = el.offsetHeight;
-    const below = caret.bottom + h + MARGIN <= window.innerHeight;
-    const top = below ? caret.bottom + 6 : Math.max(MARGIN, caret.top - h - 6);
-    const left = Math.min(Math.max(MARGIN, caret.left), Math.max(MARGIN, window.innerWidth - w - MARGIN));
-    setBox({ left, top });
-  }, [caret, matches]);
-
   if (typeof document === "undefined") return null;
 
   const menu = (
-    <div
-      ref={menuRef}
-      data-ref-menu="true"
-      className="fixed z-[80] max-h-72 w-72 overflow-y-auto rounded-xl border border-border/60 bg-popover/95 p-1.5 text-popover-foreground shadow-lg backdrop-blur-sm scrollbar-none"
-      style={{
-        left: box ? box.left : 0,
-        top: box ? box.top : 0,
-        maxWidth: "calc(100vw - 16px)",
-        visibility: box ? "visible" : "hidden",
-      }}
-    >
-      <div className="px-1.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-        Link to
-      </div>
+    <AnchoredMenu anchor={caret} data-ref-menu="true" maxHeight={384} className="z-[80] w-80 [scrollbar-width:none]">
+      <div className={EDITOR_MENU_HEADING}>Link to</div>
       {matches.length === 0 ? (
-        <div className="px-2 py-3 text-center text-xs text-muted-foreground">No matches found.</div>
+        <div className="px-2 py-3 text-center text-sm text-muted-foreground">No matches found.</div>
       ) : (
         matches.map((result, i) => (
           <button
@@ -257,19 +211,19 @@ function RefMenuResults({
             onMouseEnter={() => setIndex(i)}
             onClick={() => insert(result)}
             className={cn(
-              "flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-[13px] leading-5 outline-none",
-              i === safeIndex ? "bg-muted/80 text-foreground" : "text-foreground/95 hover:bg-muted/50",
+              EDITOR_MENU_ITEM,
+              i === safeIndex && "bg-accent",
             )}
           >
-            <KindIcon kind={result.kind} />
+            <EntityTile app={REF_KIND_APP[result.kind]} icon={REF_KIND_ICON[result.kind]} size={26} className="rounded-lg" />
             <span className="min-w-0 flex-1 truncate font-medium">{result.label}</span>
             {result.sublabel ? (
-              <span className="shrink-0 truncate text-[11px] text-muted-foreground">{result.sublabel}</span>
+              <span className="shrink-0 truncate max-w-[40%] text-xs text-muted-foreground">{result.sublabel}</span>
             ) : null}
           </button>
         ))
       )}
-    </div>
+    </AnchoredMenu>
   );
 
   return createPortal(menu, document.body);

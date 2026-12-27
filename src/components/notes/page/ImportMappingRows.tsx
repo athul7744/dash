@@ -43,8 +43,8 @@ export const STATUS_STYLE: Record<ScanStatus, string> = {
   ready: "text-emerald-600 dark:text-emerald-400",
   journal: "text-muted-foreground",
   already: "text-muted-foreground",
-  notMarkdown: "text-muted-foreground/70",
-  empty: "text-muted-foreground/70",
+  notMarkdown: "text-muted-foreground",
+  empty: "text-muted-foreground",
   failed: "text-red-600 dark:text-red-400",
 };
 
@@ -114,14 +114,14 @@ export function FileRow({
           disabled={!selectable}
           onChange={() => onToggle(file.path)}
           aria-label={`Import ${file.path}`}
-          className="col-start-1 row-start-1 mt-0.5 h-4 w-4 accent-violet-500 disabled:opacity-40 sm:mt-0"
+          className="col-start-1 row-start-1 mt-0.5 h-4 w-4 accent-[var(--app-accent)] disabled:opacity-40 sm:mt-0"
         />
         <span className="col-start-2 row-start-1 min-w-0 sm:col-start-3">
           <span className="block truncate text-sm text-foreground" title={planned?.title || file.title}>
             {planned?.title || file.title || "—"}
           </span>
           {planned?.renamedFrom ? (
-            <span className="block truncate text-[11px] leading-4 text-amber-600 dark:text-amber-400">
+            <span className="block truncate text-xs leading-4 text-amber-700 dark:text-amber-400">
               renamed &mdash; &ldquo;{planned.renamedFrom}&rdquo;{" "}
               {planned.reason === "existing" ? "already exists" : "is used twice here"}
             </span>
@@ -137,14 +137,14 @@ export function FileRow({
           {STATUS_LABEL[file.status]}
         </span>
         <span
-          className="col-start-2 col-end-4 row-start-2 min-w-0 truncate text-[11px] leading-4 text-muted-foreground sm:col-start-2 sm:col-end-3 sm:row-start-1 sm:text-xs"
+          className="col-start-2 col-end-4 row-start-2 min-w-0 truncate text-xs leading-4 text-muted-foreground sm:col-start-2 sm:col-end-3 sm:row-start-1 sm:text-xs"
           title={file.path}
         >
           {file.path}
         </span>
         {detail ? (
           <span
-            className="col-start-2 col-end-4 row-start-3 min-w-0 truncate text-[11px] leading-4 text-muted-foreground sm:col-start-4 sm:col-end-5 sm:row-start-2 sm:text-right"
+            className="col-start-2 col-end-4 row-start-3 min-w-0 truncate text-xs leading-4 text-muted-foreground sm:col-start-4 sm:col-end-5 sm:row-start-2 sm:text-right"
             title={detail}
           >
             {detail}
@@ -390,7 +390,7 @@ export function TagRow({
           </p>
         )}
         {warning ? (
-          <p className="mt-1.5 flex items-start gap-1.5 text-[11px] leading-4 text-amber-600 dark:text-amber-400">
+          <p className="mt-1.5 flex items-start gap-1.5 text-xs leading-4 text-amber-700 dark:text-amber-400">
             <AlertTriangle className="mt-px h-3 w-3 shrink-0" />
             <span>
               Spaces don&rsquo;t work with the <code className="font-mono">tag:</code> search prefix.{" "}

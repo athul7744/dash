@@ -16,10 +16,10 @@ import { getTagColorClasses, getTagDotClass } from "@/lib/tasks/colors";
 import { TagSelector } from "@/components/tags/TagSelector";
 import type { PropertyDefinitionRow } from "@/hooks/use-property-definitions";
 import type { Tag as TagRecord } from "@/lib/powersync/AppSchema";
-import { updateNotePageProperties } from "@/lib/notes/notes";
+import { updateNotePageCustomValue } from "@/lib/notes/notes";
 import type { JsonValue } from "@/lib/notes/notes";
 import { setEntityTags } from "@/lib/tags/entity-tags";
-import { parseCustomPropertyValues, updatePropertyDefinitionConfig } from "@/lib/notes/properties";
+import { updatePropertyDefinitionConfig } from "@/lib/notes/properties";
 import { useOptimisticValue } from "@/hooks/use-optimistic-value";
 import { getPropertyType } from "./query-block-sql";
 import { getOptionBadgeStyle } from "./query-block-helpers";
@@ -50,7 +50,7 @@ function InlineTagsCell({
       onSelectedTagIdsChange={handleChange}
       density="compact"
       triggerLabel="—"
-      triggerClassName="h-auto w-full justify-start border-none bg-transparent px-0 py-0 text-muted-foreground/40 hover:bg-transparent"
+      triggerClassName="h-auto w-full justify-start border-none bg-transparent px-0 py-0 text-muted-foreground hover:bg-transparent"
       popoverWidthClassName="w-[220px]"
       showSelectedTags={false}
       maxSelected={5}
@@ -61,7 +61,7 @@ function InlineTagsCell({
               <span
                 key={tag.id}
                 className={cn(
-                  "inline-flex h-5 shrink-0 items-center gap-1 rounded-sm px-1.5 py-0 text-[10px] font-medium shadow-none",
+                  "inline-flex h-5 shrink-0 items-center gap-1 rounded-md px-1.5 py-0 text-xs font-medium shadow-none",
                   getTagColorClasses(tag.color || "slate"),
                 )}
               >
@@ -71,7 +71,7 @@ function InlineTagsCell({
             ))}
           </div>
         ) : (
-          <span className="text-muted-foreground/40">—</span>
+          <span className="text-muted-foreground">—</span>
         )
       }
     />
@@ -84,7 +84,7 @@ function InlineCheckbox({ value, onChange }: { value: unknown; onChange: (v: unk
     <button
       className={cn(
         "h-4 w-4 rounded border transition-colors",
-        checked ? "bg-violet-500 border-violet-500 text-white" : "border-border hover:border-foreground/40"
+        checked ? "bg-emerald-600 border-emerald-600 text-white" : "border-border hover:border-foreground/40"
       )}
       onClick={() => onChange(!checked)}
     >
@@ -127,9 +127,9 @@ function InlineSelect({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger className="cursor-pointer text-left">
         {value ? (
-          <span className={cn("px-1.5 py-0.5 rounded text-[10px] font-medium", getOptionBadgeStyle(value))}>{value}</span>
+          <span className={cn("px-1.5 py-0.5 rounded text-xs font-medium", getOptionBadgeStyle(value))}>{value}</span>
         ) : (
-          <span className="text-muted-foreground/40">—</span>
+          <span className="text-muted-foreground">—</span>
         )}
       </PopoverTrigger>
       <PopoverContent className="w-40 p-1.5" align="start">
@@ -137,7 +137,7 @@ function InlineSelect({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search..."
-          className="h-7 text-xs px-2 mb-1.5 focus-visible:ring-1 focus-visible:ring-ring border-muted/50"
+          className="h-8 text-xs px-2.5 mb-1.5 max-sm:h-11 max-sm:text-base focus-visible:ring-1 focus-visible:ring-ring border-muted/50"
           autoFocus
           onKeyDown={(e) => {
             if (e.key === "Enter") {
@@ -154,7 +154,7 @@ function InlineSelect({
               className="flex w-full items-center gap-2 rounded px-2 py-1 text-xs hover:bg-muted/70 transition-colors text-left"
               onClick={() => { onChange(opt); setOpen(false); setSearch(""); }}
             >
-              <span className={cn("px-1.5 py-0.5 rounded text-[10px] font-medium", getOptionBadgeStyle(opt))}>{opt}</span>
+              <span className={cn("px-1.5 py-0.5 rounded text-xs font-medium", getOptionBadgeStyle(opt))}>{opt}</span>
               {value === opt && <Check className="h-3 w-3 ml-auto text-muted-foreground" />}
             </button>
           ))}
@@ -163,8 +163,8 @@ function InlineSelect({
               className="flex w-full items-center gap-1 rounded px-2 py-1 text-xs text-muted-foreground hover:bg-muted/70 transition-colors"
               onClick={handleCreateOption}
             >
-              <span className="text-muted-foreground/50">Create</span>
-              <span className={cn("px-1.5 py-0.5 rounded text-[10px] font-medium", getOptionBadgeStyle(search.trim()))}>{search.trim()}</span>
+              <span className="text-muted-foreground">Create</span>
+              <span className={cn("px-1.5 py-0.5 rounded text-xs font-medium", getOptionBadgeStyle(search.trim()))}>{search.trim()}</span>
             </button>
           )}
           {value && (
@@ -191,7 +191,7 @@ function InlineDate({ value, onChange }: { value: string; onChange: (v: unknown)
         {dateVal ? (
           <span>{format(dateVal, "MMM d, yyyy")}</span>
         ) : (
-          <span className="text-muted-foreground/40">—</span>
+          <span className="text-muted-foreground">—</span>
         )}
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
@@ -217,7 +217,7 @@ function InlineNumber({ value, onChange }: { value: unknown; onChange: (v: unkno
     return (
       <Input
         type="number"
-        className="h-6 w-16 px-1.5 text-xs"
+        className="h-7 w-16 px-2 text-xs max-sm:h-10 max-sm:w-20 max-sm:text-base"
         defaultValue={display ?? ""}
         autoFocus
         onBlur={(e) => { onChange(e.target.value || null); setEditing(false); }}
@@ -227,7 +227,7 @@ function InlineNumber({ value, onChange }: { value: unknown; onChange: (v: unkno
   }
   return (
     <button className="cursor-pointer text-left" onClick={() => setEditing(true)}>
-      {display ?? <span className="text-muted-foreground/40">—</span>}
+      {display ?? <span className="text-muted-foreground">—</span>}
     </button>
   );
 }
@@ -239,7 +239,7 @@ function InlineText({ value, onChange }: { value: string; onChange: (v: unknown)
     return (
       <Input
         type="text"
-        className="h-6 w-24 px-1.5 text-xs"
+        className="h-7 w-24 px-2 text-xs max-sm:h-10 max-sm:w-32 max-sm:text-base"
         defaultValue={value ?? ""}
         autoFocus
         onBlur={(e) => { onChange(e.target.value || null); setEditing(false); }}
@@ -249,7 +249,7 @@ function InlineText({ value, onChange }: { value: string; onChange: (v: unknown)
   }
   return (
     <button className="cursor-pointer text-left truncate max-w-[100px]" onClick={() => setEditing(true)}>
-      {value || <span className="text-muted-foreground/40">—</span>}
+      {value || <span className="text-muted-foreground">—</span>}
     </button>
   );
 }
@@ -259,7 +259,6 @@ export function InlineCellValue({
   pageId,
   propertyId,
   value,
-  properties,
   definitions,
   allTags,
   tagIds = [],
@@ -267,7 +266,6 @@ export function InlineCellValue({
   pageId: string;
   propertyId: string;
   value: unknown;
-  properties: Record<string, unknown>;
   definitions: PropertyDefinitionRow[];
   allTags: (TagRecord & { id: string })[];
   tagIds?: string[];
@@ -283,7 +281,7 @@ export function InlineCellValue({
     // the nearest error boundary, which for an unreadable date means losing the
     // whole table instead of one cell.
     const parsed = dateStr ? parseISO(dateStr) : null;
-    if (!parsed || !isValid(parsed)) return <span className="text-muted-foreground/40">—</span>;
+    if (!parsed || !isValid(parsed)) return <span className="text-muted-foreground">—</span>;
     return <span>{format(parsed, "MMM d, yyyy")}</span>;
   }
 
@@ -293,10 +291,7 @@ export function InlineCellValue({
 
   const updateValue = (nextValue: unknown) => {
     setOptimisticValue(nextValue);
-    const customValues = parseCustomPropertyValues(properties);
-    const nextCustom = { ...customValues, [propertyId]: nextValue };
-    const nextProperties = { ...properties, custom: nextCustom };
-    updateNotePageProperties(pageId, nextProperties as Record<string, JsonValue>);
+    updateNotePageCustomValue(pageId, propertyId, nextValue as JsonValue);
   };
 
   if (propType === "checkbox") {

@@ -93,3 +93,26 @@ describe("BlockDocumentPersister lazy page creation", () => {
     editor.destroy();
   });
 });
+
+describe("BlockDocumentPersister.hasUnsavedEdits", () => {
+  it("counts typing, on a page with text and on an empty one", () => {
+    const written = setup([row("b1", "hello")]);
+    expect(written.persister.hasUnsavedEdits()).toBe(false);
+    written.editor.commands.insertContentAt(2, "more ");
+    expect(written.persister.hasUnsavedEdits()).toBe(true);
+    written.editor.destroy();
+
+    const blank = setup([]);
+    blank.editor.commands.insertContentAt(2, "first words");
+    expect(blank.persister.hasUnsavedEdits()).toBe(true);
+    blank.editor.destroy();
+  });
+
+  it("doesn't count the starter block of a page nobody wrote on", () => {
+    const { editor, persister } = setup([]);
+    editor.commands.focus();
+    expect(persister.hasPendingWrites()).toBe(true);
+    expect(persister.hasUnsavedEdits()).toBe(false);
+    editor.destroy();
+  });
+});

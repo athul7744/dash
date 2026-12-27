@@ -1,6 +1,6 @@
 /// <reference types="vitest/globals" />
 
-import { pushEntry, popEntry, popToEntry, type PageNavEntry } from "@/lib/notes/page-nav-stack";
+import { pushEntry, popToEntry, stepTo, type PageNavEntry } from "@/lib/notes/page-nav-stack";
 
 function entry(id: string, title = `Page ${id}`): PageNavEntry {
   return { pageId: id, title };
@@ -39,27 +39,6 @@ describe("pushEntry", () => {
   });
 });
 
-describe("popEntry", () => {
-  it("returns undefined and same stack for empty stack", () => {
-    const stack: PageNavEntry[] = [];
-    const result = popEntry(stack);
-    expect(result.popped).toBeUndefined();
-    expect(result.stack).toBe(stack);
-  });
-
-  it("pops the last entry", () => {
-    const result = popEntry([entry("a"), entry("b")]);
-    expect(result.popped).toEqual(entry("b"));
-    expect(result.stack).toEqual([entry("a")]);
-  });
-
-  it("pops the only entry", () => {
-    const result = popEntry([entry("a")]);
-    expect(result.popped).toEqual(entry("a"));
-    expect(result.stack).toEqual([]);
-  });
-});
-
 describe("popToEntry", () => {
   it("returns undefined for a pageId not in the stack", () => {
     const stack = [entry("a"), entry("b")];
@@ -90,5 +69,24 @@ describe("popToEntry", () => {
     const result = popToEntry([entry("a"), entry("b"), entry("a", "Second A")], "a");
     expect(result.target).toEqual(entry("a", "Second A"));
     expect(result.stack).toEqual([entry("a"), entry("b")]);
+  });
+});
+
+describe("stepTo", () => {
+  it("adds the page you left to the trail", () => {
+    expect(stepTo([entry("a")], entry("b"), "c")).toEqual([entry("a"), entry("b")]);
+  });
+
+  it("goes back along the trail instead of naming a page twice", () => {
+    expect(stepTo([entry("a"), entry("b")], entry("c"), "a")).toEqual([]);
+    expect(stepTo([entry("a"), entry("b")], entry("c"), "b")).toEqual([entry("a")]);
+  });
+
+  it("starts a new trail when there is no page to come from", () => {
+    expect(stepTo([entry("a"), entry("b")], null, "c")).toEqual([]);
+  });
+
+  it("keeps the trail when arriving back at a page on it", () => {
+    expect(stepTo([entry("a"), entry("b")], null, "b")).toEqual([entry("a")]);
   });
 });

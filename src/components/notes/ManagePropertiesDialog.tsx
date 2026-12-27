@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Calendar as CalendarIcon, Check, ChevronDown, Columns3, Globe, Hash, Plus, Trash2, Type, X } from "lucide-react";
+import { Calendar as CalendarIcon, Check, ChevronDown, Globe, Hash, Plus, Trash2, Type, X } from "lucide-react";
 
 import {
   AlertDialog,
@@ -19,7 +19,6 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
@@ -34,7 +33,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { HEADER_ACTION_NEUTRAL } from "@/lib/shared/apps";
 
 import {
   usePropertyDefinitions,
@@ -65,9 +63,8 @@ const PROPERTY_TYPE_ICONS: Record<PropertyType, typeof Type> = {
 };
 
 interface ManagePropertiesDialogProps {
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
-  hideTrigger?: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }
 
 /* ─── Emoji Picker Inline ─── */
@@ -86,7 +83,7 @@ function EmojiPicker({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger className="flex size-7 shrink-0 items-center justify-center rounded-md text-base leading-none transition-colors hover:bg-muted">
-        {value ? <SpriteIcon name={value} size={14} /> : <FallbackIcon className="h-3.5 w-3.5 text-muted-foreground/60" />}
+        {value ? <SpriteIcon name={value} size={14} /> : <FallbackIcon className="h-3.5 w-3.5 text-muted-foreground" />}
       </PopoverTrigger>
       <PopoverContent className="w-auto rounded-2xl p-2" side="bottom" align="start">
         <IconPicker
@@ -122,22 +119,22 @@ function SelectOptionsEditor({
 
   return (
     <div className="mt-1.5 space-y-1.5 border-l-2 border-muted pl-3">
-      <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Options</p>
+      <p className="text-xs font-medium text-muted-foreground">Options</p>
       {options.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {options.map((opt, i) => (
             <span
               key={i}
-              className="inline-flex items-center gap-0.5 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground"
+              className="inline-flex items-center gap-0.5 rounded-full bg-muted px-2.5 py-1 text-[13px] font-medium text-foreground"
             >
               {opt}
               <button
                 type="button"
                 onClick={() => handleRemove(i)}
-                className="ml-0.5 rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-background hover:text-destructive"
+                className="relative ml-0.5 rounded-full p-0.5 text-muted-foreground transition-colors after:absolute after:-inset-2.5 hover:bg-background hover:text-foreground sm:after:hidden"
                 aria-label={`Remove ${opt}`}
               >
-                <X className="h-2.5 w-2.5" />
+                <X className="size-3" />
               </button>
             </span>
           ))}
@@ -148,19 +145,19 @@ function SelectOptionsEditor({
           value={newOption}
           onChange={(e) => setNewOption(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleAdd(); } }}
-          placeholder="New option..."
-          className="h-6 flex-1 text-[11px]"
+          placeholder="New option"
+          className="h-11 flex-1 sm:h-9 sm:text-sm"
         />
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          className="size-6 shrink-0"
+          className="size-11 shrink-0 sm:size-9"
           onClick={handleAdd}
           disabled={!newOption.trim()}
           aria-label="Add option"
         >
-          <Plus className="h-3 w-3" />
+          <Plus className="size-4" />
         </Button>
       </div>
     </div>
@@ -237,13 +234,13 @@ function PropertyRow({
                 if (e.key === "Enter") handleBlur();
                 if (e.key === "Escape") { setIsEditing(false); setDraft(definition.name ?? ""); }
               }}
-              className="h-7 text-[13px]"
+              className="h-11 sm:h-9 sm:text-sm"
             />
           ) : (
             <button
               type="button"
               onClick={() => setIsEditing(true)}
-              className="block w-full truncate text-left text-[13px] font-medium text-foreground"
+              className="block min-h-11 w-full truncate text-left text-[15px] font-medium text-foreground sm:min-h-8 sm:text-sm"
             >
               {definition.name || "Untitled"}
             </button>
@@ -254,13 +251,13 @@ function PropertyRow({
           <button
             type="button"
             onClick={() => setShowOptions((v) => !v)}
-            className="shrink-0 rounded px-1.5 py-0.5 text-[10px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="min-h-11 shrink-0 rounded-md px-1.5 text-xs text-muted-foreground sm:min-h-8 transition-colors hover:bg-muted hover:text-foreground"
           >
             {config.options?.length ?? 0} option{(config.options?.length ?? 0) === 1 ? "" : "s"}
           </button>
         )}
 
-        <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+        <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
           {PROPERTY_TYPE_LABELS[definition.type as PropertyType] ?? definition.type}
         </span>
 
@@ -268,7 +265,7 @@ function PropertyRow({
           type="button"
           variant="ghost"
           size="icon"
-          className="size-6 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 text-muted-foreground hover:text-destructive"
+          className="size-11 shrink-0 text-muted-foreground transition-opacity hover:text-red-700 focus-visible:opacity-100 sm:size-8 sm:opacity-0 sm:group-hover:opacity-100 dark:hover:text-red-300"
           onClick={() => setIsDeleteOpen(true)}
           aria-label={`Delete ${definition.name}`}
         >
@@ -285,7 +282,7 @@ function PropertyRow({
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
               <AlertDialogAction
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                destructive
                 onClick={() => onDelete(definition.id)}
               >
                 Delete
@@ -302,14 +299,7 @@ function PropertyRow({
   );
 }
 
-export function ManagePropertiesDialog({
-  open: controlledOpen,
-  onOpenChange: controlledOnOpenChange,
-  hideTrigger = false,
-}: ManagePropertiesDialogProps) {
-  const [internalOpen, setInternalOpen] = React.useState(false);
-  const open = controlledOpen ?? internalOpen;
-  const setOpen = controlledOnOpenChange ?? setInternalOpen;
+export function ManagePropertiesDialog({ open, onOpenChange: setOpen }: ManagePropertiesDialogProps) {
 
   const { definitions: dbDefinitions } = usePropertyDefinitions();
 
@@ -419,22 +409,15 @@ export function ManagePropertiesDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      {!hideTrigger && (
-        <DialogTrigger className={HEADER_ACTION_NEUTRAL}>
-          <Columns3 className="h-4 w-4" />
-          <span className="hidden sm:inline">Properties</span>
-        </DialogTrigger>
-      )}
-
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Manage Properties</DialogTitle>
+          <DialogTitle>Manage properties</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4">
           {/* Create new property */}
           <div className="space-y-2">
-            <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+            <p className="text-xs font-medium text-muted-foreground">
               Create New Property
             </p>
             <div className="flex items-center gap-2">
@@ -473,7 +456,7 @@ export function ManagePropertiesDialog({
 
           {/* Existing properties */}
           <div className="space-y-1.5">
-            <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+            <p className="text-xs font-medium text-muted-foreground">
               Existing Properties
             </p>
             {definitions.length === 0 ? (

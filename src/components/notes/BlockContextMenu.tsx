@@ -37,16 +37,15 @@ type MenuProps = {
 };
 
 /**
- * The menu button row WITHOUT any positioning — the caller provides the
- * container/placement. Used directly by the single-document editor's menu
- * layer; `BlockContextMenu` wraps this with the legacy floating anchor.
+ * The menu button row without any positioning: the caller provides the container and its
+ * place.
  */
 export function BlockContextMenuContent({ options, onAction, onColorSelect }: MenuProps) {
   const [showColors, setShowColors] = useState(false);
 
   if (showColors) {
     return (
-      <div role="menu" className="flex items-center gap-1">
+      <div role="menu" className="flex flex-wrap items-center gap-1 max-sm:gap-0">
         {(Object.keys(BLOCK_COLORS) as BlockColorKey[]).map((colorKey) => (
           <button
             key={colorKey}
@@ -54,7 +53,7 @@ export function BlockContextMenuContent({ options, onAction, onColorSelect }: Me
             role="menuitem"
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => onColorSelect?.(colorKey)}
-            className="flex h-6 w-6 items-center justify-center rounded-md outline-none hover:ring-2 hover:ring-foreground/20 focus:ring-2 focus:ring-foreground/20"
+            className="flex size-11 items-center justify-center rounded-xl sm:size-8 outline-none hover:bg-accent focus:bg-accent"
             aria-label={BLOCK_COLORS[colorKey].label}
             title={BLOCK_COLORS[colorKey].label}
           >
@@ -66,7 +65,7 @@ export function BlockContextMenuContent({ options, onAction, onColorSelect }: Me
           role="menuitem"
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => onColorSelect?.(null)}
-          className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus:bg-accent focus:text-foreground"
+          className="flex size-11 items-center justify-center rounded-xl sm:size-8 text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus:bg-accent focus:text-foreground"
           aria-label="Remove color"
           title="Remove color"
         >
@@ -77,7 +76,7 @@ export function BlockContextMenuContent({ options, onAction, onColorSelect }: Me
   }
 
   return (
-    <div role="menu" className="flex items-center gap-1">
+    <div role="menu" className="flex flex-wrap items-center gap-1 max-sm:gap-0">
       {options.map((option) => {
         const Icon = ACTION_ICON_BY_ID[option.id];
         return (
@@ -95,7 +94,7 @@ export function BlockContextMenuContent({ options, onAction, onColorSelect }: Me
               }
               onAction(option.id);
             }}
-            className={`flex h-8 w-8 items-center justify-center rounded-md outline-none transition-colors ${option.tone === "destructive" ? "text-destructive hover:bg-destructive/10 focus:bg-destructive/10" : "text-muted-foreground hover:bg-accent hover:text-foreground focus:bg-accent focus:text-foreground"}`}
+            className={`flex size-11 items-center justify-center rounded-xl sm:size-8 outline-none transition-colors ${option.tone === "destructive" ? "text-destructive hover:bg-destructive/10 focus:bg-destructive/10" : "text-muted-foreground hover:bg-accent hover:text-foreground focus:bg-accent focus:text-foreground"}`}
             aria-label={option.label}
             title={option.label}
           >

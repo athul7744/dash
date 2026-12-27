@@ -1,15 +1,30 @@
 "use client";
 
-import { startTransition, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { usePathname, useRouter } from "next/navigation";
-import { ChevronDown, ChevronUp, Columns3, Files, Network, NotebookTabs, PanelLeftOpen, PanelRightClose, PanelRightOpen, Plus, Redo2, Tag as TagIcon, Undo2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Columns3, Network } from "lucide-react";
 
 import { AppHeader } from "@/components/AppHeader";
-import { MobileBottomFabs } from "@/components/MobileBottomFabs";
-import { NotesDetailsRailSkeleton } from "@/components/notes/NotesPageSkeleton";
+import { MainButton } from "@/components/shell/MainButton";
+import { ManagePropertiesDialog } from "@/components/notes/ManagePropertiesDialog";
+import { NotesEditorMainSkeleton } from "@/components/notes/NotesPageSkeleton";
 import { NotesPageBreadcrumb } from "@/components/notes/NotesPageBreadcrumb";
-import { MobileRailDrawer } from "@/components/notes/MobileRailDrawer";
-import { Button } from "@/components/ui/button";
+import { PagePeekPopover } from "@/components/notes/PagePeekPopover";
+import { NoteDesktopBar, NotePhoneBar, NoteTools, type NoteBarProps } from "@/components/notes/page/NoteBars";
+import { NotePageShell, type NotePageShellHandle } from "@/components/notes/page/NotePageShell";
+import { NotesListBar } from "@/components/notes/page/NotesListBar";
+import { NotesOverview } from "@/components/notes/page/NotesOverview";
+import { NotesPageSearchPopup } from "@/components/notes/page/NotesPageSearchPopup";
+import { NotesPagesDrawer, NotesPagesPanel } from "@/components/notes/page/NotesPagesPanel";
+import { useNotesLayoutState } from "@/components/notes/page/useNotesLayoutState";
+import { useNotesNavigation } from "@/components/notes/page/useNotesNavigation";
+import { useNotesPageDerivedState } from "@/components/notes/page/useNotesPageDerivedState";
+import { useNotesSurfaceState } from "@/components/notes/page/useNotesSurfaceState";
+import { normalizePageEmoji, parseProperties } from "@/components/notes/page/utils";
+import type { NormalizedNotePage } from "@/components/notes/page/types";
+import { usePagePeek } from "@/components/notes/usePagePeek";
+import { ManageTagsLink } from "@/components/tasks/ManageTagsLink";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,143 +35,80 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { SEARCH_POPUP_CLOSE_ANIMATION_MS } from "@/components/ui/search-popup";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { useAllNotePages, useAllNotePagesWithPreview, useFavoriteNotePages, useRecentNotePages } from "@/hooks/use-notes";
-import { useSettled } from "@/hooks/use-settled";
-import { createStarterPage, normalizeNotePageTitle, updateNotePageProperties } from "@/lib/notes/notes";
-import { flushAllBlockDocumentPersisters } from "@/lib/notes/editor/block-persister";
-import { getApp, HEADER_ACTION_BASE, HEADER_ACTION_NEUTRAL } from "@/lib/shared/apps";
-import { useNewItemParam } from "@/hooks/use-new-item-param";
-import { cn } from "@/lib/shared/utils";
-import { flushAllUpdates, hasPendingWrites } from "@/lib/shared/debounced-update";
-import { NotesDetailsRail } from "@/components/notes/page/NotesDetailsRail";
-import { NotesEditorChromeBar } from "@/components/notes/page/NotesEditorChromeBar";
-import { NotePageShell, type NotePageShellHandle } from "@/components/notes/page/NotePageShell";
-import { NotesNavigationRail, NotesNavigationRailHeader } from "@/components/notes/page/NotesNavigationRail";
-import { NotesOverview } from "@/components/notes/page/NotesOverview";
-import { NotesPageSearchPopup } from "@/components/notes/page/NotesPageSearchPopup";
-import { useNotesPageDerivedState } from "@/components/notes/page/useNotesPageDerivedState";
-import { useNotesLayoutState } from "@/components/notes/page/useNotesLayoutState";
-import { useNotesSurfaceState } from "@/components/notes/page/useNotesSurfaceState";
-import { useNotesNavigation } from "@/components/notes/page/useNotesNavigation";
-import { parseProperties } from "@/components/notes/page/utils";
-import { ManagePropertiesDialog } from "@/components/notes/ManagePropertiesDialog";
-import { ManageTagsDialog } from "@/components/tasks/ManageTagsDialog";
+import { SEARCH_POPUP_CLOSE_ANIMATION_MS } from "@/components/ui/search-popup";
 import { useEdgeSwipe } from "@/hooks/use-edge-swipe";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { useNewItemParam } from "@/hooks/use-new-item-param";
+import { useAllNotePages, useAllNotePagesWithPreview, useFavoriteNotePages, useRecentNotePages } from "@/hooks/use-notes";
 import { usePageNavStack } from "@/hooks/use-page-nav-stack";
-import { usePagePeek } from "@/components/notes/usePagePeek";
-import { PagePeekPopover } from "@/components/notes/PagePeekPopover";
-import type { NormalizedNotePage } from "@/components/notes/page/types";
+import { useSettled } from "@/hooks/use-settled";
+import { useAllTags } from "@/hooks/use-tags";
+import { createNoteFromText, createStarterPage, normalizeNotePageTitle, toggleNotePageFavorite } from "@/lib/notes/notes";
+import { buildTagDirectory } from "@/lib/notes/tag-directory";
+import { HEADER_ACTION } from "@/components/ui/tool-button";
+import { getApp } from "@/lib/shared/apps";
 
 const notesApp = getApp("notes");
 
-/** How many recently-accessed pages to load per infinite-scroll batch. */
+/** How many pages the list loads at a time as you scroll. */
 const RECENT_PAGE_SIZE = 16;
+/** The same while a tag is chosen: most of what loads is then filtered out. */
+const RECENT_PAGE_SIZE_FILTERED = 128;
 
 /**
- * The full notes workspace — pages rail, chrome, and the current surface
- * (overview / editor / graph). Rendered from the notes *layout* so it persists
- * across `[[...slug]]` param changes and sits above the route loading boundary:
- * navigating between surfaces never remounts it or flashes a full-page skeleton
- * over the persistent rail. The surface is derived from the pathname.
+ * The full notes workspace: the list of notes, or one open note with the ways to
+ * the others beside it. Rendered from the notes *layout* so it persists across
+ * `[[...slug]]` param changes and sits above the route loading boundary: going
+ * from note to note never remounts it. The surface is derived from the pathname.
  */
 export function NotesWorkspace() {
-  const router = useRouter();
   const pathname = usePathname();
-  // The first path segment selects the surface: `/notes/<id>` opens that note,
-  // bare `/notes` is the overview. The vault graph is its own route (`/graph`),
-  // since it maps every app rather than only this one.
+  // `/notes/<id>` opens that note, bare `/notes` is the list.
   const slug = pathname.startsWith("/notes/") ? decodeURIComponent(pathname.slice("/notes/".length).split("/")[0]) : null;
   const selectedPageId = slug || null;
   const navStack = usePageNavStack();
+  const layout = useNotesLayoutState();
+  const isPhone = useMediaQuery("(max-width: 639px)");
+
   const [isCreatingPage, setIsCreatingPage] = useState(false);
   const [isPageSearchOpen, setIsPageSearchOpen] = useState(false);
   const [pageSearchQuery, setPageSearchQuery] = useState("");
-  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  const [isManageTagsOpen, setIsManageTagsOpen] = useState(false);
+  /** The page the delete question is about, while it is being asked. */
+  const [deletingPageId, setDeletingPageId] = useState<string | null>(null);
   const [isManagePropertiesOpen, setIsManagePropertiesOpen] = useState(false);
-  const [summaryDraft, setSummaryDraft] = useState("");
-  const {
-    showEditorAppHeader,
-    setShowEditorAppHeader,
-    showDesktopPagesRail,
-    setShowDesktopPagesRail,
-    showDesktopDetailsRail,
-    setShowDesktopDetailsRail,
-    isMobilePagesDrawerOpen,
-    setIsMobilePagesDrawerOpen,
-    isMobileDetailsDrawerOpen,
-    setIsMobileDetailsDrawerOpen,
-    pageRailSectionOpen,
-    tagDirectoryOpen,
-    setTagDirectoryOpen,
-    detailsSectionOpen,
-    setDetailsSectionOpen,
-    togglePageRailSection,
-    toggleTagDirectoryGroup,
-    toggleDetailsSection,
-    areAllPageRailSectionsOpen,
-    toggleAllPageRailSections,
-  } = useNotesLayoutState();
-  const isMobileViewport = useMediaQuery("(max-width: 639px)");
+  const [selectedTagId, setSelectedTagId] = useState<string | null>(null);
 
-  // Shell state pushed up from the editor shell via onStateChange, so the parent
-  // reads page-level state from React state (not a ref during render).
-  const [shellHandle, setShellHandle] = useState<NotePageShellHandle | null>(null);
+  // The open note reports its state here, and the bars around it draw from that.
+  const [reportedHandle, setReportedHandle] = useState<NotePageShellHandle | null>(null);
+  // Until the next note reports in, the last one's buttons would act on the wrong page.
+  const note = reportedHandle && reportedHandle.pageId === selectedPageId ? reportedHandle : null;
 
-  // Undo/redo availability is pushed up from the shell (which owns the store lifecycle),
-  // so the parent re-renders the toolbar buttons immediately on any edit.
-  const [undoState, setUndoState] = useState<{ canUndo: boolean; canRedo: boolean }>({ canUndo: false, canRedo: false });
+  // Undo and redo change with every edit, so they travel apart from the rest.
+  const [undoState, setUndoState] = useState({ canUndo: false, canRedo: false });
   const handleUndoStateChange = useCallback((state: { canUndo: boolean; canRedo: boolean }) => {
     setUndoState((prev) => (prev.canUndo === state.canUndo && prev.canRedo === state.canRedo ? prev : state));
   }, []);
-  const canUndo = undoState.canUndo;
-  const canRedo = undoState.canRedo;
 
-  useEffect(() => {
-    const handler = (event: BeforeUnloadEvent) => {
-      if (!hasPendingWrites()) {
-        return;
-      }
-
-      flushAllUpdates();
-      void flushAllBlockDocumentPersisters();
-      event.preventDefault();
-    };
-
-    window.addEventListener("beforeunload", handler);
-    return () => window.removeEventListener("beforeunload", handler);
-  }, []);
-
-  // ─── Overview-level data ─────────────────────────────────────────────────
+  // ─── Pages ───────────────────────────────────────────────────────────────
   const { pages: allPages = [] } = useAllNotePages();
   // Summaries cost a block read per page, so they wait for the popup that shows them.
   const { pages: searchPages = [] } = useAllNotePagesWithPreview(isPageSearchOpen);
-  // Recently accessed loads incrementally as the user scrolls (infinite scroll).
   const [recentLimit, setRecentLimit] = useState(RECENT_PAGE_SIZE);
   const { pages: recentPages = [], isLoading: isLoadingRecentPages } = useRecentNotePages(recentLimit);
   const { pages: favoritePageRows = [] } = useFavoriteNotePages();
-
-  // Only grow the window once the current page has fully loaded, so a visible
-  // sentinel can't rapidly over-request while a fetch is still in flight.
-  const recentHasMore = recentPages.length >= recentLimit;
-  const loadMoreRecent = useCallback(() => {
-    setRecentLimit((current) => (recentPages.length >= current ? current + RECENT_PAGE_SIZE : current));
-  }, [recentPages.length]);
+  const { tags: allTags } = useAllTags();
 
   const {
     canCreatePageFromSearch,
     favoritePages,
     filteredSearchPages,
-    normalizedPages,
     normalizedSearchQuery,
     notePageIdByTitle,
     notePageTitles,
     notePageEmojiByTitle,
     recentAccessPages,
-    tagDirectory,
+    tagsByPage,
   } = useNotesPageDerivedState({
     allPages,
     searchPages,
@@ -165,130 +117,76 @@ export function NotesWorkspace() {
     pageSearchQuery,
   });
 
-  // ─── Tag directory open state reconciliation ─────────────────────────────
-  useEffect(() => {
-    setTagDirectoryOpen((current) => {
-      const next: Record<string, boolean> = {};
-      let hasChanged = Object.keys(current).length !== tagDirectory.length;
+  const tagDirectory = useMemo(() => {
+    const links = allPages.map((page) => ({
+      id: page.id,
+      title: page.title,
+      emoji: normalizePageEmoji(parseProperties(page.properties).emoji),
+    }));
+    return buildTagDirectory(links, allTags, tagsByPage);
+  }, [allPages, allTags, tagsByPage]);
+  // A tag that was deleted, or taken off its last note, filters nothing.
+  const selectedTag = tagDirectory.find((tag) => tag.id === selectedTagId) ?? null;
 
-      tagDirectory.forEach((entry, index) => {
-        const nextValue = current[entry.key] ?? (index === 0);
-        next[entry.key] = nextValue;
-        if (current[entry.key] !== nextValue) {
-          hasChanged = true;
-        }
-      });
-
-      return hasChanged ? next : current;
-    });
-  }, [tagDirectory, setTagDirectoryOpen]);
+  // The window only grows once the current one has loaded, so a sentinel still in
+  // view can't ask again while a read is in flight.
+  const recentStep = selectedTag ? RECENT_PAGE_SIZE_FILTERED : RECENT_PAGE_SIZE;
+  const loadMoreRecent = useCallback(() => {
+    setRecentLimit((current) => (recentPages.length >= current ? current + recentStep : current));
+  }, [recentPages.length, recentStep]);
 
   // Settled once, not "loading right now": the recent-pages query re-runs on
-  // every block write, and gating the overview on its raw flag sent the whole
-  // screen back to a skeleton each time you returned to it.
+  // every block write, and gating the list on its raw flag sent the whole screen
+  // back to a skeleton each time you returned to it.
   const isLoading = !useSettled(isLoadingRecentPages);
 
-  // Local toggle for absolute/relative updated time display in top bar
-  const [showAbsoluteUpdatedTime, setShowAbsoluteUpdatedTime] = useState(false);
-  // Reset the toggle when navigating to a different page (adjust-state-during-render
-  // pattern — avoids a setState-in-effect cascade).
-  const [prevTimestampPageId, setPrevTimestampPageId] = useState(selectedPageId);
-  if (selectedPageId !== prevTimestampPageId) {
-    setPrevTimestampPageId(selectedPageId);
-    setShowAbsoluteUpdatedTime(false);
-  }
-  const absoluteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const revealAbsoluteUpdatedTime = useCallback(() => {
-    setShowAbsoluteUpdatedTime((prev) => {
-      if (prev) {
-        if (absoluteTimerRef.current) clearTimeout(absoluteTimerRef.current);
-        absoluteTimerRef.current = null;
-        return false;
-      }
-      absoluteTimerRef.current = setTimeout(() => {
-        setShowAbsoluteUpdatedTime(false);
-        absoluteTimerRef.current = null;
-      }, 5000);
-      return true;
-    });
-  }, []);
+  const { isDisplayingOverview, transitionToEditor, transitionToOverview } = useNotesSurfaceState(selectedPageId);
 
-  // ─── Surface state (overview vs editor) ──────────────────────────────────
-  const {
-    editorUpdatedTimestamp,
-    isDisplayingOverview,
-    overviewFavoritePagesToRender,
-    overviewRecentPagesToRender,
-    showOverviewLoading,
-    showSelectedPageLoading,
-    transitionToEditor,
-    transitionToOverview,
-  } = useNotesSurfaceState({
-    selectedPageId,
-    isLoading,
-    isLoadingSelectedPage: !shellHandle?.isReady && Boolean(selectedPageId),
-    favoritePages,
-    recentAccessPages,
-    selectedPageIdForEditor: selectedPageId,
-    updatedTimestamp: shellHandle?.stableUpdatedTimestamp ?? null,
-  });
-
-  // ─── Details section open state ──────────────────────────────────────────
+  // ─── The edited time shows its full date for a few seconds when pressed ──
+  const [absoluteTimeFor, setAbsoluteTimeFor] = useState<string | null>(null);
   useEffect(() => {
-    if (!shellHandle?.isReady) return;
+    if (!absoluteTimeFor) return;
+    const timeoutId = window.setTimeout(() => setAbsoluteTimeFor(null), 5000);
+    return () => window.clearTimeout(timeoutId);
+  }, [absoluteTimeFor]);
 
-    const nextState = {
-      outline: true,
-      summary: true,
-      references: true,
-      attachments: true,
-      timeline: true,
-    };
+  // ─── Moving between pages ────────────────────────────────────────────────
+  const { setIsPagesDrawerOpen, setIsOutlineOpen } = layout;
+  const handlePageOpened = useCallback(() => {
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    setIsPagesDrawerOpen(false);
+    setIsOutlineOpen(false);
+  }, [setIsPagesDrawerOpen, setIsOutlineOpen]);
 
-    setDetailsSectionOpen((current) => {
-      if (
-        current.outline === nextState.outline &&
-        current.summary === nextState.summary &&
-        current.references === nextState.references &&
-        current.attachments === nextState.attachments &&
-        current.timeline === nextState.timeline
-      ) {
-        return current;
-      }
-
-      return nextState;
-    });
-  }, [shellHandle?.isReady, selectedPageId, setDetailsSectionOpen]);
-
-  // ─── Navigation ─────────────────────────────────────────────────────────
-  const {
-    currentPageTitle,
-    appNavigationRef,
-    openPageById,
-    goBack,
-    navigateBreadcrumb,
-    navigateFromPeek,
-  } = useNotesNavigation({
+  const { currentPageTitle, openPageById, openCrumb, goToList } = useNotesNavigation({
     selectedPageId,
     navStack,
     allPages,
     transitionToEditor,
     transitionToOverview,
-    onCloseMobileDrawers: () => {
-      (document.activeElement as HTMLElement)?.blur?.();
-      setIsMobilePagesDrawerOpen(false);
-      setIsMobileDetailsDrawerOpen(false);
-    },
-    shellPageTitleDraft: shellHandle?.pageTitleDraft,
+    onPageOpened: handlePageOpened,
+    shellPageTitleDraft: note?.title,
   });
 
-  const handleCreateStarterPage = async () => {
+  // Each note opens at its top; the scroller itself stays mounted between them.
+  const noteScrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    noteScrollRef.current?.scrollTo?.({ top: 0 });
+  }, [selectedPageId]);
+
+  // One popup, asked for in two ways: to find a note, or to name a new one.
+  const [popupPurpose, setPopupPurpose] = useState<"find" | "new">("find");
+  const openPopup = (purpose: "find" | "new") => {
+    setIsPagesDrawerOpen(false);
     setPageSearchQuery("");
+    setPopupPurpose(purpose);
     setIsPageSearchOpen(true);
   };
+  const openPageSearch = () => openPopup("find");
+  const openNewNote = () => openPopup("new");
 
-  // Command-palette "New note" (/notes?new=1) opens the create-page search.
-  useNewItemParam(handleCreateStarterPage, true);
+  // The command palette's "New note" (/notes?new=1).
+  useNewItemParam(openNewNote, true);
 
   const handleSelectPageFromSearch = (pageId: string) => {
     setIsPageSearchOpen(false);
@@ -306,7 +204,6 @@ export function NotesWorkspace() {
     }
 
     setIsCreatingPage(true);
-
     try {
       const pageId = await createStarterPage(normalizedTitle);
       setIsPageSearchOpen(false);
@@ -316,8 +213,40 @@ export function NotesWorkspace() {
     }
   };
 
+  const handleCreateUntitled = async () => {
+    if (isCreatingPage) return;
+    setIsCreatingPage(true);
+    try {
+      // Titles are unique, so a second one is numbered.
+      const pageId = await createNoteFromText("Untitled", "");
+      setIsPageSearchOpen(false);
+      openPageById(pageId, "Untitled");
+    } finally {
+      setIsCreatingPage(false);
+    }
+  };
+
+  // The popup keeps its results while it animates shut, then forgets the query.
+  const searchTriggerRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (isPageSearchOpen || pageSearchQuery.length === 0) return;
+    const timeoutId = window.setTimeout(() => setPageSearchQuery(""), SEARCH_POPUP_CLOSE_ANIMATION_MS);
+    return () => window.clearTimeout(timeoutId);
+  }, [isPageSearchOpen, pageSearchQuery]);
+
   // ─── Page peek ───────────────────────────────────────────────────────────
   const { peekTarget, openPeek, closePeek } = usePagePeek();
+
+  // Whatever was open belongs to the note that was. The browser's Back and
+  // Forward land here too, and don't go through `openPageById`.
+  const [shownPageId, setShownPageId] = useState(selectedPageId);
+  if (shownPageId !== selectedPageId) {
+    setShownPageId(selectedPageId);
+    setDeletingPageId(null);
+    setIsPagesDrawerOpen(false);
+    setIsOutlineOpen(false);
+    closePeek();
+  }
 
   const handlePeekPageReference = useCallback((title: string, rect: DOMRect) => {
     openPeek({ pageTitle: title, anchorRect: rect });
@@ -326,459 +255,239 @@ export function NotesWorkspace() {
   const handlePeekNavigate = useCallback((title: string) => {
     closePeek();
     const targetPageId = notePageIdByTitle.get(title.trim().toLocaleLowerCase());
-    if (targetPageId) {
-      navigateFromPeek(title, targetPageId);
-    }
-  }, [closePeek, notePageIdByTitle, navigateFromPeek]);
+    if (targetPageId) openPageById(targetPageId, title);
+  }, [closePeek, notePageIdByTitle, openPageById]);
 
-  // ─── Overview actions ────────────────────────────────────────────────────
   const togglePageFavorite = useCallback((page: NormalizedNotePage) => {
-    const pageProperties = parseProperties(page.properties);
-    updateNotePageProperties(page.id, {
-      ...(pageProperties as Record<string, unknown>),
-      favorite: pageProperties.favorite !== true,
-    });
+    toggleNotePageFavorite(page.id, parseProperties(page.properties).favorite === true);
   }, []);
 
-  // ─── Search popup close delay ────────────────────────────────────────────
-  const overviewSearchTriggerRef = useRef<HTMLButtonElement | null>(null);
-
-  useEffect(() => {
-    if (isPageSearchOpen || pageSearchQuery.length === 0) {
-      return;
-    }
-
-    const timeoutId = window.setTimeout(() => {
-      setPageSearchQuery("");
-    }, SEARCH_POPUP_CLOSE_ANIMATION_MS);
-
-    return () => {
-      window.clearTimeout(timeoutId);
-    };
-  }, [isPageSearchOpen, pageSearchQuery]);
-
-  // ─── Desktop chrome variables ─────────────────────────────────────────────
-  const showDesktopUpdatedTimestamp = Boolean(editorUpdatedTimestamp && !isLoading && !showSelectedPageLoading && shellHandle?.isReady);
-  const showMobileUpdatedTimestamp = Boolean(editorUpdatedTimestamp);
-  const desktopGridColumns = showDesktopPagesRail && showDesktopDetailsRail
-    ? "sm:grid-cols-[280px_minmax(0,1fr)_320px]"
-    : showDesktopPagesRail
-      ? "sm:grid-cols-[280px_minmax(0,1fr)_44px]"
-      : showDesktopDetailsRail
-        ? "sm:grid-cols-[44px_minmax(0,1fr)_320px]"
-        : "sm:grid-cols-[44px_minmax(0,1fr)_44px]";
-
-  const desktopPagesRestoreButton = !showDesktopPagesRail ? (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon"
-      onClick={() => setShowDesktopPagesRail(true)}
-      className="hidden size-8 rounded-full text-muted-foreground hover:text-foreground sm:inline-flex"
-      aria-label="Show pages panel"
-    >
-      <PanelLeftOpen className="h-4 w-4" />
-    </Button>
-  ) : null;
-
-  const desktopDetailsRestoreButton = !showDesktopDetailsRail ? (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon"
-      onClick={() => setShowDesktopDetailsRail(true)}
-      className="hidden size-8 rounded-full text-muted-foreground hover:text-foreground sm:inline-flex"
-      aria-label="Show details panel"
-    >
-      <PanelRightOpen className="h-4 w-4" />
-    </Button>
-  ) : null;
-
-  const desktopDetailsRailHeader = showDesktopDetailsRail ? (
-    <div className="hidden w-full items-center justify-between gap-3 sm:flex">
-      <p className="text-sm font-semibold text-foreground">Details</p>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        onClick={() => setShowDesktopDetailsRail(false)}
-        className="size-8 rounded-full text-muted-foreground hover:text-foreground"
-        aria-label="Hide details panel"
-      >
-        <PanelRightClose className="h-4 w-4" />
-      </Button>
-    </div>
-  ) : null;
-
-  const navigationRail = (
-    <NotesNavigationRail
-      isLoading={isLoading}
-      normalizedPages={normalizedPages}
-      favoritePages={favoritePages}
-      recentAccessPages={recentAccessPages}
-      tagDirectory={tagDirectory}
-      tagDirectoryOpen={tagDirectoryOpen}
-      pageRailSectionOpen={pageRailSectionOpen}
-      selectedPageId={selectedPageId}
-      areAllSectionsOpen={areAllPageRailSectionsOpen}
-      onToggleAllSections={toggleAllPageRailSections}
-      onTogglePageRailSection={togglePageRailSection}
-      onToggleTagDirectoryGroup={toggleTagDirectoryGroup}
-      onSelectPage={(pageId) => openPageById(pageId)}
-    />
-  );
-
-  const detailsRail = shellHandle?.isReady ? (
-    <NotesDetailsRail
-      selectedPage={shellHandle.page}
-      detailsSectionOpen={detailsSectionOpen}
-      pageOutline={shellHandle.pageOutline}
-      summaryDraft={summaryDraft}
-      selectedTagIdsDraft={shellHandle.selectedTagIdsDraft}
-      linkedReferences={shellHandle.linkedReferences}
-      selectedPageAttachments={shellHandle.attachments}
-      createdTimestamp={shellHandle.createdTimestamp}
-      isLoadingLinkedReferences={shellHandle.isLoadingLinkedReferences}
-      isLoadingAttachments={shellHandle.isLoadingAttachments}
-      onToggleDetailsSection={toggleDetailsSection}
-      onSetSummaryDraft={(value) => {
-        setSummaryDraft(value);
-        shellHandle.setSummaryDraft(value);
-      }}
-      onPersistSelectedPageProperties={shellHandle.persistSelectedPageProperties}
-      onSetFocusTarget={shellHandle.setFocusTarget}
-      onNavigateToPage={openPageById}
-    />
-  ) : null;
-
-  // Keep the last-ready details rail visible through a navigation gap (the shell
-  // briefly unmounts on a page switch), so switching notes doesn't flash the
-  // skeleton — the same "stay put" behaviour the pages rail has. Snapshot it
-  // during render (keyed by page, so it captures once per page, not every
-  // render); the skeleton then only shows on the very first load.
-  const [stickyDetails, setStickyDetails] = useState<{ id: string | null; node: ReactNode }>({ id: null, node: null });
-  if (detailsRail && stickyDetails.id !== selectedPageId) {
-    setStickyDetails({ id: selectedPageId, node: detailsRail });
-  }
-  const detailsRailContent = detailsRail ?? stickyDetails.node;
-
-  const edgeSwipeEnabled = isMobileViewport && !isDeleteDialogOpen && !isPageSearchOpen && !isMobilePagesDrawerOpen && !isMobileDetailsDrawerOpen;
-  const { handleTouchStart: handleMobileEdgeSwipeStart, handleTouchEnd: handleMobileEdgeSwipeEnd } = useEdgeSwipe(
-    edgeSwipeEnabled,
+  // ─── Swipes from the screen's edges, on an open note ─────────────────────
+  const { handleTouchStart, handleTouchEnd } = useEdgeSwipe(
+    isPhone && !isDisplayingOverview && deletingPageId === null && !isPageSearchOpen && !layout.isPagesDrawerOpen && !layout.isOutlineOpen,
     {
-      onSwipeLeft: () => {
-        setIsMobileDetailsDrawerOpen(false);
-        setIsMobilePagesDrawerOpen(true);
-      },
+      onSwipeLeft: () => setIsPagesDrawerOpen(true),
       onSwipeRight: () => {
-        if (detailsRail || showSelectedPageLoading) {
-          setIsMobilePagesDrawerOpen(false);
-          setIsMobileDetailsDrawerOpen(true);
-        }
+        if (note?.isReady) setIsOutlineOpen(true);
       },
     },
   );
 
-  const isFavorite = shellHandle?.selectedPageProperties?.favorite === true;
+  const mainAction = { label: isCreatingPage ? "Creating…" : "New note", onClick: openNewNote, disabled: isCreatingPage };
+  const isNoteReady = note?.isReady === true;
+  const canUndo = isNoteReady && undoState.canUndo;
+  const canRedo = isNoteReady && undoState.canRedo;
+
+  const pagesPanel = (
+    <NotesPagesPanel
+      isLoading={isLoading}
+      hasPages={allPages.length > 0}
+      favoritePages={favoritePages}
+      recentPages={recentAccessPages}
+      tagDirectory={tagDirectory}
+      openTagKeys={layout.openTagKeys}
+      sectionOpen={layout.pagesSectionOpen}
+      selectedPageId={selectedPageId}
+      areAllSectionsOpen={layout.areAllPagesSectionsOpen}
+      onToggleAllSections={layout.toggleAllPagesSections}
+      onToggleSection={layout.togglePagesSection}
+      onToggleTag={layout.toggleTagGroup}
+      onSelectPage={(pageId) => openPageById(pageId)}
+      onSearch={openPageSearch}
+    />
+  );
+
+  // The outline needs the margin beside a full-width note: more window when the
+  // pages panel takes some. The button that opens it as a sheet goes when it fits.
+  const outlineMarginClassName = layout.showDesktopPagesPanel ? "hidden min-[1310px]:block" : "hidden min-[1040px]:block";
+  const outlineButtonClassName = layout.showDesktopPagesPanel ? "min-[1310px]:hidden" : "min-[1040px]:hidden";
+
+  const barProps = (isPagesOpen: boolean, onTogglePages: () => void): NoteBarProps => ({
+    pageId: selectedPageId ?? "",
+    timestamp: note?.updatedTimestamp ?? null,
+    showAbsoluteTime: absoluteTimeFor !== null && absoluteTimeFor === selectedPageId,
+    onToggleTimestamp: () => setAbsoluteTimeFor((current) => (current === selectedPageId ? null : selectedPageId)),
+    isFavorite: note?.isFavorite === true,
+    isReady: isNoteReady,
+    isPagesOpen,
+    onTogglePages,
+    onOpenOutline: () => setIsOutlineOpen(true),
+    onToggleFavorite: () => note?.toggleFavorite(),
+    onCopyDocument: () => { void note?.copyDocument(); },
+    onDelete: () => setDeletingPageId(selectedPageId),
+    onUndo: () => note?.undo(),
+    onRedo: () => note?.redo(),
+    canUndo,
+    canRedo,
+    path: (
+      <NotesPageBreadcrumb
+        stack={navStack.stack}
+        currentTitle={currentPageTitle}
+        onOpenList={goToList}
+        onOpenPage={openCrumb}
+      />
+    ),
+    outlineButtonClassName,
+  });
 
   return (
     <div
       className="flex h-full w-full min-w-0 flex-col overflow-hidden bg-background"
-      onTouchStart={handleMobileEdgeSwipeStart}
-      onTouchEnd={handleMobileEdgeSwipeEnd}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
     >
-      {isDisplayingOverview || showEditorAppHeader ? (
-        <AppHeader
-          app={notesApp}
-          mobileMenuItems={isDisplayingOverview ? (
-            <>
-              <DropdownMenuItem onClick={() => setIsManageTagsOpen(true)}>
-                <span>Manage Tags</span>
-                <TagIcon className="ml-auto h-4 w-4 text-muted-foreground" />
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setIsManagePropertiesOpen(true)}>
-                <span>Manage Properties</span>
-                <Columns3 className="ml-auto h-4 w-4 text-muted-foreground" />
-              </DropdownMenuItem>
-            </>
-          ) : undefined}
-          actions={isDisplayingOverview ? (
-            <>
-              <ManageTagsDialog />
-              <ManageTagsDialog open={isManageTagsOpen} onOpenChange={setIsManageTagsOpen} hideTrigger />
-              <ManagePropertiesDialog />
-              <ManagePropertiesDialog open={isManagePropertiesOpen} onOpenChange={setIsManagePropertiesOpen} hideTrigger />
-              <button
-                type="button"
-                onClick={() => startTransition(() => { router.push("/graph"); })}
-                className={HEADER_ACTION_NEUTRAL}
-              >
-                <Network className="h-4 w-4" />
-                <span className="hidden sm:inline">Graph</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleCreateStarterPage}
-                disabled={isCreatingPage}
-                className={cn(HEADER_ACTION_BASE, notesApp.accent.hoverText, "disabled:pointer-events-none disabled:opacity-50")}
-              >
-                <Plus className="h-4 w-4" />
-                <span className="hidden sm:inline">{isCreatingPage ? "Creating…" : "New page"}</span>
-              </button>
-            </>
-          ) : undefined}
-        />
-      ) : null}
-
-      <main className={cn(
-        "flex-1 overflow-x-hidden px-[var(--app-gutter-x)]",
-        isDisplayingOverview
-          ? "overflow-y-auto pb-[var(--mobile-bottom-fab-clearance)] pt-0 sm:overflow-y-auto sm:pb-4 md:pt-0 md:pb-8"
-          : "overflow-y-auto py-4 pb-[var(--mobile-bottom-fab-clearance)] sm:overflow-hidden sm:pb-4 md:py-8 md:pb-8",
-      )}>
-        <div className="mx-auto max-w-[1600px] space-y-4 sm:flex sm:h-full sm:min-h-0 sm:flex-col sm:space-y-0">
-          {isDisplayingOverview ? (
-            <NotesOverview
-              isPageSearchOpen={isPageSearchOpen}
-              overviewSearchTriggerRef={overviewSearchTriggerRef}
-              overviewFavoritePagesToRender={overviewFavoritePagesToRender}
-              overviewRecentPagesToRender={overviewRecentPagesToRender}
-              showOverviewLoading={showOverviewLoading}
-              recentHasMore={recentHasMore}
-              onLoadMoreRecent={loadMoreRecent}
-              onOpenSearch={() => setIsPageSearchOpen(true)}
-              onOpenGraph={() => startTransition(() => { router.push("/graph"); })}
-              onSelectPage={(pageId) => openPageById(pageId)}
-              onToggleFavorite={togglePageFavorite}
-            />
-          ) : (
-            <>
-              <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 sm:hidden">
-                <MobileRailDrawer
-                  direction="left"
-                  triggerIcon={NotebookTabs}
-                  triggerLabel="Pages"
-                  title="Pages"
-                  description="Browse and create notes pages."
-                  open={isMobilePagesDrawerOpen}
-                  onOpenChange={setIsMobilePagesDrawerOpen}
-                >
-                  {navigationRail}
-                </MobileRailDrawer>
-
-                <div className="min-w-0 flex flex-1 items-center justify-center gap-1.5 px-2 text-center">
-                  {showMobileUpdatedTimestamp ? (
-                    <button
-                      type="button"
-                      onClick={revealAbsoluteUpdatedTime}
-                      key={editorUpdatedTimestamp?.absolute}
-                      className="inline-flex max-w-full items-center justify-center truncate text-[11px] text-muted-foreground/75 animate-fade-slide-in-soft transition-colors hover:text-foreground"
-                    >
-                      {showAbsoluteUpdatedTime ? editorUpdatedTimestamp?.absolute : `Edited ${editorUpdatedTimestamp?.relative}`}
-                    </button>
-                  ) : <span className="block h-4" aria-hidden="true" />}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setShowEditorAppHeader((current) => !current)}
-                    className="size-8 shrink-0 rounded-full text-muted-foreground transition-[color,background-color,box-shadow] duration-200 hover:bg-accent/60 hover:text-foreground hover:shadow-[0_10px_24px_-18px_rgba(15,23,42,0.5)]"
-                    aria-label={showEditorAppHeader ? "Hide app header" : "Show app header"}
-                  >
-                    {showEditorAppHeader ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
-                  </Button>
-                </div>
-
-                {detailsRailContent || showSelectedPageLoading ? (
-                  <MobileRailDrawer
-                    direction="right"
-                    triggerIcon={Files}
-                    triggerLabel="Details"
-                    title="Details"
-                    description="Outline, references, summary, and attachments for the current page."
-                    open={isMobileDetailsDrawerOpen}
-                    onOpenChange={setIsMobileDetailsDrawerOpen}
-                  >
-                    {detailsRailContent ?? <NotesDetailsRailSkeleton />}
-                  </MobileRailDrawer>
-                ) : <div />}
-              </div>
-
-              <section className={`grid gap-4 sm:h-full sm:min-h-0 sm:grid-rows-[auto_minmax(0,1fr)] sm:gap-y-2 ${desktopGridColumns}`}>
-                {showDesktopPagesRail ? (
-                  <div className="hidden h-9 items-center sm:flex">
-                    <NotesNavigationRailHeader
-                      showDesktopPagesRail={showDesktopPagesRail}
-                      areAllSectionsOpen={areAllPageRailSectionsOpen}
-                      onToggleAllSections={toggleAllPageRailSections}
-                      onHideDesktopPagesRail={() => setShowDesktopPagesRail(false)}
-                    />
-                  </div>
-                ) : (
-                  <div className="hidden h-9 items-center justify-center sm:flex">
-                    {desktopPagesRestoreButton}
-                  </div>
-                )}
-
-                <NotesEditorChromeBar
-                  showTimestamp={showDesktopUpdatedTimestamp}
-                  showAbsoluteTime={showAbsoluteUpdatedTime}
-                  timestamp={editorUpdatedTimestamp}
-                  isFavorite={isFavorite}
-                  showAppHeader={showEditorAppHeader}
-                  canUndo={canUndo}
-                  canRedo={canRedo}
-                  pageId={selectedPageId ?? ""}
-                  onBack={goBack}
-                  onToggleTimestamp={revealAbsoluteUpdatedTime}
-                  onToggleAppHeader={() => setShowEditorAppHeader((current) => !current)}
-                  onToggleFavorite={() => shellHandle?.handleToggleFavorite()}
-                  onCopyDocument={() => { void shellHandle?.handleCopyDocument(); }}
-                  onUndo={() => { void shellHandle?.undo(); }}
-                  onRedo={() => { void shellHandle?.redo(); }}
-                  onDelete={() => {
-                    setIsMobileDetailsDrawerOpen(false);
-                    setIsDeleteDialogOpen(true);
-                  }}
-                />
-
-                {showDesktopDetailsRail ? (
-                  <div className="hidden h-9 items-center sm:flex">
-                    {desktopDetailsRailHeader}
-                  </div>
-                ) : (
-                  <div className="hidden h-9 items-center justify-center sm:flex">
-                    {desktopDetailsRestoreButton}
-                  </div>
-                )}
-
-                {showDesktopPagesRail ? (
-                  <aside className="hidden sm:block sm:h-full sm:min-h-0 sm:overflow-hidden">{navigationRail}</aside>
-                ) : <div className="hidden sm:block" aria-hidden="true" />}
-
-                <section className="min-w-0 sm:h-full sm:min-h-0 sm:overflow-y-auto">
-                  {navStack.stack.length > 0 && !isDisplayingOverview && (
-                    <div className="mx-auto hidden max-w-3xl px-3 pt-1 sm:block sm:px-0">
-                      <NotesPageBreadcrumb
-                        stack={navStack.stack}
-                        currentTitle={currentPageTitle}
-                        onNavigate={navigateBreadcrumb}
-                      />
-                    </div>
-                  )}
-                  {selectedPageId && (
-                    <NotePageShell
-                      pageId={selectedPageId}
-                      notePageTitles={notePageTitles}
-                      notePageEmojiByTitle={notePageEmojiByTitle}
-                      notePageIdByTitle={notePageIdByTitle}
-                      onNavigateToPage={openPageById}
-                      onOpenDeleteDialog={() => setIsDeleteDialogOpen(true)}
-                      onCloseDeleteDialog={() => setIsDeleteDialogOpen(false)}
-                      onDeleteSuccess={() => {
-                        appNavigationRef.current = true;
-                        transitionToOverview();
-                        startTransition(() => {
-                          router.push("/notes");
-                        });
-                      }}
-                      onPeekPageReference={handlePeekPageReference}
-                      onStateChange={setShellHandle}
-                      onUndoStateChange={handleUndoStateChange}
-                      onSummaryDraftChange={setSummaryDraft}
-                    />
-                  )}
-                </section>
-
-                {showDesktopDetailsRail ? (
-                  <aside className="hidden sm:flex sm:h-full sm:min-h-0 sm:overflow-hidden">{detailsRailContent ?? (showSelectedPageLoading ? <NotesDetailsRailSkeleton showHeader={false} /> : null)}</aside>
-                ) : <div className="hidden sm:block" aria-hidden="true" />}
-              </section>
-            </>
-          )}
-        </div>
-      </main>
-
-      <MobileBottomFabs
-        app={notesApp}
-        centerUseShell={isDisplayingOverview || navStack.stack.length > 0}
-        centerShellClassName={!isDisplayingOverview && navStack.stack.length > 0 ? "max-w-[55vw] px-2.5 py-1.5" : undefined}
-        centerContent={isDisplayingOverview ? (
-          <button
-            type="button"
-            onClick={handleCreateStarterPage}
-            disabled={isCreatingPage}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground disabled:opacity-60"
-            aria-label="Create new page"
+      {isDisplayingOverview ? (
+        <>
+          <AppHeader
+            app={notesApp}
+            mainAction={mainAction}
+            mobileMenuItems={
+              <>
+                <DropdownMenuItem onClick={() => setIsManagePropertiesOpen(true)}>
+                  <Columns3 aria-hidden />
+                  Manage properties
+                </DropdownMenuItem>
+              </>
+            }
+            actions={
+              <>
+                <ManageTagsLink />
+                <button type="button" onClick={() => setIsManagePropertiesOpen(true)} aria-label="Manage properties" title="Manage properties" className={HEADER_ACTION}>
+                  <Columns3 className="size-[17px]" aria-hidden />
+                  <span className="max-xl:hidden">Properties</span>
+                </button>
+                <Link href="/graph" aria-label="Graph" title="Graph" className={HEADER_ACTION}>
+                  <Network className="size-[17px]" aria-hidden />
+                  <span className="max-xl:hidden">Graph</span>
+                </Link>
+              </>
+            }
           >
-            <Plus className="h-4 w-4 text-amber-700 dark:text-amber-400" />
-            New page
-          </button>
-        ) : navStack.stack.length > 0 && !isDisplayingOverview ? (
-          <NotesPageBreadcrumb
-            stack={navStack.stack}
-            currentTitle={currentPageTitle}
-            onNavigate={navigateBreadcrumb}
+            <NotesListBar
+              searchTriggerRef={searchTriggerRef}
+              isSearchOpen={isPageSearchOpen}
+              onOpenSearch={openPageSearch}
+              tags={tagDirectory}
+              selectedTagId={selectedTag?.id ?? null}
+              onSelectTag={setSelectedTagId}
+            />
+          </AppHeader>
+          <main className="flex-1 overflow-x-hidden overflow-y-auto px-4 pt-2.5 pb-[var(--mobile-bottom-fab-clearance)] sm:px-6 sm:pt-4 sm:pb-12">
+            <div className="mx-auto max-w-7xl">
+              <NotesOverview
+                favoritePages={favoritePages}
+                recentPages={recentAccessPages}
+                selectedTag={selectedTag}
+                isLoading={isLoading}
+                recentHasMore={recentPages.length >= recentLimit}
+                onLoadMoreRecent={loadMoreRecent}
+                onSelectPage={(pageId) => openPageById(pageId)}
+                onToggleFavorite={togglePageFavorite}
+              />
+            </div>
+          </main>
+          <ManagePropertiesDialog open={isManagePropertiesOpen} onOpenChange={setIsManagePropertiesOpen} />
+        </>
+      ) : (
+        <>
+          <AppHeader
+            app={notesApp}
+            phoneTitle="none"
+            // Not `mainAction`: that floats one over the note on a phone, where
+            // the tools and the pages drawer already are.
+            actions={<MainButton action={mainAction} placement="desktop" />}
+            phoneTools={
+              <NoteTools
+                key={selectedPageId}
+                isReady={isNoteReady}
+                canUndo={canUndo}
+                canRedo={canRedo}
+                tagIds={note?.tagIds ?? []}
+                onInsert={() => note?.insertBlock()}
+                onLink={() => note?.startLink()}
+                onChecklist={() => note?.toggleChecklist()}
+                onTagIdsChange={(tagIds) => note?.setTagIds(tagIds)}
+                onUndo={() => note?.undo()}
+                onRedo={() => note?.redo()}
+              />
+            }
           />
-        ) : undefined}
-        rightContent={!isDisplayingOverview ? (
-          <div className="flex items-center gap-1 rounded-full border border-border bg-card/90 px-1.5 py-1 shadow-sm backdrop-blur-sm dark:bg-card/75">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => { void shellHandle?.undo(); }}
-              disabled={!canUndo}
-              className="size-8 rounded-full text-muted-foreground hover:text-foreground disabled:opacity-30"
-              aria-label="Undo"
-            >
-              <Undo2 className="h-4 w-4" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => { void shellHandle?.redo(); }}
-              disabled={!canRedo}
-              className="size-8 rounded-full text-muted-foreground hover:text-foreground disabled:opacity-30"
-              aria-label="Redo"
-            >
-              <Redo2 className="h-4 w-4" />
-            </Button>
+          <NotePhoneBar {...barProps(layout.isPagesDrawerOpen, () => setIsPagesDrawerOpen(true))} />
+          <NotesPagesDrawer open={layout.isPagesDrawerOpen} onOpenChange={setIsPagesDrawerOpen} onCreate={openNewNote}>
+            {pagesPanel}
+          </NotesPagesDrawer>
+
+          <div className="flex min-h-0 flex-1">
+            {layout.showDesktopPagesPanel ? (
+              <aside aria-label="Notes" className="hidden w-[272px] shrink-0 overflow-y-auto overscroll-contain border-r border-border p-3 sm:block">
+                {pagesPanel}
+              </aside>
+            ) : null}
+            <main className="flex min-w-0 flex-1 flex-col">
+              <NoteDesktopBar {...barProps(layout.showDesktopPagesPanel, () => layout.setShowDesktopPagesPanel(!layout.showDesktopPagesPanel))} />
+              <div ref={noteScrollRef} className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-[calc(var(--app-bar-top)+var(--keyboard-inset,0px)+16px)] sm:pb-0">
+                {selectedPageId ? (
+                  <NotePageShell
+                    key={selectedPageId}
+                    pageId={selectedPageId}
+                    notePageTitles={notePageTitles}
+                    notePageEmojiByTitle={notePageEmojiByTitle}
+                    notePageIdByTitle={notePageIdByTitle}
+                    onNavigateToPage={openPageById}
+                    onCloseDeleteDialog={() => setDeletingPageId(null)}
+                    onDeleteSuccess={goToList}
+                    onPeekPageReference={handlePeekPageReference}
+                    onStateChange={setReportedHandle}
+                    onUndoStateChange={handleUndoStateChange}
+                    scrollRef={noteScrollRef}
+                    isOutlineOpen={layout.isOutlineOpen}
+                    onOutlineOpenChange={setIsOutlineOpen}
+                    outlineMarginClassName={outlineMarginClassName}
+                  />
+                ) : (
+                  // On the way from the list: the address hasn't changed yet.
+                  <div className="mx-auto max-w-[720px] pt-3.5 sm:pt-6">
+                    <NotesEditorMainSkeleton />
+                  </div>
+                )}
+              </div>
+            </main>
           </div>
-        ) : undefined}
-      />
+        </>
+      )}
 
       <NotesPageSearchPopup
+        purpose={popupPurpose}
         open={isPageSearchOpen}
         query={pageSearchQuery}
         titleToCreate={normalizedSearchQuery}
         filteredPages={filteredSearchPages}
         canCreatePage={canCreatePageFromSearch}
         isCreatingPage={isCreatingPage}
-        anchorRef={overviewSearchTriggerRef}
+        anchorRef={searchTriggerRef}
         onOpenChange={setIsPageSearchOpen}
         onQueryChange={setPageSearchQuery}
         onSelectPage={handleSelectPageFromSearch}
         onCreatePage={handleCreatePageFromSearch}
+        onCreateUntitled={handleCreateUntitled}
       />
 
-      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+      <AlertDialog open={deletingPageId !== null} onOpenChange={(open) => { if (!open) setDeletingPageId(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Move page to Trash?</AlertDialogTitle>
+            <AlertDialogTitle>Move note to Trash?</AlertDialogTitle>
             <AlertDialogDescription>
-              The page and its contents move to Trash. You can restore it from there, or delete it permanently later.
+              The note and its contents move to Trash. You can restore it from there, or delete it permanently later.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={shellHandle?.isDeletingPage}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() => { void shellHandle?.handleDeletePage(); }}
-              disabled={shellHandle?.isDeletingPage}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              // The dialog can still be fading out over another note.
+              onClick={() => { if (note?.pageId === deletingPageId) note?.deletePage(); }}
+              destructive
             >
-              {shellHandle?.isDeletingPage ? "Moving..." : "Move to Trash"}
+              Move to Trash
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -275,6 +275,7 @@ export function ImportLogseqDialog({
       if (imported.pageIds.length > 0) {
         toast({
           message: `Imported ${imported.pageIds.length} ${imported.pageIds.length === 1 ? "note" : "notes"}`,
+          kind: "done",
           actionLabel: "Undo",
           onAction: () => void undoImport(imported.pageIds),
           // Undoing a whole vault is a bigger decision than undoing one delete,
@@ -303,7 +304,7 @@ export function ImportLogseqDialog({
       if ((index + 1) % 25 === 0) await yieldToUI();
     }
     setUndoState("undone");
-    toast({ message: `Moved ${pageIds.length} imported ${pageIds.length === 1 ? "note" : "notes"} to Trash` });
+    toast({ kind: "gone", message: `Moved ${pageIds.length} imported ${pageIds.length === 1 ? "note" : "notes"} to Trash` });
   };
 
   const visibleFiles = scan
@@ -420,7 +421,7 @@ export function ImportLogseqDialog({
               <span>
                 {selection.size} of {scan.files.length} selected
                 {renamedCount > 0 ? (
-                  <span className="text-amber-600 dark:text-amber-400">
+                  <span className="text-amber-700 dark:text-amber-400">
                     {" "}
                     &middot; {renamedCount} renamed to avoid a clash
                   </span>
@@ -446,7 +447,7 @@ export function ImportLogseqDialog({
               </span>
             </div>
             {assetsMissing ? (
-              <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-[11px] leading-4 text-amber-600 dark:text-amber-400">
+              <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs leading-4 text-amber-700 dark:text-amber-400">
                 No <code className="font-mono">assets</code> folder in this pick, so local images and banners
                 won&apos;t come across. Go back and choose the vault&apos;s root folder rather than{" "}
                 <code className="font-mono">pages</code>.
@@ -471,7 +472,7 @@ export function ImportLogseqDialog({
         {phase === "mapping" ? (
           <div className="-mx-1 flex-1 space-y-6 overflow-y-auto px-1">
             <section className="space-y-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Properties</h3>
+              <h3 className="font-heading text-[17px] font-bold text-foreground">Properties</h3>
               {propertyCensus.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No properties in the selected files.</p>
               ) : (
@@ -492,7 +493,7 @@ export function ImportLogseqDialog({
             </section>
 
             <section className="space-y-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Tags</h3>
+              <h3 className="font-heading text-[17px] font-bold text-foreground">Tags</h3>
               {tagCensus.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No tags in the selected files.</p>
               ) : (
@@ -518,13 +519,13 @@ export function ImportLogseqDialog({
                   type="checkbox"
                   checked={tagFolders}
                   onChange={(event) => setTagFolders(event.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-violet-500"
+                  className="mt-0.5 h-4 w-4 accent-[var(--app-accent)]"
                 />
                 <span>
                   Also tag each page with the folder it came from
                   {/* These names never reach the rows above, so say what happens to them. */}
                   {tagFolders ? (
-                    <span className="block text-xs text-muted-foreground/70">
+                    <span className="block text-xs text-muted-foreground">
                       A folder with spaces becomes hyphenated, so <code className="font-mono">tag:</code> search finds
                       it.
                     </span>
@@ -532,18 +533,18 @@ export function ImportLogseqDialog({
                 </span>
               </label>
               {localImageCount > 0 ? (
-                <p className="text-xs text-muted-foreground/70">
+                <p className="text-xs text-muted-foreground">
                   {localImageCount} {localImageCount === 1 ? "image" : "images"} from the folder will be stored with
                   their notes.
                 </p>
               ) : null}
               {bannerCount > 0 ? (
-                <p className="text-xs text-muted-foreground/70">
+                <p className="text-xs text-muted-foreground">
                   {bannerCount} {bannerCount === 1 ? "page brings" : "pages bring"} a banner image.
                 </p>
               ) : null}
               {missingBannerCount > 0 ? (
-                <p className="text-xs text-amber-600 dark:text-amber-400">
+                <p className="text-xs text-amber-700 dark:text-amber-400">
                   {missingBannerCount} {missingBannerCount === 1 ? "page names a banner" : "pages name banners"} the
                   vault no longer holds — those pages arrive without one.
                 </p>
@@ -554,11 +555,11 @@ export function ImportLogseqDialog({
                     type="checkbox"
                     checked={downloadRemoteImages}
                     onChange={(event) => setDownloadRemoteImages(event.target.checked)}
-                    className="mt-0.5 h-4 w-4 accent-violet-500"
+                    className="mt-0.5 h-4 w-4 accent-[var(--app-accent)]"
                   />
                   <span>
                     Download {remoteImageCount} {remoteImageCount === 1 ? "image" : "images"} that live at a URL
-                    <span className="block text-xs text-muted-foreground/70">
+                    <span className="block text-xs text-muted-foreground">
                       Stores a copy so they work offline and outlive the original link. Slower, and needs a connection.
                     </span>
                   </span>

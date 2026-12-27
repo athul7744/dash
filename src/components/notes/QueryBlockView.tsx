@@ -73,7 +73,7 @@ function ColumnChooser({
         <Columns3 className="h-3 w-3" />
       </PopoverTrigger>
       <PopoverContent className="w-48 p-1" align="end">
-        <p className="px-2 py-1 text-[11px] font-medium text-muted-foreground">Show columns</p>
+        <p className="px-2 py-1 text-xs font-medium text-muted-foreground">Show columns</p>
         <div className="max-h-52 overflow-y-auto space-y-0.5">
           {allProperties.map((prop) => {
             const isSelected = columns.includes(prop.id);
@@ -129,7 +129,7 @@ function SortableHeader({
 
   return (
     <button
-      className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors"
+      className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
       onClick={handleClick}
     >
       <span className="truncate">{label}</span>
@@ -200,7 +200,7 @@ export function QueryBlockView({
   };
 
   return (
-    <div className="my-1 rounded-md border border-border/60 bg-muted/30">
+    <div className="my-1 rounded-[18px] border border-border bg-card">
       {/* Header */}
       <div className="flex items-center gap-2 border-b border-border/40 px-3 py-1.5">
         <Database className="h-3.5 w-3.5 text-muted-foreground" />
@@ -212,7 +212,10 @@ export function QueryBlockView({
             onChange={(next) => updateConfig({ ...config, columns: next })}
           />
           <button
-            className="flex items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+            type="button"
+            aria-label="Filters"
+            aria-expanded={isEditing}
+            className="relative after:absolute after:-inset-x-1 after:-inset-y-3 flex items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
             onClick={() => setIsEditing(!isEditing)}
           >
             <Filter className="h-3 w-3" />
@@ -234,7 +237,7 @@ export function QueryBlockView({
               onRemove={() => removeFilter(index)}
             />
           ))}
-          <Button variant="ghost" size="sm" className="h-6 gap-1 px-2 text-xs" onClick={addFilter}>
+          <Button variant="ghost" size="sm" className="h-7 gap-1 px-2.5 text-xs max-sm:h-10 max-sm:text-sm" onClick={addFilter}>
             <Plus className="h-3 w-3" />
             Add filter
           </Button>
@@ -244,7 +247,7 @@ export function QueryBlockView({
       {/* Results */}
       <div className="py-0.5">
         {results.length === 0 ? (
-          <p className="py-4 text-center text-xs text-muted-foreground">No matching pages</p>
+          <p className="py-4 text-center text-xs text-muted-foreground">No matching notes</p>
         ) : (
           <div className="overflow-x-auto">
             <div style={{ minWidth: `max(100%, ${TITLE_COL_MIN_PX + columns.length * DATA_COL_PX}px)` }}>
@@ -281,7 +284,6 @@ export function QueryBlockView({
               {/* Rows */}
               {results.map((row) => {
                 const emoji = getPageEmoji(row);
-                const props = getPageProperties(row);
                 return (
                   <div
                     key={row.id}
@@ -302,7 +304,6 @@ export function QueryBlockView({
                           pageId={row.id}
                           propertyId={colId}
                           value={getCellValue(row, colId)}
-                          properties={props}
                           definitions={definitions}
                           allTags={allTags}
                           tagIds={rowTags.get(row.id) ?? []}

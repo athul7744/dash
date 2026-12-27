@@ -1,41 +1,46 @@
 "use client";
 
 import { AppHeader } from "@/components/AppHeader";
-import { NotesGraphSkeleton, NotesPageSkeleton } from "@/components/notes/NotesPageSkeleton";
+import { NoteScreenSkeleton, NotesGraphControlsSkeleton, NotesGraphSkeleton, NotesListBarSkeleton, NotesOverviewSkeleton } from "@/components/notes/NotesPageSkeleton";
+import { MainButton } from "@/components/shell/MainButton";
+import { Skeleton } from "@/components/ui/skeleton";
 import { getApp } from "@/lib/shared/apps";
+import { graphApp } from "@/lib/shared/destinations";
 
 const notesApp = getApp("notes");
+const NEW_NOTE = { label: "New note", onClick: () => {}, disabled: true };
 
 /**
- * Full-page notes skeleton. Shared by the route `loading.tsx` (navigation
- * fallback) and the cold-start boot skeleton so both look identical.
- *
- * `mode` mirrors the notes page's own surfaces: "overview" (`/notes`),
- * "editor" (`/notes/<id>`), and "graph" (`/graph`, which is chrome-less).
- * The boot skeleton and loading fallback read the URL to pick.
+ * The notes and graph screens while they load. Used by the route `loading.tsx`
+ * and by the cold-start skeleton, which read the address to pick the `mode`.
  */
 export function NotesLoadingSkeleton({ mode = "overview" }: { mode?: "overview" | "editor" | "graph" }) {
-  if (mode === "graph") {
-    return (
-      <div className="flex h-full w-full min-w-0 flex-col overflow-hidden bg-background">
-        <main className="flex-1 overflow-hidden px-[var(--app-gutter-x)] py-3 sm:py-4 md:py-6">
-          <div className="mx-auto h-full min-h-0 max-w-[1600px]">
-            <NotesGraphSkeleton />
-          </div>
-        </main>
-      </div>
-    );
-  }
-
   return (
     <div className="flex h-full w-full min-w-0 flex-col overflow-hidden bg-background">
-      <AppHeader app={notesApp} />
-
-      <main className="flex-1 overflow-y-auto overflow-x-hidden px-[var(--app-gutter-x)] py-4 pb-[var(--mobile-bottom-fab-clearance)] sm:overflow-hidden sm:pb-4 md:py-8 md:pb-8">
-        <div className="mx-auto max-w-[1600px] space-y-6 sm:flex sm:h-full sm:min-h-0 sm:flex-col sm:space-y-0">
-          <NotesPageSkeleton mode={mode} />
-        </div>
-      </main>
+      {mode === "overview" ? (
+        <>
+          <AppHeader app={notesApp} mainAction={NEW_NOTE}>
+            <NotesListBarSkeleton />
+          </AppHeader>
+          <main className="flex-1 overflow-hidden px-4 pt-2.5 sm:px-6 sm:pt-4">
+            <div className="mx-auto max-w-7xl">
+              <NotesOverviewSkeleton />
+            </div>
+          </main>
+        </>
+      ) : mode === "editor" ? (
+        <>
+          <AppHeader app={notesApp} phoneTitle="none" actions={<MainButton action={NEW_NOTE} placement="desktop" />} phoneTools={<Skeleton className="mx-4 h-5 flex-1" />} />
+          <NoteScreenSkeleton />
+        </>
+      ) : (
+        <>
+          <AppHeader app={graphApp} back="/notes">
+            <NotesGraphControlsSkeleton />
+          </AppHeader>
+          <NotesGraphSkeleton />
+        </>
+      )}
     </div>
   );
 }

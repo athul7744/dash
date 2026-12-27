@@ -84,27 +84,19 @@ describe("clampAlign", () => {
 });
 
 describe("writePageBanner", () => {
-  it("keeps the rest of the page's properties", () => {
-    writePageBanner("p1", { emoji: "star", favorite: true }, { attachmentId: "att-1", align: 50 });
-
-    expect(updateNotePageProperties).toHaveBeenCalledWith("p1", {
-      emoji: "star",
-      favorite: true,
-      banner: "att-1",
-    });
+  it("writes its own two keys and nothing else", () => {
+    writePageBanner("p1", { attachmentId: "att-1", align: 70 });
+    expect(updateNotePageProperties).toHaveBeenCalledWith("p1", { banner: "att-1", bannerAlign: 70 });
   });
 
-  it("stores a position only when it isn't the default", () => {
-    writePageBanner("p1", {}, { attachmentId: "att-1", align: 70 });
-    expect(updateNotePageProperties.mock.calls[0][1]).toEqual({ banner: "att-1", bannerAlign: 70 });
-
-    writePageBanner("p1", { bannerAlign: 70 }, { attachmentId: "att-1", align: DEFAULT_BANNER_ALIGN });
-    expect(updateNotePageProperties.mock.calls[1][1]).toEqual({ banner: "att-1" });
+  it("takes the position off when it is the default", () => {
+    writePageBanner("p1", { attachmentId: "att-1", align: DEFAULT_BANNER_ALIGN });
+    expect(updateNotePageProperties.mock.calls[0][1]).toStrictEqual({ banner: "att-1", bannerAlign: undefined });
   });
 
-  it("clears both keys when removing", () => {
-    writePageBanner("p1", { banner: "att-1", bannerAlign: 70, summary: "keep me" }, null);
-    expect(updateNotePageProperties).toHaveBeenCalledWith("p1", { summary: "keep me" });
+  it("takes both keys off when removing", () => {
+    writePageBanner("p1", null);
+    expect(updateNotePageProperties.mock.calls[0][1]).toStrictEqual({ banner: undefined, bannerAlign: undefined });
   });
 });
 

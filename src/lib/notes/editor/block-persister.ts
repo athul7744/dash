@@ -70,14 +70,19 @@ function snapshotFromRows(rows: BlockDocumentRow[]): Map<string, PersistedBlock>
   return map;
 }
 
-/** Live persisters, so a page-level beforeunload can flush pending saves. */
+/** Live persisters, so what they hold can be saved when the app goes away. */
 const activePersisters = new Set<BlockDocumentPersister>();
 
-/** Flush every mounted single-editor persister (call on beforeunload). */
+/** Whether closing the tab now would lose something written in an open editor. */
+export function hasUnsavedBlockEdits(): boolean {
+  return [...activePersisters].some((persister) => persister.hasUnsavedEdits());
+}
+
+/** Flush every mounted single-editor persister. */
 export function flushAllBlockDocumentPersisters(): Promise<void> {
   // Awaitable, because a caller may need the rows to exist before its own next
   // write — an image's `attachments` row has to follow its `blocks` row, or the
-  // server refuses it. `beforeunload` and the adopt pass ignore the promise.
+  // server refuses it. Leaving the page and the adopt pass ignore the promise.
   return Promise.all([...activePersisters].map((persister) => persister.flush())).then(() => undefined);
 }
 
@@ -179,6 +184,19 @@ export class BlockDocumentPersister {
 
   hasPendingWrites(): boolean {
     return this.timer !== null || this.dirtyBlockIds().size > 0;
+  }
+
+  /**
+   * Whether there is something a person would miss. Narrower than
+   * `hasPendingWrites`: the id plugin stamps an empty page's starter block, which
+   * is a write to come but not an edit.
+   */
+  hasUnsavedEdits(): boolean {
+    if (!this.hydrated) return false;
+    const dirty = this.dirtyBlockIds();
+    if (dirty.size === 0) return false;
+    if ([...dirty].some((id) => this.snapshot.has(id))) return true;
+    return !isEmptyDoc(decomposeDoc(this.getDoc()).filter((block) => dirty.has(block.blockId)));
   }
 
   /** Schedule a debounced flush (call on every editor update). */

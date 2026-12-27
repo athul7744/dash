@@ -5,9 +5,10 @@ import { Maximize2, Minus, Plus } from "lucide-react";
 
 import { buildAdjacency, neighborhood, type GraphLink } from "@/lib/notes/graph";
 import type { GraphCluster, GraphViewNode } from "@/hooks/use-note-graph";
-import { REF_KIND_LABEL, refKindAccentVar, type RefKind, REF_KIND_ICON } from "@/lib/links/tokens";
+import { REF_KIND_APP, REF_KIND_LABEL, type RefKind, REF_KIND_ICON } from "@/lib/links/tokens";
 import { isEmoji } from "@/components/notes/SpriteIcon";
 import { cn } from "@/lib/shared/utils";
+import { GRAPH_FLOAT } from "./GraphControls";
 import { nodeRadius, useForceSimulation, type SimLink, type SimNode } from "./useForceSimulation";
 
 type Transform = { x: number; y: number; k: number };
@@ -58,6 +59,10 @@ function puckDots(count: number, R: number): { x: number; y: number; r: number }
   return dots;
 }
 
+/** A note takes its first tag's colour, the rest their app's. Read inside a node's own `data-app`. */
+const nodeInk = (meta: GraphViewNode): string =>
+  meta.kind === "note" ? (meta.tagColor ?? "var(--color-muted-foreground)") : "var(--app-accent)";
+
 /**
  * The glyph centered inside a node. A note with a custom icon shows it: a
  * stored "emoji" is either a Unicode emoji (render as text) or a Fluent-emoji
@@ -88,7 +93,7 @@ function NodeIcon({ meta, r }: { meta: GraphViewNode; r: number }) {
       x={-size / 2}
       y={-size / 2}
       size={size}
-      color={meta.tagColor ?? "var(--color-muted-foreground)"}
+      color={nodeInk(meta)}
       strokeWidth={2.4}
       style={{ pointerEvents: "none" }}
     />
@@ -353,6 +358,12 @@ export function NotesGraphCanvas({
     const p = toGraph(event.clientX, event.clientY);
     sim.onDrag(node, p.x, p.y);
   };
+  // The browser took the touch over, to scroll the page: nothing was dragged or pressed.
+  const onNodePointerCancel = (node: SimNode) => {
+    dragRef.current = null;
+    sim.onDragEnd();
+    sim.unpin(node);
+  };
   const onNodePointerUp = (node: SimNode) => {
     const drag = dragRef.current;
     sim.onDragEnd();
@@ -387,11 +398,16 @@ export function NotesGraphCanvas({
         ref={svgRef}
         width={size.width}
         height={size.height}
-        className="block h-full w-full cursor-grab touch-none select-none active:cursor-grabbing"
+        className={cn(
+          "block h-full w-full cursor-grab select-none active:cursor-grabbing",
+          // Set in a page that scrolls, the small graph leaves up and down to it.
+          variant === "mini" ? "touch-pan-y" : "touch-none",
+        )}
         onPointerDown={onBackgroundPointerDown}
         onPointerMove={onBackgroundPointerMove}
         onPointerUp={onBackgroundPointerUp}
-        onWheel={onWheel}
+        onPointerCancel={() => { panRef.current = null; }}
+        onWheel={variant === "mini" ? undefined : onWheel}
       >
         <g transform={`translate(${transform.x},${transform.y}) scale(${transform.k})`}>
           {/* Connected core + pucks — faded out while a cluster is focused. */}
@@ -412,7 +428,7 @@ export function NotesGraphCanvas({
                   <line
                     key={index}
                     x1={s.x} y1={s.y} x2={t.x} y2={t.y}
-                    stroke={on ? "var(--primary)" : "var(--border)"}
+                    stroke={on ? "var(--app-accent)" : "color-mix(in oklab, var(--foreground) 26%, var(--background))"}
                     strokeWidth={on ? 1.8 : 1.2}
                     strokeOpacity={dimming && !on ? 0.25 : 1}
                   />
@@ -429,28 +445,30 @@ export function NotesGraphCanvas({
                   <g
                     key={node.id}
                     data-node
+                    data-app={REF_KIND_APP[meta.kind]}
                     transform={`translate(${node.x ?? 0},${node.y ?? 0})`}
                     className="cursor-pointer"
                     style={{ opacity: faded ? 0.2 : 1, transition: "opacity .18s" }}
                     onPointerDown={(e) => onNodePointerDown(e, node)}
                     onPointerMove={(e) => onNodePointerMove(e, node)}
                     onPointerUp={() => onNodePointerUp(node)}
+                    onPointerCancel={() => onNodePointerCancel(node)}
                     onDoubleClick={() => sim.unpin(node)}
                     onPointerEnter={() => setHoverId(node.id)}
                     onPointerLeave={() => setHoverId((current) => (current === node.id ? null : current))}
                   >
                     <circle
                       r={r}
-                      fill="var(--background)"
-                      stroke={selected ? "var(--color-muted-foreground)" : "var(--border)"}
-                      strokeWidth={1.5}
+                      fill={`color-mix(in oklab, ${nodeInk(meta)} 14%, var(--background))`}
+                      stroke={selected ? "var(--foreground)" : nodeInk(meta)}
+                      strokeWidth={selected ? 2.5 : 1.5}
                     />
                     {r >= 6 ? <NodeIcon meta={meta} r={r} /> : null}
                     {showLabel(node, faded) ? (
                       <text
-                        y={r + 11}
+                        y={r + 14}
                         textAnchor="middle"
-                        fontSize={variant === "mini" ? 9.5 : 11}
+                        fontSize={12}
                         fontWeight={600}
                         fill="var(--foreground)"
                         style={{ pointerEvents: "none", paintOrder: "stroke", stroke: "var(--background)", strokeWidth: 3, strokeLinejoin: "round" }}
@@ -468,19 +486,12 @@ export function NotesGraphCanvas({
                 {clusters.map((cluster) => {
                   const p = puckLayout.get(cluster.kind);
                   if (!p) return null;
-                  // Calm, monochromatic per kind: a soft tinted surface (accent
-                  // barely mixed into the card), a low-contrast border, and dots
-                  // in a muted accent "ink" (accent pulled toward the fg) — never
-                  // a saturated fill with loud white dots.
-                  const accent = refKindAccentVar(cluster.kind);
-                  const backFill = `color-mix(in oklab, ${accent} 20%, var(--card))`;
-                  const frontFill = `color-mix(in oklab, ${accent} 13%, var(--card))`;
-                  const stroke = `color-mix(in oklab, ${accent} 34%, var(--border))`;
-                  const dot = `color-mix(in oklab, ${accent} 60%, var(--foreground))`;
+                  const backFill = "color-mix(in oklab, var(--app-accent) 26%, var(--background))";
                   return (
                     <g
                       key={cluster.kind}
                       data-puck
+                      data-app={REF_KIND_APP[cluster.kind]}
                       transform={`translate(${p.x},${p.y})`}
                       className="cursor-pointer"
                       onClick={() => onExpandCluster?.(cluster.kind)}
@@ -488,17 +499,18 @@ export function NotesGraphCanvas({
                       {/* faint stacked discs → "many items under here" */}
                       <circle cx={6} cy={5} r={p.r} fill={backFill} />
                       <circle cx={3} cy={2.5} r={p.r} fill={backFill} />
-                      <circle r={p.r} fill={frontFill} stroke={stroke} strokeWidth={1} />
-                      {/* one hollow ring per item (capped) — magnitude at a glance, no number */}
+                      <circle r={p.r} fill="var(--app-tint)" stroke="var(--app-accent)" strokeWidth={1.5} />
+                      {/* one dot per item (capped) — magnitude at a glance, no number */}
                       {puckDots(cluster.count, p.r).map((d, i) => (
-                        <circle key={i} cx={d.x} cy={d.y} r={d.r} fill="none" stroke={dot} strokeWidth={Math.max(0.35, d.r * 0.16)} opacity={0.9} style={{ pointerEvents: "none" }} />
+                        <circle key={i} cx={d.x} cy={d.y} r={d.r} fill="var(--app-accent)" style={{ pointerEvents: "none" }} />
                       ))}
                       <text
-                        y={p.r + 13}
+                        y={p.r + 20}
                         textAnchor="middle"
-                        fontSize={12}
-                        fontWeight={600}
+                        fontSize={15}
+                        fontWeight={700}
                         fill="var(--foreground)"
+                        className="font-heading"
                         style={{ pointerEvents: "none", paintOrder: "stroke", stroke: "var(--background)", strokeWidth: 3, strokeLinejoin: "round" }}
                       >
                         {REF_KIND_LABEL[cluster.kind]}
@@ -521,6 +533,7 @@ export function NotesGraphCanvas({
                   <g
                     key={node.id}
                     data-node
+                    data-app={REF_KIND_APP[node.kind]}
                     transform={`translate(${x},${y})`}
                     className="cursor-pointer"
                     style={{ opacity: faded ? 0.2 : 1, transition: "opacity .18s" }}
@@ -528,13 +541,13 @@ export function NotesGraphCanvas({
                     onPointerEnter={() => setHoverId(node.id)}
                     onPointerLeave={() => setHoverId((current) => (current === node.id ? null : current))}
                   >
-                    <circle r={r} fill="var(--background)" stroke="var(--border)" strokeWidth={1.5} />
+                    <circle r={r} fill={`color-mix(in oklab, ${nodeInk(node)} 14%, var(--background))`} stroke={nodeInk(node)} strokeWidth={1.5} />
                     <NodeIcon meta={node} r={r} />
                     {isHover ? (
                       <text
-                        y={r + 11}
+                        y={r + 14}
                         textAnchor="middle"
-                        fontSize={11}
+                        fontSize={12}
                         fontWeight={600}
                         fill="var(--foreground)"
                         style={{ pointerEvents: "none", paintOrder: "stroke", stroke: "var(--background)", strokeWidth: 3, strokeLinejoin: "round" }}
@@ -552,16 +565,23 @@ export function NotesGraphCanvas({
       </div>
 
       {variant === "full" ? (
-        <div className="absolute bottom-1 right-4 z-50 flex flex-col gap-1 rounded-xl border border-border/60 bg-popover/90 p-1 shadow-lg backdrop-blur-sm sm:bottom-4">
-          <button type="button" aria-label="Zoom in" onClick={() => zoomAround(size.width / 2, size.height / 2, 1.2)} className="grid size-7 place-items-center rounded-lg text-muted-foreground hover:bg-muted/60 hover:text-foreground">
-            <Plus className="h-4 w-4" />
-          </button>
-          <button type="button" aria-label="Zoom out" onClick={() => zoomAround(size.width / 2, size.height / 2, 0.83)} className="grid size-7 place-items-center rounded-lg text-muted-foreground hover:bg-muted/60 hover:text-foreground">
-            <Minus className="h-4 w-4" />
-          </button>
-          <button type="button" aria-label="Zoom to fit" onClick={fitView} className="grid size-7 place-items-center rounded-lg text-muted-foreground hover:bg-muted/60 hover:text-foreground">
-            <Maximize2 className="h-4 w-4" />
-          </button>
+        <div className={cn(GRAPH_FLOAT, "right-3 bottom-2.5 flex h-11 items-center rounded-full px-0.5 sm:right-6 sm:bottom-4")}>
+          {[
+            { label: "Zoom out", Icon: Minus, run: () => zoomAround(size.width / 2, size.height / 2, 0.83) },
+            { label: "Zoom to fit", Icon: Maximize2, run: fitView },
+            { label: "Zoom in", Icon: Plus, run: () => zoomAround(size.width / 2, size.height / 2, 1.2) },
+          ].map(({ label, Icon, run }) => (
+            <button
+              key={label}
+              type="button"
+              aria-label={label}
+              title={label}
+              onClick={run}
+              className="grid h-11 w-10 place-items-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Icon className="size-[18px]" aria-hidden />
+            </button>
+          ))}
         </div>
       ) : null}
     </div>

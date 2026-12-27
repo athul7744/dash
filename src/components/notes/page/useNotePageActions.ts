@@ -9,14 +9,12 @@ import { useTrashAction } from "@/hooks/use-trash-action";
 import {
   isNotePageTitleAvailable,
   normalizeNotePageTitle,
+  toggleNotePageFavorite,
   updateNotePageProperties,
   updateNotePageTitle,
 } from "@/lib/notes/notes";
 
-import type { NormalizedNotePage, NoteTag } from "./types";
-import { parseProperties } from "./utils";
-
-type PagePropertiesRecord = Record<string, null | boolean | number | string | unknown[] | Record<string, unknown>>;
+import type { NoteTag } from "./types";
 
 type UseNotePageActionsParams = {
   selectedPageId: string | null;
@@ -26,16 +24,12 @@ type UseNotePageActionsParams = {
   selectedPageTags: NoteTag[];
   pageTitleDraft: string;
   activePageEmoji: string | null;
-  summaryDraft: string;
-  selectedTagIdsDraft: string[];
-  displayBlocks: NoteBlockRow[];
   orderedVisibleBlockIds: string[];
   selectedBlockMap: Map<string, NoteBlockRow>;
   setPageTitleDraft: Dispatch<SetStateAction<string>>;
   setPageTitleError: Dispatch<SetStateAction<string | null>>;
   setPageEmojiDraft: Dispatch<SetStateAction<string | null | undefined>>;
   setIsEmojiPickerOpen: Dispatch<SetStateAction<boolean>>;
-  setIsDeletingPage: Dispatch<SetStateAction<boolean>>;
   onCloseDeleteDialog: () => void;
   onDeleteSuccess: () => void;
 };
@@ -48,36 +42,24 @@ export function useNotePageActions({
   selectedPageTags,
   pageTitleDraft,
   activePageEmoji,
-  summaryDraft,
-  selectedTagIdsDraft,
   orderedVisibleBlockIds,
   selectedBlockMap,
   setPageTitleDraft,
   setPageTitleError,
   setPageEmojiDraft,
   setIsEmojiPickerOpen,
-  setIsDeletingPage,
   onCloseDeleteDialog,
   onDeleteSuccess,
 }: UseNotePageActionsParams) {
   const trash = useTrashAction();
 
-  const persistSelectedPageProperties = (
-    nextSummary: string,
-    nextTagIds: string[],
-    nextEmoji = activePageEmoji
-  ) => {
-    if (!selectedPageId) return;
+  const handleSummaryChange = (summary: string) => {
+    if (selectedPageId) updateNotePageProperties(selectedPageId, { summary });
+  };
 
-    const nextTags = [...new Set(nextTagIds.map((tagId) => tagId.trim()).filter(Boolean))];
-
-    // Tags live in entity_tags; other page properties stay in the JSON blob.
-    void setEntityTags(selectedPageId, "note", nextTags);
-    updateNotePageProperties(selectedPageId, {
-      ...(selectedPageProperties as PagePropertiesRecord),
-      summary: nextSummary,
-      emoji: nextEmoji,
-    });
+  // Tags live in entity_tags, not among the page's properties.
+  const handleTagIdsChange = (tagIds: string[]) => {
+    if (selectedPageId) void setEntityTags(selectedPageId, "note", [...new Set(tagIds.map((tagId) => tagId.trim()).filter(Boolean))]);
   };
 
   const commitPageTitleDraft = async () => {
@@ -85,7 +67,7 @@ export function useNotePageActions({
       return;
     }
 
-    const normalizedDraft = normalizeNotePageTitle(pageTitleDraft) || "Untitled page";
+    const normalizedDraft = normalizeNotePageTitle(pageTitleDraft) || "Untitled note";
 
     if (normalizeNotePageTitle(selectedPage?.title) === normalizedDraft) {
       setPageTitleDraft(normalizedDraft);
@@ -106,48 +88,28 @@ export function useNotePageActions({
   };
 
   const handleToggleFavorite = () => {
-    if (!selectedPageId) return;
-
-    updateNotePageProperties(selectedPageId, {
-      ...(selectedPageProperties as PagePropertiesRecord),
-      favorite: selectedPageProperties.favorite !== true,
-    });
+    if (selectedPageId) toggleNotePageFavorite(selectedPageId, selectedPageProperties.favorite === true);
   };
 
   const handleSelectPageEmoji = (emoji: string | null) => {
     setPageEmojiDraft(emoji);
-    persistSelectedPageProperties(summaryDraft, selectedTagIdsDraft, emoji);
+    if (selectedPageId) updateNotePageProperties(selectedPageId, { emoji });
     setIsEmojiPickerOpen(false);
   };
 
-  const togglePageFavorite = (page: NormalizedNotePage) => {
-    const pageProperties = parseProperties(page.properties);
-
-    updateNotePageProperties(page.id, {
-      ...(pageProperties as PagePropertiesRecord),
-      favorite: pageProperties.favorite !== true,
-    });
-  };
-
-  const handleDeletePage = async () => {
+  const handleDeletePage = () => {
     if (!selectedPageId) return;
 
-    setIsDeletingPage(true);
-
-    try {
-      // Soft-delete: moves the page to Trash (recoverable) and shows an undo toast.
-      trash("note", selectedPageId, selectedPage?.title ?? undefined);
-      onDeleteSuccess();
-    } finally {
-      setIsDeletingPage(false);
-      onCloseDeleteDialog();
-    }
+    // Soft-delete: moves the page to Trash (recoverable) and shows an undo toast.
+    trash("note", selectedPageId, selectedPage?.title ?? undefined);
+    onDeleteSuccess();
+    onCloseDeleteDialog();
   };
 
   const handleCopyDocument = async () => {
     if (!selectedPage) return;
 
-    const lines = [`${activePageEmoji ? `${activePageEmoji} ` : ""}${selectedPage.title?.trim() || "Untitled page"}`];
+    const lines = [`${activePageEmoji ? `${activePageEmoji} ` : ""}${selectedPage.title?.trim() || "Untitled note"}`];
 
     if (selectedPageSummary?.trim()) {
       lines.push("", selectedPageSummary.trim());
@@ -176,8 +138,8 @@ export function useNotePageActions({
     handleCopyDocument,
     handleDeletePage,
     handleSelectPageEmoji,
+    handleSummaryChange,
+    handleTagIdsChange,
     handleToggleFavorite,
-    persistSelectedPageProperties,
-    togglePageFavorite,
   };
 }

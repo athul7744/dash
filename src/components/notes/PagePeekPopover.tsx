@@ -12,6 +12,7 @@ import { useNoteBlocks } from "@/hooks/use-notes";
 import { useEntityTags } from "@/hooks/use-entity-tags";
 import type { Tag as TagRecord } from "@/lib/powersync/AppSchema";
 import { ReadOnlyBlockRenderer } from "./ReadOnlyBlockRenderer";
+import { menuBounds } from "./editor/menu-position";
 import type { PeekTarget } from "./usePagePeek";
 import { useAllTags } from "@/hooks/use-tags";
 
@@ -67,26 +68,28 @@ export function PagePeekPopover({
     const rect = target.anchorRect;
     if (typeof window === "undefined" || !rect) return null;
     const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
+    // The window without the bars that cover it.
+    const bounds = menuBounds();
+    const viewportHeight = bounds.bottom - bounds.top;
     const popoverWidth = Math.min(400, viewportWidth - 32);
     const margin = 16;
 
     let left = rect.left;
 
     // Determine available space above and below the anchor
-    const spaceBelow = viewportHeight - rect.bottom - margin - 8;
-    const spaceAbove = rect.top - margin - 8;
+    const spaceBelow = bounds.bottom - rect.bottom - 8;
+    const spaceAbove = rect.top - bounds.top - 8;
 
     // Pick direction with more room; cap between 280 and 70% of viewport
     const maxAvailable = Math.max(spaceBelow, spaceAbove);
-    const maxHeight = Math.max(280, Math.min(maxAvailable, viewportHeight * 0.7));
+    const maxHeight = Math.min(Math.max(maxAvailable, 160), viewportHeight * 0.7);
 
     let top: number;
     if (spaceBelow >= maxHeight || spaceBelow >= spaceAbove) {
       top = rect.bottom + 8;
     } else {
       top = rect.top - maxHeight - 8;
-      if (top < margin) top = margin;
+      if (top < bounds.top) top = bounds.top;
     }
 
     // Fit horizontally
@@ -134,7 +137,7 @@ export function PagePeekPopover({
       initial={reduce ? false : "initial"}
       animate={reduce ? {} : "animate"}
       exit={reduce ? {} : "exit"}
-      className="fixed z-50 w-[min(400px,calc(100vw-2rem))] flex flex-col rounded-xl border border-border/60 bg-popover shadow-lg ring-1 ring-foreground/5"
+      className="fixed z-50 w-[min(400px,calc(100vw-2rem))] flex flex-col rounded-[18px] border border-border bg-popover shadow-lg"
       style={{ top: position.top, left: position.left, maxHeight: position.maxHeight }}
       onPointerLeave={(e) => {
         // On desktop (mouse) only, close when pointer leaves the popover
@@ -146,35 +149,38 @@ export function PagePeekPopover({
       }}
     >
       {/* Header */}
-      <div className="flex items-center gap-2 border-b border-border/40 px-3 py-2">
+      <div className="flex items-center gap-1 border-b border-border py-1.5 pr-1.5 pl-4">
         {emoji && <SpriteIcon name={emoji} size={18} className="shrink-0" />}
-        <span className="text-sm font-semibold truncate flex-1">
+        <span className="mr-1 min-w-0 flex-1 truncate font-heading text-lg font-bold">
           {page?.title ?? target.pageTitle}
         </span>
         <button
           onClick={handleNavigate}
-          className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
-          title="Open page"
+          className="flex size-11 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:size-8"
+          title="Open note"
+          aria-label="Open note"
         >
-          <ExternalLink className="h-3.5 w-3.5" />
+          <ExternalLink className="size-4" aria-hidden />
         </button>
         <button
           onClick={onClose}
-          className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+          title="Close"
+          aria-label="Close"
+          className="flex size-11 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:size-8"
         >
-          <X className="h-3.5 w-3.5" />
+          <X className="size-4" aria-hidden />
         </button>
       </div>
 
       {/* Tags */}
       {resolvedTags.length > 0 && (
-        <div className="px-3 py-1.5 border-b border-border/30">
+        <div className="border-b border-border px-4 py-2">
           <TagPillStrip tags={resolvedTags} className="max-w-full" />
         </div>
       )}
 
       {/* Content */}
-      <div className="flex-1 min-h-0 overflow-y-auto px-3 py-2 text-sm">
+      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3 text-sm">
         {isLoading ? (
           <div className="flex items-center justify-center py-8">
             <div className="h-4 w-4 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-muted-foreground" />

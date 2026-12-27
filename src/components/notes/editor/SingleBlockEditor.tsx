@@ -28,7 +28,7 @@ import { SlashMenuLayer } from "./SlashMenuLayer";
 import type { SlashScope } from "@/components/notes/NoteBlockEditorSlash";
 import { RefMenuLayer } from "./RefMenuLayer";
 
-const SURFACE_CLASS = "notes-reading col-span-2 pt-2 sm:col-span-2 sm:col-start-2";
+const SURFACE_CLASS = "notes-reading pt-2";
 
 export function SingleBlockEditor({
   pageId,

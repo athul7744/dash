@@ -110,7 +110,7 @@ describe("NotePageBanner", () => {
     render({ banner: "att-1", bannerAlign: 70, summary: "keep me" });
     act(() => button("Remove banner")?.click());
 
-    expect(updateNotePageProperties).toHaveBeenCalledWith("page-1", { summary: "keep me" });
+    expect(updateNotePageProperties).toHaveBeenCalledWith("page-1", { banner: undefined, bannerAlign: undefined });
   });
 
   it("follows the drag and stores it on save", () => {

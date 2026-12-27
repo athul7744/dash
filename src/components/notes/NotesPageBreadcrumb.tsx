@@ -2,56 +2,62 @@
 
 import { useEffect, useRef } from "react";
 import { ChevronRight } from "lucide-react";
+
 import type { PageNavEntry } from "@/hooks/use-page-nav-stack";
+import { cn } from "@/lib/shared/utils";
 
-interface NotesPageBreadcrumbProps {
-  stack: PageNavEntry[];
-  currentTitle: string;
-  onNavigate: (pageId: string) => void;
-  className?: string;
-}
-
+/**
+ * The path to the open page: Notes, then the pages you came through. It scrolls
+ * sideways, and starts at its end so the page you are on is always in view.
+ */
 export function NotesPageBreadcrumb({
   stack,
   currentTitle,
-  onNavigate,
-  className = "",
-}: NotesPageBreadcrumbProps) {
+  onOpenList,
+  onOpenPage,
+  className,
+}: {
+  stack: PageNavEntry[];
+  currentTitle: string;
+  onOpenList: () => void;
+  onOpenPage: (pageId: string) => void;
+  className?: string;
+}) {
   const scrollRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const el = scrollRef.current;
-    if (el) {
-      el.scrollLeft = el.scrollWidth;
-    }
+    if (el) el.scrollLeft = el.scrollWidth;
   }, [stack.length, currentTitle]);
 
-  if (stack.length === 0) return null;
+  const step = "h-10 shrink-0 rounded-md outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
   return (
     <nav
       ref={scrollRef}
-      aria-label="Page navigation breadcrumb"
-      className={`flex max-w-full items-center gap-0.5 overflow-x-auto text-xs text-muted-foreground [scrollbar-width:none] [-webkit-overflow-scrolling:touch] [&::-webkit-scrollbar]:hidden ${className}`}
+      aria-label="Path to this note"
+      className={cn("flex items-center overflow-x-auto text-sm whitespace-nowrap text-muted-foreground [touch-action:pan-x]", className)}
     >
-      <div className="flex min-w-max items-center gap-0.5">
-        {stack.map((entry, idx) => (
-          <span key={idx} className="flex shrink-0 items-center gap-0.5">
-            <button
-              type="button"
-              onClick={() => onNavigate(entry.pageId)}
-              className="shrink-0 whitespace-nowrap rounded px-1 py-0.5 transition-colors hover:bg-muted hover:text-foreground"
-              title={entry.title}
-            >
-              {entry.title || "Untitled"}
-            </button>
-            <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground/40" />
-          </span>
-        ))}
-        <span className="shrink-0 whitespace-nowrap px-1 py-0.5 font-medium text-foreground" title={currentTitle || undefined}>
-          {currentTitle}
+      <button type="button" onClick={onOpenList} className={step}>
+        Notes
+      </button>
+      {stack.map((entry, index) => (
+        <span key={`${entry.pageId}-${index}`} className="flex shrink-0 items-center">
+          <Divider />
+          <button type="button" title={entry.title} onClick={() => onOpenPage(entry.pageId)} className={cn(step, "max-w-44 truncate")}>
+            {entry.title || "Untitled"}
+          </button>
         </span>
-      </div>
+      ))}
+      <Divider />
+      {/* Never wider than what "Notes" leaves, so a long title is cut at its end, not its start. */}
+      <span aria-current="page" title={currentTitle} className="max-w-[calc(100%-4.25rem)] shrink-0 truncate font-semibold text-foreground">
+        {currentTitle || "Untitled"}
+      </span>
     </nav>
   );
+}
+
+function Divider() {
+  return <ChevronRight aria-hidden className="mx-1.5 size-3.5 shrink-0 text-muted-foreground/60" />;
 }

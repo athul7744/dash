@@ -10,7 +10,7 @@ import { systemPageId, type SystemPageKind } from "@/lib/notes/system-pages";
 import { setEntityTags } from "@/lib/tags/entity-tags";
 import { db } from "@/lib/powersync/db";
 import { getCurrentUserId } from "@/lib/shared/auth";
-import { debouncedExecute, debouncedUpdate, SQL_UTC_NOW_EXPRESSION } from "@/lib/shared/debounced-update";
+import { debouncedJsonEdit, debouncedUpdate, pendingJsonEdit, SQL_UTC_NOW_EXPRESSION } from "@/lib/shared/debounced-update";
 import type { JsonValue } from "@/lib/shared/types";
 
 /** Minimal interface for a DB execution context (transaction or db). */
@@ -19,7 +19,6 @@ interface DbContext {
   getAll<T>(sql: string, params?: unknown[]): Promise<T[]>;
 }
 
-const NOTES_DEBOUNCE_MS = 10_000;
 const PAGE_META_DEBOUNCE_MS = 1_000;
 
 export type { JsonValue } from "@/lib/shared/types";
@@ -66,17 +65,6 @@ function extractPlainText(value: JsonValue | undefined) {
   return extractNoteText(value);
 }
 
-function touchNotePage(pageId: string | null | undefined) {
-  if (!pageId) return;
-
-  debouncedExecute(
-    `UPDATE pages SET updated_at = ${SQL_UTC_NOW_EXPRESSION} WHERE id = ?`,
-    [pageId],
-    `notes:page-touch:${pageId}`,
-    NOTES_DEBOUNCE_MS
-  );
-}
-
 async function insertNoteBlocksImmediately(inputs: CreateBlockInput[]) {
   if (inputs.length === 0) {
     return [] as string[];
@@ -105,7 +93,11 @@ async function insertNoteBlocksImmediately(inputs: CreateBlockInput[]) {
   );
 
   await Promise.all(inputs.map((input, index) => reconcileNoteBlockEdges(blockIds[index], input.content)));
-  pageIds.forEach((pageId) => touchNotePage(pageId));
+  // At once, not queued: a page just made is saved, so leaving must not warn about it.
+  await db.execute(
+    `UPDATE pages SET updated_at = ${SQL_UTC_NOW_EXPRESSION} WHERE id IN (${pageIds.map(() => "?").join(", ")})`,
+    pageIds
+  );
 
   return blockIds;
 }
@@ -168,8 +160,25 @@ export function updateNotePageTitle(pageId: string, title: string) {
   debouncedUpdate(pageId, "title", title, "pages", PAGE_META_DEBOUNCE_MS);
 }
 
-export function updateNotePageProperties(pageId: string, properties: Record<string, JsonValue>) {
-  debouncedUpdate(pageId, "properties", JSON.stringify(properties), "pages", PAGE_META_DEBOUNCE_MS);
+/**
+ * Change some of a page's properties; `undefined` removes one. Name only what
+ * changed: the page's other properties are kept, unsaved edits to them included.
+ */
+export function updateNotePageProperties(pageId: string, changes: Record<string, JsonValue | undefined>) {
+  for (const [key, value] of Object.entries(changes)) {
+    debouncedJsonEdit(pageId, "properties", [key], value, "pages", PAGE_META_DEBOUNCE_MS);
+  }
+}
+
+/** Set one custom property's value on a page; `undefined` takes the property off it. */
+export function updateNotePageCustomValue(pageId: string, definitionId: string, value: JsonValue | undefined) {
+  debouncedJsonEdit(pageId, "properties", ["custom", definitionId], value, "pages", PAGE_META_DEBOUNCE_MS);
+}
+
+/** Flip the star. `saved` is what the page's row says, which a press a moment ago can be ahead of. */
+export function toggleNotePageFavorite(pageId: string, saved: boolean) {
+  const pending = pendingJsonEdit(pageId, "properties", ["favorite"], "pages");
+  updateNotePageProperties(pageId, { favorite: !(pending ? pending.value === true : saved) });
 }
 
 export async function deleteNotePage(pageId: string) {

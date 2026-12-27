@@ -7,7 +7,7 @@
  * React menu (instead of one per block) is what keeps large pages fast.
  */
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 
@@ -27,6 +27,7 @@ import {
   type BlockCommand,
 } from "@/lib/notes/editor/block-commands";
 import { BLOCK_MENU_EVENT, type BlockMenuEventDetail } from "./blockNodeViewDom";
+import { AnchoredMenu, type MenuAnchor } from "./menu-position";
 
 function textStyleOf(typeName: string | undefined, level: unknown): BlockContextMenuTextStyle | null {
   if (typeName === "heading" && typeof level === "number") return `heading-${level}` as BlockContextMenuTextStyle;
@@ -34,33 +35,21 @@ function textStyleOf(typeName: string | undefined, level: unknown): BlockContext
   return null;
 }
 
-type MenuState = { pos: number; x: number; y: number; bottom: number } | null;
+type MenuState = { pos: number; anchor: MenuAnchor } | null;
 
 export function BlockMenuLayer({ editor }: { editor: Editor | null }) {
   const [menu, setMenu] = useState<MenuState>(null);
-  const [placement, setPlacement] = useState<"above" | "below">("above");
-  const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!editor) return;
     const dom = editor.view.dom;
     const onEvent = (event: Event) => {
       const detail = (event as CustomEvent<BlockMenuEventDetail>).detail;
-      setPlacement("above");
-      setMenu({ pos: detail.pos, x: detail.x, y: detail.y, bottom: detail.bottom });
+      setMenu({ pos: detail.pos, anchor: { left: detail.x, top: detail.y, bottom: detail.bottom } });
     };
     dom.addEventListener(BLOCK_MENU_EVENT, onEvent);
     return () => dom.removeEventListener(BLOCK_MENU_EVENT, onEvent);
   }, [editor]);
-
-  // Flip below when opening above would collide with the editor's top chrome
-  // bar (not just the viewport edge).
-  useLayoutEffect(() => {
-    if (!menu || !menuRef.current) return;
-    const height = menuRef.current.offsetHeight;
-    const chromeBottom = document.querySelector("[data-notes-chrome-bar]")?.getBoundingClientRect().bottom ?? 8;
-    setPlacement(menu.y - height - 6 < chromeBottom + 4 ? "below" : "above");
-  }, [menu]);
 
   useEffect(() => {
     if (!menu) return;
@@ -165,18 +154,8 @@ export function BlockMenuLayer({ editor }: { editor: Editor | null }) {
   });
 
   return (
-    <div
-      ref={menuRef}
-      data-block-context-menu="true"
-      className="fixed z-50 rounded-lg border border-border/70 bg-background p-1 shadow-lg"
-      // Open above the block by default; flip below when there's no room above.
-      style={
-        placement === "above"
-          ? { left: menu.x, top: menu.y, transform: "translateY(calc(-100% - 6px))" }
-          : { left: menu.x, top: menu.bottom + 6 }
-      }
-    >
+    <AnchoredMenu anchor={menu.anchor} prefer="above" data-block-context-menu="true" className="z-50 w-max p-1">
       <BlockContextMenuContent options={options} onAction={handleAction} onColorSelect={handleColorSelect} />
-    </div>
+    </AnchoredMenu>
   );
 }

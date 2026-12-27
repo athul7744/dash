@@ -1,52 +1,23 @@
 import { Skeleton, SkeletonWave } from "@/components/ui/skeleton";
 
-type NotesPageSkeletonMode = "overview" | "editor";
+// Every placeholder here is the size of what it stands for, so nothing moves when
+// the content arrives.
 
-type NotesNavigationRailSkeletonProps = {
-  showHeader?: boolean;
-};
-
-type NotesDetailsRailSkeletonProps = {
-  showHeader?: boolean;
-};
-
-type NotesPageSkeletonProps = {
-  mode?: NotesPageSkeletonMode;
-  showDesktopHeaderRow?: boolean;
-};
-
-function EditorBlockRowSkeleton({ indent = 0, widthClassName = "w-full" }: { indent?: number; widthClassName?: string }) {
-  return (
-    <div className="flex items-start gap-2 px-1 py-0.5" style={{ marginLeft: indent * 18 }}>
-      <div className="relative flex min-h-6 w-5 shrink-0 items-center justify-center self-stretch">
-        <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/35" />
-      </div>
-      <div className="min-w-0 flex-1 space-y-2 pt-1">
-        <Skeleton className={`h-4 ${widthClassName}`} />
-        <Skeleton className="h-4 w-2/3" />
-      </div>
-    </div>
-  );
-}
+/* ============================ The list ============================ */
 
 export function NotesOverviewGallerySkeleton() {
   return (
-    <SkeletonWave className="grid grid-cols-2 gap-3 sm:gap-4 sm:[grid-template-columns:repeat(auto-fill,minmax(15.5rem,1fr))]">
+    <SkeletonWave className="grid grid-cols-2 gap-3 sm:gap-[18px] sm:[grid-template-columns:repeat(auto-fill,minmax(15.5rem,1fr))]">
       {Array.from({ length: 4 }).map((_, index) => (
-        <div key={index} className="flex min-h-[8rem] flex-col rounded-3xl border border-border/60 bg-muted/40 p-4 shadow-sm sm:min-h-[9rem] sm:p-5 dark:bg-card/80">
-          <div className="flex items-start justify-between">
-            <Skeleton className="h-6 w-6 rounded-md" />
-            <Skeleton className="h-6 w-6 rounded-full" />
-          </div>
+        <div key={index} className="flex min-h-36 flex-col rounded-[18px] border border-border bg-card px-3.5 py-3 sm:px-4 sm:pb-3.5">
+          <Skeleton className="size-6 rounded-md" />
           <Skeleton className="mt-3 h-5 w-3/4" />
-          <div className="mt-2 space-y-1.5">
-            <Skeleton className="h-3.5 w-full" />
-            <Skeleton className="h-3.5 w-5/6" />
-          </div>
-          <div className="mt-auto flex items-center gap-2 pt-4">
-            <Skeleton className="h-2 w-2 rounded-full" />
+          <Skeleton className="mt-2.5 h-3.5 w-full" />
+          <Skeleton className="mt-1.5 h-3.5 w-5/6" />
+          <div className="mt-auto flex items-center gap-2 pt-3">
+            <Skeleton className="size-2 rounded-full" />
             <Skeleton className="h-3 w-16" />
-            <Skeleton className="ml-auto h-3 w-10" />
+            <Skeleton className="ml-auto h-3 w-8" />
           </div>
         </div>
       ))}
@@ -56,13 +27,13 @@ export function NotesOverviewGallerySkeleton() {
 
 export function NotesOverviewRowsSkeleton() {
   return (
-    <SkeletonWave className="flex flex-col">
+    <SkeletonWave className="rounded-[18px] border border-border bg-card p-1">
       {Array.from({ length: 4 }).map((_, index) => (
-        <div key={index} className="flex items-center gap-3 border-b border-border/60 px-2 py-2.5 last:border-b-0">
-          <Skeleton className="h-8 w-8 shrink-0 rounded-lg" />
+        <div key={index} className="flex h-16 items-center gap-3 border-t border-border px-2.5 first:border-t-0">
+          <Skeleton className="size-9 shrink-0 rounded-[10px]" />
           <Skeleton className="h-4 w-40" />
           <Skeleton className="hidden h-3.5 w-1/3 sm:block" />
-          <Skeleton className="ml-auto h-3 w-10" />
+          <Skeleton className="mr-12 ml-auto h-3 w-10" />
         </div>
       ))}
     </SkeletonWave>
@@ -72,23 +43,23 @@ export function NotesOverviewRowsSkeleton() {
 export function NotesOverviewSpineSkeleton({ pins = false }: { pins?: boolean }) {
   if (pins) {
     return (
-      <>
-        <Skeleton className="h-9 w-40 rounded-full" />
-        <Skeleton className="h-9 w-48 rounded-full" />
-      </>
+      <div className="flex flex-wrap gap-2">
+        <Skeleton className="h-11 w-40 rounded-full" />
+        <Skeleton className="h-11 w-48 rounded-full" />
+      </div>
     );
   }
 
   return (
     <div className="relative">
-      <span className="pointer-events-none absolute bottom-3 left-[7px] top-3 w-px bg-muted" aria-hidden="true" />
-      <SkeletonWave className="space-y-5">
+      <span className="pointer-events-none absolute top-3 bottom-3 left-[7px] w-px bg-border" aria-hidden="true" />
+      <SkeletonWave className="space-y-4">
         {Array.from({ length: 3 }).map((_, index) => (
           <div key={index} className="relative pl-7">
-            <span className="absolute left-[2px] top-1.5 h-2.5 w-2.5 rounded-full bg-muted ring-4 ring-background" />
-            <Skeleton className="h-3 w-12" />
-            <Skeleton className="mt-1.5 h-4 w-48" />
-            <Skeleton className="mt-1.5 h-3.5 w-2/3" />
+            <span className="absolute top-1.5 left-[2px] size-2.5 rounded-full bg-muted ring-4 ring-background" />
+            <Skeleton className="h-3.5 w-12" />
+            <Skeleton className="mt-3 h-5 w-48" />
+            <Skeleton className="mt-3 h-3.5 w-2/3" />
           </div>
         ))}
       </SkeletonWave>
@@ -96,271 +67,149 @@ export function NotesOverviewSpineSkeleton({ pins = false }: { pins?: boolean })
   );
 }
 
-function NotesNavigationRailSectionSkeleton({ itemWidths }: { itemWidths: string[] }) {
+/** The list's search field and tags. */
+export function NotesListBarSkeleton() {
   return (
-    <div className="space-y-2.5">
-      <div className="flex items-center justify-between gap-3 rounded-lg py-1">
-        <div className="flex items-center gap-2.5">
-          <Skeleton className="h-6 w-6 rounded-lg" />
-          <Skeleton className="h-4 w-28" />
-        </div>
-        <Skeleton className="h-4 w-4 rounded-full" />
-      </div>
-      <div className="space-y-1 overflow-hidden pl-8">
-        {itemWidths.map((widthClassName, index) => (
-          <div key={index} className="flex items-center gap-2.5 px-3 py-1.5">
-            <Skeleton className="h-6 w-6 shrink-0 rounded-lg" />
-            <Skeleton className={`h-3.5 ${widthClassName}`} />
-          </div>
+    <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-2 gap-y-2.5 sm:flex-nowrap sm:gap-x-4">
+      <Skeleton className="h-12 min-w-0 flex-1 rounded-full sm:h-10 sm:flex-none sm:basis-60" />
+      <Skeleton className="size-12 shrink-0 rounded-full sm:hidden" />
+      <div className="flex h-11 min-w-0 items-center gap-[7px] overflow-hidden max-sm:w-full sm:flex-1">
+        {["w-24", "w-28", "w-20", "w-24"].map((width, index) => (
+          <Skeleton key={index} className={`h-[38px] shrink-0 rounded-full sm:h-[34px] ${width}`} />
         ))}
       </div>
     </div>
   );
 }
 
-export function NotesNavigationRailSkeleton({ showHeader = true }: NotesNavigationRailSkeletonProps) {
+export function NotesOverviewSkeleton() {
   return (
-    <div className="space-y-4 py-1">
-      {showHeader ? (
-        <div className="flex items-center gap-2.5">
-          <Skeleton className="h-6 w-6 rounded-lg" />
-          <div className="space-y-2">
-            <Skeleton className="h-4 w-20" />
-            <Skeleton className="h-3 w-24" />
+    <div className="space-y-7">
+      {["w-20", "w-32"].map((width, index) => (
+        <section key={width}>
+          <div className="flex h-11 items-center gap-2 sm:h-9">
+            <Skeleton className="size-[17px] rounded-full" />
+            <Skeleton className={`h-4 ${width}`} />
+            {index === 0 ? <Skeleton className="ml-auto h-10 w-[142px] rounded-full sm:h-9 sm:w-72" /> : null}
           </div>
+          <div className="pt-2">
+            <NotesOverviewGallerySkeleton />
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/* ============================ An open note ============================ */
+
+/** The pages panel's groups. */
+export function NotesPagesPanelSkeleton() {
+  return (
+    <div>
+      {[["w-3/4", "w-5/6"], ["w-full", "w-2/3", "w-4/5"], ["w-1/2", "w-2/5"]].map((rows, group) => (
+        <div key={group}>
+          <div className="flex h-11 items-center gap-2 px-2.5">
+            <Skeleton className="size-4 rounded-full" />
+            <Skeleton className="h-4 w-24" />
+          </div>
+          {rows.map((width, index) => (
+            <div key={index} className="flex h-11 items-center gap-2.5 px-2.5 sm:h-9">
+              <Skeleton className="size-[22px] shrink-0 rounded-md" />
+              <Skeleton className={`h-3.5 ${width}`} />
+            </div>
+          ))}
         </div>
-      ) : null}
-      <div className="space-y-4">
-        <NotesNavigationRailSectionSkeleton itemWidths={["w-3/4", "w-5/6"]} />
-        <NotesNavigationRailSectionSkeleton itemWidths={["w-full", "w-2/3"]} />
-        <NotesNavigationRailSectionSkeleton itemWidths={["w-1/2"]} />
-      </div>
+      ))}
+    </div>
+  );
+}
+
+/** The note's lines. Also the editor's own loading state, under a heading that is already there. */
+export function NotesEditorBodySkeleton() {
+  return (
+    <div className="space-y-4 pt-1">
+      {["w-4/5", "w-full", "w-11/12", "w-2/3", "w-full", "w-3/4"].map((width, index) => (
+        <Skeleton key={index} className={`h-4 ${width}`} />
+      ))}
     </div>
   );
 }
 
 export function NotesEditorMainSkeleton() {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-1 gap-y-1.5 pt-1 md:gap-x-2 sm:h-full sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-rows-[auto_auto_auto_minmax(0,1fr)]">
-      {/* Back button placeholder — always hidden (matches actual editor) */}
-      <div className="hidden" />
-      {/* Title */}
-      <Skeleton className="col-start-1 h-10 w-3/4 sm:col-start-2 md:h-14" />
-      {/* Mobile star + menu — hidden on desktop */}
-      <div className="col-start-2 mt-1 flex items-center justify-self-end gap-1.5 sm:col-start-3 sm:hidden">
-        <Skeleton className="h-8 w-8 rounded-full" />
-        <Skeleton className="h-8 w-8 rounded-full" />
+    <div className="px-5 pt-3 sm:px-0 sm:pt-5">
+      <Skeleton className="h-10 w-3/4 sm:h-13" />
+      <Skeleton className="mt-4 h-4 w-3/5" />
+      <div className="mt-4 flex gap-2">
+        <Skeleton className="h-7 w-20 rounded-[7px]" />
+        <Skeleton className="h-7 w-24 rounded-[7px]" />
       </div>
-      {/* Metadata row: emoji, tag, blocks, backlinks */}
-      <div className="col-span-2 flex gap-2 overflow-hidden pl-3 sm:col-span-1 sm:col-start-2 sm:pl-0">
-        <Skeleton className="h-7 w-7 shrink-0 rounded-full" />
-        <Skeleton className="h-7 w-20 rounded-full" />
-        <Skeleton className="h-7 w-24 rounded-full" />
-        <Skeleton className="h-7 w-26 rounded-full" />
-      </div>
-      {/* Properties collapsed */}
-      <div className="col-span-2 flex items-center gap-1 pl-3 sm:col-start-2 sm:col-span-2 sm:pl-0">
-        <Skeleton className="h-3.5 w-3.5 rounded" />
-        <Skeleton className="h-3.5 w-16 rounded" />
-      </div>
-      {/* Block tree */}
-      <div className="col-span-2 space-y-1.5 rounded-2xl bg-muted/20 py-1 pt-2 sm:col-start-2 sm:col-span-2 sm:h-full">
-        <EditorBlockRowSkeleton widthClassName="w-4/5" />
-        <EditorBlockRowSkeleton indent={1} widthClassName="w-3/4" />
-        <EditorBlockRowSkeleton indent={1} widthClassName="w-5/6" />
-        <EditorBlockRowSkeleton widthClassName="w-2/3" />
-        <EditorBlockRowSkeleton indent={2} widthClassName="w-3/5" />
-        <EditorBlockRowSkeleton widthClassName="w-3/4" />
-        <EditorBlockRowSkeleton indent={1} widthClassName="w-2/3" />
-      </div>
+      <Skeleton className="mt-6 mb-5 h-4 w-24" />
+      <NotesEditorBodySkeleton />
     </div>
   );
 }
 
-/** Just the block-tree portion — used as the single editor's own loading state
- * (its header/properties are already rendered by the surrounding layout). */
-export function NotesEditorBodySkeleton() {
+/** The bar over a note and the pages panel beside it. */
+export function NoteScreenSkeleton() {
   return (
-    <div className="space-y-1.5 rounded-2xl bg-muted/20 py-1 pt-2">
-      <EditorBlockRowSkeleton widthClassName="w-4/5" />
-      <EditorBlockRowSkeleton indent={1} widthClassName="w-3/4" />
-      <EditorBlockRowSkeleton indent={1} widthClassName="w-5/6" />
-      <EditorBlockRowSkeleton widthClassName="w-2/3" />
-      <EditorBlockRowSkeleton indent={2} widthClassName="w-3/5" />
-      <EditorBlockRowSkeleton widthClassName="w-3/4" />
-      <EditorBlockRowSkeleton indent={1} widthClassName="w-2/3" />
-    </div>
-  );
-}
-
-function NotesDetailsRailSectionSkeleton({ lines }: { lines: number }) {
-  return (
-    <div className="space-y-2.5 py-3 first:pt-0 last:pb-0">
-      <div className="flex items-center justify-between gap-3 rounded-lg py-1">
-        <div className="flex items-center gap-2">
-          <Skeleton className="h-3.5 w-3.5 rounded" />
+    <>
+      <div className="shrink-0 border-b border-border px-4 pt-[env(safe-area-inset-top,0px)] sm:hidden">
+        <div className="flex h-[46px] items-center gap-4">
+          <Skeleton className="size-5 rounded" />
           <Skeleton className="h-3.5 w-24" />
+          <Skeleton className="ml-auto size-5 rounded" />
+          <Skeleton className="size-5 rounded" />
+          <Skeleton className="size-5 rounded" />
         </div>
-        <Skeleton className="h-3.5 w-3.5 rounded-full" />
+        <div className="-mt-1 flex h-10 items-center px-0.5">
+          <Skeleton className="h-3.5 w-40" />
+        </div>
       </div>
-      <div className="space-y-2 pl-6">
-        {Array.from({ length: lines }).map((_, index) => (
-          <Skeleton key={index} className={`h-3 ${index === lines - 1 ? "w-2/3" : "w-full"}`} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-export function NotesDetailsRailSkeleton({ showHeader = true }: NotesDetailsRailSkeletonProps) {
-  return (
-    <div className="space-y-3 py-1">
-      {showHeader ? (
-        <div className="flex items-center gap-2.5">
-          <Skeleton className="h-6 w-6 rounded-lg" />
-          <div className="space-y-2">
-            <Skeleton className="h-4 w-20" />
-            <Skeleton className="h-3 w-24" />
+      <div className="flex min-h-0 flex-1">
+        <div className="hidden w-[272px] shrink-0 border-r border-border p-3 sm:block">
+          <Skeleton className="mb-2 h-10 rounded-full" />
+          <NotesPagesPanelSkeleton />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="hidden h-[52px] items-center gap-4 border-b border-border px-5 sm:flex">
+            <Skeleton className="size-[18px] rounded" />
+            <Skeleton className="h-3.5 w-40" />
+            <Skeleton className="ml-auto h-3.5 w-24" />
+          </div>
+          <div className="pt-3.5 sm:px-10 sm:pt-6">
+            <div className="mx-auto max-w-[720px]">
+              <NotesEditorMainSkeleton />
+            </div>
           </div>
         </div>
-      ) : null}
-      {/* Overview / Connections tab switcher */}
-      <div className="flex gap-0.5 border-b border-border/30 pb-1.5">
-        <Skeleton className="h-7 w-24 rounded-md" />
-        <Skeleton className="h-7 w-28 rounded-md" />
       </div>
-      <div className="divide-y divide-border/60 pl-2">
-        <NotesDetailsRailSectionSkeleton lines={3} />
-        <NotesDetailsRailSectionSkeleton lines={2} />
-        <NotesDetailsRailSectionSkeleton lines={2} />
-        <NotesDetailsRailSectionSkeleton lines={1} />
-      </div>
+    </>
+  );
+}
+
+/* ============================ The graph ============================ */
+
+export function NotesGraphControlsSkeleton() {
+  return (
+    <div className="flex items-center gap-2 sm:gap-4">
+      <Skeleton className="h-12 min-w-0 flex-1 rounded-full sm:ml-20 sm:h-10 sm:max-w-72" />
+      <Skeleton className="size-12 shrink-0 rounded-full sm:hidden" />
+      <Skeleton className="ml-auto hidden h-6 w-72 rounded-full sm:block" />
     </div>
   );
 }
 
-/**
- * Graph-surface skeleton — a dotted, full-bleed canvas with ghost nodes and the
- * floating controls / legend / zoom placeholders, matching `NotesGraphView`
- * (which has no app header of its own). The floating panels' `Skeleton` bones
- * shimmer; the ghost nodes stay static.
- */
+/** Ghost nodes where the graph will draw. */
 export function NotesGraphSkeleton() {
   return (
-    <div className="relative h-full min-h-[420px] w-full overflow-hidden rounded-2xl border border-border/60">
-      {/* Canvas + ghost nodes. */}
-      <div
-        className="absolute inset-0 bg-muted"
-        style={{
-          backgroundImage: "radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--foreground) 6%, transparent) 1px, transparent 0)",
-          backgroundSize: "26px 26px",
-        }}
-      >
-        <span className="absolute left-1/2 top-[22%] h-16 w-16 -translate-x-1/2 rounded-full bg-muted-foreground/15" />
-        <span className="absolute left-[26%] top-1/2 h-12 w-12 rounded-full bg-muted-foreground/15" />
-        <span className="absolute right-[24%] top-[48%] h-16 w-16 rounded-full bg-muted-foreground/15" />
-        <span className="absolute left-[45%] top-[64%] h-8 w-8 rounded-full bg-muted-foreground/15" />
-        <span className="absolute left-[53%] top-[75%] h-6 w-6 rounded-full bg-muted-foreground/15" />
-        <span className="absolute left-[40%] top-[80%] h-6 w-6 rounded-full bg-muted-foreground/15" />
-      </div>
-
-      {/* Controls panel (top-left). */}
-      <div className="absolute left-3 top-3 w-52 max-w-[46vw] space-y-3 rounded-xl border border-border/60 bg-popover/90 p-3 shadow-lg backdrop-blur-sm sm:left-4 sm:top-4 sm:w-56">
-        <Skeleton className="h-8 w-full rounded-lg" />
-        <div className="flex items-center justify-between"><Skeleton className="h-3.5 w-20" /><Skeleton className="h-5 w-9 rounded-full" /></div>
-        <div className="flex items-center justify-between"><Skeleton className="h-3.5 w-24" /><Skeleton className="h-5 w-9 rounded-full" /></div>
-        <div className="h-px bg-border" />
-        <Skeleton className="h-3.5 w-28" />
-        <Skeleton className="h-1.5 w-full rounded-full" />
-      </div>
-
-      {/* Legend (top-right). */}
-      <div className="absolute right-3 top-3 w-40 max-w-[42vw] space-y-2 rounded-xl border border-border/60 bg-popover/90 p-3 shadow-lg backdrop-blur-sm sm:right-4 sm:top-4 sm:w-44">
-        <Skeleton className="h-3 w-16" />
-        <div className="flex items-center gap-2"><Skeleton className="h-2.5 w-2.5 rounded-full" /><Skeleton className="h-3.5 w-20" /></div>
-        <div className="flex items-center gap-2"><Skeleton className="h-2.5 w-2.5 rounded-full" /><Skeleton className="h-3.5 w-14" /></div>
-      </div>
-
-      {/* Zoom controls (bottom-right). */}
-      <div className="absolute bottom-1 right-4 flex flex-col gap-1 rounded-xl border border-border/60 bg-popover/90 p-1 shadow-lg backdrop-blur-sm sm:bottom-4">
-        <Skeleton className="size-7 rounded-lg" />
-        <Skeleton className="size-7 rounded-lg" />
-        <Skeleton className="size-7 rounded-lg" />
-      </div>
-    </div>
-  );
-}
-
-export function NotesPageSkeleton({ mode = "editor", showDesktopHeaderRow = true }: NotesPageSkeletonProps) {
-  if (mode === "overview") {
-    return (
-      <section className="space-y-6 animate-fade-slide-in">
-        {/* Sticky search-bar row (search pill + mobile graph shortcut). */}
-        <div className="flex items-center justify-center gap-2">
-          <Skeleton className="h-10 w-full max-w-xl rounded-full" />
-          <Skeleton className="h-10 w-10 shrink-0 rounded-full sm:hidden" />
-        </div>
-
-        <div className="space-y-10">
-          {Array.from({ length: 2 }).map((_, index) => (
-            <section key={index} className="space-y-4">
-              <div className="flex items-center gap-2">
-                <Skeleton className="h-4 w-4 rounded-full" />
-                <Skeleton className="h-4 w-28" />
-                {/* Favorites section carries the ViewSwitcher accessory pill. */}
-                {index === 0 ? <Skeleton className="ml-auto h-7 w-24 rounded-full" /> : null}
-              </div>
-              <NotesOverviewGallerySkeleton />
-            </section>
-          ))}
-        </div>
-      </section>
-    );
-  }
-
-  return (
-    <section className="grid gap-4 sm:h-full sm:min-h-0 sm:grid-rows-[auto_minmax(0,1fr)] sm:grid-cols-[280px_minmax(0,1fr)_320px] sm:gap-y-2 animate-fade-slide-in">
-      {showDesktopHeaderRow ? (
-        <>
-          <div className="hidden h-9 items-center sm:flex">
-            <div className="flex w-full items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <Skeleton className="h-4 w-4 rounded-full" />
-                <Skeleton className="h-4 w-16" />
-              </div>
-              <Skeleton className="h-8 w-20 rounded-full" />
-            </div>
-          </div>
-
-          <div className="hidden h-9 items-center sm:flex">
-            <div className="pl-8 md:pl-9">
-              <Skeleton className="h-4 w-28" />
-            </div>
-          </div>
-
-          <div className="hidden h-9 items-center sm:flex">
-            <div className="flex w-full items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <Skeleton className="h-4 w-4 rounded-full" />
-                <Skeleton className="h-4 w-16" />
-              </div>
-              <Skeleton className="h-8 w-20 rounded-full" />
-            </div>
-          </div>
-        </>
-      ) : null}
-
-      <div className="hidden sm:block sm:min-h-0 sm:overflow-hidden">
-        <NotesNavigationRailSkeleton showHeader={false} />
-      </div>
-
-      <div className="mx-auto w-full max-w-3xl sm:min-h-0 sm:overflow-hidden">
-        <NotesEditorMainSkeleton />
-      </div>
-
-      <div className="hidden sm:block sm:min-h-0 sm:overflow-hidden">
-        <NotesDetailsRailSkeleton showHeader={false} />
-      </div>
-    </section>
+    <main className="relative min-h-0 flex-1 overflow-hidden">
+      <Skeleton className="absolute top-[18%] left-1/2 size-24 -translate-x-1/2 rounded-full" />
+      <Skeleton className="absolute top-[40%] left-[18%] size-16 rounded-full" />
+      <Skeleton className="absolute top-[38%] right-[18%] size-20 rounded-full" />
+      <Skeleton className="absolute top-[58%] left-[34%] size-16 rounded-full" />
+      <Skeleton className="absolute top-[60%] right-[32%] size-12 rounded-full" />
+    </main>
   );
 }

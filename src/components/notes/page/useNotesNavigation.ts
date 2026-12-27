@@ -12,11 +12,11 @@ type UseNotesNavigationParams = {
   selectedPageId: string | null;
   navStack: PageNavStack;
   allPages: NotePageRow[];
-  transitionToEditor: (pageId: string) => void;
+  transitionToEditor: () => void;
   transitionToOverview: () => void;
-  /** Called when drawers should close (e.g. during a page switch on mobile) */
-  onCloseMobileDrawers?: () => void;
-  /** Readable title from the shell handle for building nav stack entries */
+  /** Called when a page opens, so the phone's drawer and sheets get out of its way. */
+  onPageOpened?: () => void;
+  /** The open page's title as the shell knows it. */
   shellPageTitleDraft?: string;
 };
 
@@ -26,116 +26,85 @@ export function useNotesNavigation({
   allPages,
   transitionToEditor,
   transitionToOverview,
-  onCloseMobileDrawers,
+  onPageOpened,
   shellPageTitleDraft,
 }: UseNotesNavigationParams) {
   const router = useRouter();
 
-  const [editorPageTitle, setEditorPageTitle] = useState("");
+  const [openingTitle, setOpeningTitle] = useState({ pageId: "", title: "" });
   const appNavigationRef = useRef(false);
-  const prevSelectedPageIdRef = useRef<string | null>(selectedPageId);
+  // The page this screen showed last. Empty on arrival from another app, where
+  // the stored page is somewhere the reader was earlier, not where they came from.
+  const cameFrom = useRef<string | null>(null);
+  const titleOf = useCallback((pageId: string) => allPages.find((page) => page.id === pageId)?.title || "", [allPages]);
 
-  // Reconcile the nav stack when the URL changes externally (browser back/
-  // forward). App-driven navigations set `appNavigationRef` and manage the stack
-  // themselves, so they're skipped. This only writes to the external nav-stack
-  // store — no React state — so it stays a plain synchronization effect.
+  // Moves the app made keep the trail themselves (`appNavigationRef`). The rest
+  // land here: the browser's back and forward, a link inside the text, and
+  // arriving from another app. This writes to the trail's own store, not to
+  // React state, so it stays a plain synchronization effect.
   useEffect(() => {
-    const prev = prevSelectedPageIdRef.current;
-    prevSelectedPageIdRef.current = selectedPageId;
-    if (prev === selectedPageId) return;
+    const previous = navStack.arrive(selectedPageId);
     if (appNavigationRef.current) {
       appNavigationRef.current = false;
       return;
     }
+    if (previous === selectedPageId) return;
     if (!selectedPageId) {
       navStack.clear();
-    } else if (navStack.stack.some((e) => e.pageId === selectedPageId)) {
-      navStack.popTo(selectedPageId);
+      return;
     }
+    navStack.step(cameFrom.current ? { pageId: cameFrom.current, title: titleOf(cameFrom.current) } : null, selectedPageId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedPageId]);
 
-  // The live shell title wins once the editor reports it; `editorPageTitle` is
-  // the optimistic value set on navigation so the breadcrumb isn't blank first.
-  // Empty on the overview (no page selected) — no reset effect needed.
-  const currentPageTitle = selectedPageId ? shellPageTitleDraft || editorPageTitle || "" : "";
+  useEffect(() => {
+    cameFrom.current = selectedPageId;
+  }, [selectedPageId]);
 
-  const goBack = useCallback(() => {
-    const prev = navStack.pop();
+  // What is being typed wins, then the page's own title. `openingTitle` covers a
+  // page just created, which isn't among the pages yet.
+  const currentPageTitle = selectedPageId
+    ? shellPageTitleDraft || titleOf(selectedPageId) || (openingTitle.pageId === selectedPageId ? openingTitle.title : "")
+    : "";
+
+  const goTo = useCallback((pageId: string, title: string) => {
+    setOpeningTitle({ pageId, title });
+    onPageOpened?.();
     appNavigationRef.current = true;
-    if (prev && prev.pageId !== "__overview__") {
-      setEditorPageTitle(prev.title);
-      transitionToEditor(prev.pageId);
-      startTransition(() => { router.push(`/notes/${prev.pageId}`); });
-    } else {
-      transitionToOverview();
-      router.push("/notes");
-    }
-  }, [navStack, transitionToEditor, transitionToOverview, router]);
-
-  const openPageById = useCallback((pageId: string, targetTitle?: string) => {
-    if (pageId === selectedPageId) return;
-
-    if (pageId === "__back__") {
-      goBack();
-      return;
-    }
-
-    const resolvedTitle = targetTitle || allPages.find((p) => p.id === pageId)?.title || "";
-    const prevPageId = selectedPageId;
-    setEditorPageTitle(resolvedTitle);
-    onCloseMobileDrawers?.();
-    appNavigationRef.current = true;
-    transitionToEditor(pageId);
+    transitionToEditor();
     startTransition(() => {
       router.push(`/notes/${pageId}`);
     });
-    queueMicrotask(() => {
-      if (prevPageId) {
-        navStack.push({ pageId: prevPageId, title: currentPageTitle });
-      } else {
-        navStack.clear();
-        navStack.push({ pageId: "__overview__", title: "Overview" });
-      }
-    });
-  }, [selectedPageId, allPages, currentPageTitle, navStack, transitionToEditor, router, goBack, onCloseMobileDrawers]);
+  }, [onPageOpened, router, transitionToEditor]);
 
-  const navigateBreadcrumb = useCallback((pageId: string) => {
-    const entry = navStack.stack.find((e) => e.pageId === pageId);
-    navStack.popTo(pageId);
+  const goToList = useCallback(() => {
+    navStack.clear();
     appNavigationRef.current = true;
-    if (pageId === "__overview__") {
-      transitionToOverview();
-      router.push("/notes");
-    } else {
-      if (entry) setEditorPageTitle(entry.title);
-      transitionToEditor(pageId);
-      startTransition(() => { router.push(`/notes/${pageId}`); });
-    }
-  }, [navStack, transitionToEditor, transitionToOverview, router]);
-
-  const navigateFromPeek = useCallback((title: string, targetPageId: string) => {
-    if (selectedPageId) {
-      navStack.push({ pageId: selectedPageId, title: currentPageTitle });
-    } else {
-      navStack.clear();
-      navStack.push({ pageId: "__overview__", title: "Overview" });
-    }
-    setEditorPageTitle(title.trim());
-    appNavigationRef.current = true;
-    transitionToEditor(targetPageId);
+    transitionToOverview();
     startTransition(() => {
-      router.push(`/notes/${targetPageId}`);
+      router.push("/notes");
     });
-  }, [selectedPageId, currentPageTitle, navStack, transitionToEditor, router]);
+  }, [navStack, router, transitionToOverview]);
+
+  const openPageById = useCallback((pageId: string, targetTitle?: string) => {
+    if (pageId === selectedPageId) {
+      onPageOpened?.();
+      return;
+    }
+    navStack.step(selectedPageId ? { pageId: selectedPageId, title: currentPageTitle } : null, pageId);
+    goTo(pageId, targetTitle?.trim() || titleOf(pageId));
+  }, [selectedPageId, titleOf, currentPageTitle, navStack, goTo, onPageOpened]);
+
+  /** Tapping a step of the path goes back to it. */
+  const openCrumb = useCallback((pageId: string) => {
+    const entry = navStack.popTo(pageId);
+    goTo(pageId, entry?.title ?? "");
+  }, [navStack, goTo]);
 
   return {
-    editorPageTitle,
     currentPageTitle,
-    appNavigationRef,
     openPageById,
-    goBack,
-    navigateBreadcrumb,
-    navigateFromPeek,
+    openCrumb,
+    goToList,
   };
 }

@@ -33,6 +33,8 @@ import { pickImageFiles } from "@/lib/notes/editor/image-insert";
 import { deleteAttachmentById } from "@/lib/storage/attachments";
 import { cn } from "@/lib/shared/utils";
 
+import { HEAD_CHIP } from "./ui";
+
 type BannerProps = {
   pageId: string;
   pageProperties: Record<string, unknown>;
@@ -46,10 +48,7 @@ const CONTROL_CLASS =
 
 /** The one thing an icon can't say: that the image is now draggable. */
 const HINT_CLASS =
-  "pointer-events-none inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/55 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm";
-
-const CHIP_CLASS =
-  "inline-flex h-7 items-center gap-1.5 rounded-full bg-muted px-2.5 text-xs text-foreground transition-colors hover:bg-accent hover:text-foreground";
+  "pointer-events-none inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/55 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm";
 
 // ─── The banner ──────────────────────────────────────────────────────────────
 
@@ -86,7 +85,7 @@ export function NotePageBanner({ pageId, pageProperties, attachments }: BannerPr
   const align = draftAlign ?? banner.align;
 
   const commitAlign = () => {
-    writePageBanner(pageId, pageProperties, { attachmentId: banner.attachmentId, align });
+    writePageBanner(pageId, { attachmentId: banner.attachmentId, align });
     stopRepositioning();
   };
 
@@ -180,7 +179,7 @@ export function NotePageBanner({ pageId, pageProperties, attachments }: BannerPr
               className={CONTROL_CLASS}
               title="Remove"
               aria-label="Remove banner"
-              onClick={() => writePageBanner(pageId, pageProperties, null)}
+              onClick={() => writePageBanner(pageId, null)}
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden />
             </button>
@@ -202,12 +201,12 @@ export function AddBannerChip({ pageId, pageProperties, attachments }: BannerPro
       pageId={pageId}
       pageProperties={pageProperties}
       attachments={attachments}
-      triggerClassName={CHIP_CLASS}
+      triggerClassName={HEAD_CHIP}
       // The visible "Add banner" stays part of the accessible name.
       triggerTitle="Add banner image"
       triggerContent={
         <>
-          <ImagePlus className="h-3.5 w-3.5" aria-hidden />
+          <ImagePlus className="size-4" aria-hidden />
           Add banner
         </>
       }
@@ -237,7 +236,7 @@ function BannerSourcePopover({
       const attachmentId = await store();
       // A new image starts centred: keeping the old crop would apply a position
       // chosen for a different picture.
-      writePageBanner(pageId, pageProperties, { attachmentId, align: DEFAULT_BANNER_ALIGN });
+      writePageBanner(pageId, { attachmentId, align: DEFAULT_BANNER_ALIGN });
 
       // The image this one replaced, once the page no longer points at it — by
       // id, since a banner is stored against the *page* and clearing the page's
@@ -247,7 +246,7 @@ function BannerSourcePopover({
       setUrlDraft("");
       setOpen(false);
     } catch (error) {
-      toast({ message: error instanceof Error ? error.message : "Couldn't set that banner." });
+      toast({ kind: "failed", message: error instanceof Error ? error.message : "Couldn't set that banner." });
     } finally {
       setBusy(false);
     }

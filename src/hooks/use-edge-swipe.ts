@@ -28,6 +28,14 @@ export function useEdgeSwipe(
       return;
     }
 
+    // React also reports touches in a sheet this screen opened, though it is
+    // elsewhere on the page; and some parts have a sideways drag of their own.
+    const target = event.target as Element;
+    if (!event.currentTarget.contains(target) || target.closest("[data-no-edge-swipe]")) {
+      edgeSwipeStartRef.current = null;
+      return;
+    }
+
     // Ignore swipes starting on horizontally scrollable containers (e.g. title/tag row)
     let el = event.target as HTMLElement | null;
     while (el && el !== event.currentTarget) {

@@ -191,7 +191,7 @@ export function useLinkedNoteReferences(pageId?: string | null) {
         "JOIN blocks b ON b.id = e.source_block_id",
         "JOIN pages p ON p.id = b.page_id",
         // Note → note only (both legacy `page_ref` and id-bound `ref`). Cross-app
-        // sources (tasks/bookmarks/…) surface via the <Backlinks> chip row.
+        // sources (tasks/bookmarks/…) are listed by the note foot, from `useBacklinks`.
         `WHERE ${refTypeSql("e")} AND e.target_id = ? AND json_extract(p.properties, '$.kind') IS NULL AND p.deleted_at IS NULL AND b.deleted_at IS NULL`,
         "ORDER BY b.updated_at DESC, e.source_block_id DESC",
       ].join(" ")

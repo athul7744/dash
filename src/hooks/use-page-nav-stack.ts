@@ -2,10 +2,12 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 
-import { pushEntry, popEntry, popToEntry, type PageNavEntry } from "@/lib/notes/page-nav-stack";
+import { popToEntry, stepTo, type PageNavEntry } from "@/lib/notes/page-nav-stack";
 export type { PageNavEntry } from "@/lib/notes/page-nav-stack";
 
 const STORAGE_KEY = "notes-nav-stack";
+/** The page the stored trail leads to. */
+const CURRENT_KEY = "notes-nav-current";
 
 let stack: PageNavEntry[] = [];
 const listeners = new Set<() => void>();
@@ -18,7 +20,8 @@ function loadFromSession() {
   if (typeof sessionStorage === "undefined") return;
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY);
-    if (raw) stack = JSON.parse(raw);
+    // Trails stored by an earlier build began with the list itself.
+    if (raw) stack = (JSON.parse(raw) as PageNavEntry[]).filter((entry) => entry.pageId !== "__overview__");
   } catch { /* ignore */ }
 }
 
@@ -47,21 +50,11 @@ function getServerSnapshot(): PageNavEntry[] {
 export function usePageNavStack() {
   const currentStack = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
-  const push = useCallback((entry: PageNavEntry) => {
-    const next = pushEntry(stack, entry);
-    if (next === stack) return;
-    stack = next;
+  /** Go from one page to another: extends the trail, or shortens it to a page already on it. */
+  const step = useCallback((from: PageNavEntry | null, toId: string) => {
+    stack = stepTo(stack, from, toId);
     persistToSession();
     emit();
-  }, []);
-
-  const pop = useCallback((): PageNavEntry | undefined => {
-    const result = popEntry(stack);
-    if (result.stack === stack) return undefined;
-    stack = result.stack;
-    persistToSession();
-    emit();
-    return result.popped;
   }, []);
 
   const popTo = useCallback((pageId: string): PageNavEntry | undefined => {
@@ -74,10 +67,26 @@ export function usePageNavStack() {
   }, []);
 
   const clear = useCallback(() => {
+    if (stack.length === 0) return;
     stack = [];
     persistToSession();
     emit();
   }, []);
 
-  return { stack: currentStack, push, pop, popTo, clear };
+  /**
+   * Note which page is open, and say which one was. Kept with the trail so that
+   * arriving at another page from outside notes doesn't inherit an old trail.
+   */
+  const arrive = useCallback((pageId: string | null): string | null => {
+    try {
+      const previous = sessionStorage.getItem(CURRENT_KEY);
+      if (pageId) sessionStorage.setItem(CURRENT_KEY, pageId);
+      else sessionStorage.removeItem(CURRENT_KEY);
+      return previous;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  return { stack: currentStack, step, popTo, clear, arrive };
 }

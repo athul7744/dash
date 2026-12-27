@@ -158,7 +158,7 @@ export function useSingleBlockEditor({
         const images = clipboardImageFiles(event.clipboardData);
         if (images.length > 0) {
           event.preventDefault();
-          void insertImageFiles(view, images, { onError: (message) => toast({ message }) });
+          void insertImageFiles(view, images, { onError: (message) => toast({ kind: "failed", message }) });
           return true;
         }
         const markdown = clipboardMarkdown(event.clipboardData);
@@ -184,7 +184,7 @@ export function useSingleBlockEditor({
         const images = imageFilesFrom(event.dataTransfer);
         if (images.length > 0) {
           event.preventDefault();
-          void insertImageFiles(view, images, { at, onError: (message) => toast({ message }) });
+          void insertImageFiles(view, images, { at, onError: (message) => toast({ kind: "failed", message }) });
           return true;
         }
 
@@ -200,10 +200,10 @@ export function useSingleBlockEditor({
               try {
                 const { body } = normalizeLogseqMarkdown(await note.text());
                 if (body && !insertMarkdown(view, body, position)) {
-                  toast({ message: `Couldn't add "${note.name}" here.` });
+                  toast({ kind: "failed", message: `Couldn't add "${note.name}" here.` });
                 }
               } catch {
-                toast({ message: `Couldn't read "${note.name}".` });
+                toast({ kind: "failed", message: `Couldn't read "${note.name}".` });
               }
               // Positions shift after the first insert; the rest follow the caret.
               position = undefined;

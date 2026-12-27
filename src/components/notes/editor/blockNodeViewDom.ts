@@ -39,6 +39,9 @@ function applyBlockStyles(dom: HTMLElement, node: PMNode) {
     if (c.startsWith("block-color-")) dom.classList.remove(c);
   });
   if (color) dom.classList.add(`block-color-${color}`);
+
+  // Lets the outline find a heading in the page without asking the editor.
+  dom.dataset.blockId = (node.attrs.blockId as string | null) ?? "";
 }
 
 export function createBlockNodeView(props: NodeViewRendererProps) {

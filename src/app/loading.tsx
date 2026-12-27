@@ -1,5 +1,5 @@
-import { DashboardLoadingSkeleton } from "@/components/skeletons/DashboardLoadingSkeleton";
+import { AppBootSkeleton } from "@/components/AppBootSkeleton";
 
 export default function Loading() {
-  return <DashboardLoadingSkeleton />;
+  return <AppBootSkeleton />;
 }

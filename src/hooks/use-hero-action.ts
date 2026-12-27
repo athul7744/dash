@@ -76,9 +76,9 @@ export function useHeroAction(): {
     let overdueCount = 0;
     let dueTodayCount = 0;
     for (const task of pending) {
-      const label = getDueDateInfo(task.due_date ? new Date(task.due_date) : undefined).label;
-      if (label === "Overdue") overdueCount += 1;
-      else if (label === "Due Today") dueTodayCount += 1;
+      const { when } = getDueDateInfo(task.due_date ? new Date(task.due_date) : undefined);
+      if (when === "overdue") overdueCount += 1;
+      else if (when === "today") dueTodayCount += 1;
     }
 
     const kind = chooseHeroAction({

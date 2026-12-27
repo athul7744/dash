@@ -7,17 +7,12 @@ import { ArrowRight, NotebookPen, type LucideIcon } from "lucide-react";
 import type { Task } from "@/lib/powersync/AppSchema";
 import { stripRefs } from "@/lib/links/tokens";
 import { getApp } from "@/lib/shared/apps";
-import { cn } from "@/lib/shared/utils";
 
 import { EntityPopup } from "@/components/command/EntityPopup";
 
 type TaskRow = Task & { id: string };
 /** The nudge kinds HeroAction renders (mood variants are handled by the hero). */
 type ActionKind = "task" | "plan" | "track" | "journal";
-
-const TASKS = getApp("tasks");
-const TRACKER = getApp("tracker");
-const NOTES = getApp("notes");
 
 function scrollToId(id: string, focusSelector?: string) {
   const el = document.getElementById(id);
@@ -30,24 +25,12 @@ function scrollToId(id: string, focusSelector?: string) {
   }
 }
 
-function config(kind: ActionKind, topTask: TaskRow | null): {
-  icon: LucideIcon;
-  iconBg: string;
-  iconText: string;
-  label: string;
-  sub: string | null;
-} {
-  switch (kind) {
-    case "task":
-      return { icon: TASKS.icon, iconBg: TASKS.accent.iconBg, iconText: TASKS.accent.iconText, label: "Do this next", sub: stripRefs(topTask?.title || "") || "Untitled task" };
-    case "plan":
-      return { icon: TASKS.icon, iconBg: TASKS.accent.iconBg, iconText: TASKS.accent.iconText, label: "Plan your day", sub: null };
-    case "track":
-      return { icon: TRACKER.icon, iconBg: TRACKER.accent.iconBg, iconText: TRACKER.accent.iconText, label: "Log your time", sub: null };
-    case "journal":
-      return { icon: NotebookPen, iconBg: NOTES.accent.iconBg, iconText: NOTES.accent.iconText, label: "Reflect on your day", sub: null };
-  }
-}
+const CONFIG: Record<ActionKind, { app: string; icon: LucideIcon; label: string }> = {
+  task: { app: "tasks", icon: getApp("tasks").icon, label: "Do this next" },
+  plan: { app: "tasks", icon: getApp("tasks").icon, label: "Plan your day" },
+  track: { app: "tracker", icon: getApp("tracker").icon, label: "Log your time" },
+  journal: { app: "notes", icon: NotebookPen, label: "Reflect on your day" },
+};
 
 /**
  * The hero's contextual nudge (everything except mood, which the hero renders
@@ -57,7 +40,8 @@ function config(kind: ActionKind, topTask: TaskRow | null): {
 export function HeroAction({ kind, topTask }: { kind: ActionKind; topTask: TaskRow | null }) {
   const router = useRouter();
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
-  const { icon: Icon, iconBg, iconText, label, sub } = config(kind, topTask);
+  const { app, icon: Icon, label } = CONFIG[kind];
+  const sub = kind === "task" ? stripRefs(topTask?.title || "") || "Untitled task" : null;
 
   const handleClick = () => {
     switch (kind) {
@@ -81,17 +65,18 @@ export function HeroAction({ kind, topTask }: { kind: ActionKind; topTask: TaskR
     <>
       <button
         type="button"
+        data-app={app}
         onClick={handleClick}
-        className="group flex items-center gap-2.5 text-left"
+        className="group flex min-h-[46px] items-center gap-3 rounded-full pr-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-full", iconBg)}>
-          <Icon className={cn("h-4 w-4", iconText)} />
+        <span className="grid size-[42px] shrink-0 place-items-center rounded-full bg-app/20 text-app">
+          <Icon className="size-[23px]" aria-hidden />
         </span>
-        <span className="flex min-w-0 flex-col leading-tight">
-          <span className="font-heading text-sm font-semibold text-foreground">{label}</span>
-          {sub ? <span className="max-w-[16rem] truncate font-serif text-xs text-muted-foreground">{sub}</span> : null}
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="font-heading text-lg leading-tight font-bold text-foreground">{label}</span>
+          {sub ? <span className="max-w-[15rem] truncate font-serif text-sm leading-tight text-muted-foreground">{sub}</span> : null}
         </span>
-        <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+        <ArrowRight className="size-[18px] shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
       </button>
 
       <EntityPopup

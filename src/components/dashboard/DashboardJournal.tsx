@@ -13,16 +13,14 @@ import { journalDayKey, useJournalEntryDays } from "@/hooks/use-journal";
 import { useCurrentUserId } from "@/hooks/use-current-user-id";
 import { useLinkedTargets } from "@/hooks/use-links";
 import { systemPageId } from "@/lib/notes/system-pages";
-import { getApp } from "@/lib/shared/apps";
 import { cn } from "@/lib/shared/utils";
 
-// The journal is a notes system page, so it wears the notes (amber) accent.
-const JOURNAL_ACCENT = getApp("notes").accent.iconText;
+import { DashSection } from "./DashSection";
+
 const DOW = ["M", "T", "W", "T", "F", "S", "S"];
 
 /**
- * This week's journal in the dashboard's type-led ledger: a Mon–Sun strip that
- * marks which days have an entry and where today is, plus the selected day's
+ * This week's journal, in the journal's yellow: a Mon–Sun strip that marks which days have an entry and where today is, plus the selected day's
  * inline editor (defaults to today). One page per day (see {@link DailyJournalEntry}).
  * A day that is a highlight carries its tag-coloured squircle under the date.
  */
@@ -45,12 +43,8 @@ export function DashboardJournal() {
   const selectedIsToday = isSameDay(selected, today);
 
   return (
-    <section id="journal" className="scroll-mt-20">
-      <div className={cn("mb-2.5 font-heading text-[0.7rem] font-semibold uppercase tracking-[0.16em]", JOURNAL_ACCENT)}>
-        Journal
-      </div>
-
-      <div className="mb-4 flex gap-1">
+    <DashSection app="journal" id="journal" label="Journal">
+      <div role="group" aria-label="Day" className="-mx-1.5 mt-4 mb-[18px] flex gap-1">
         {days.map((d, i) => {
           const key = journalDayKey(d);
           const sel = key === selKey;
@@ -69,20 +63,17 @@ export function DashboardJournal() {
                 format(d, "EEEE, MMMM d"),
                 ...(dayEvents ?? []).map((event) => `highlight: ${event.title}`),
               ].join(", ")}
+              aria-pressed={sel}
               className={cn(
-                "flex flex-1 flex-col items-center gap-1 rounded-lg border border-transparent py-1.5 transition-colors",
-                isFuture ? "cursor-default opacity-35" : sel ? "bg-amber-500/10 dark:bg-amber-400/10" : "hover:bg-accent",
-                dayIsToday && !sel && "border-amber-500/40 dark:border-amber-400/40",
+                "flex h-[70px] min-w-0 flex-1 flex-col items-center justify-center gap-[5px] rounded-[14px] border-[1.5px] border-transparent outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                sel ? "bg-amber-400 text-neutral-950" : isFuture ? "cursor-default opacity-45" : "hover:bg-app/15",
+                dayIsToday && !sel && "border-app/50",
               )}
             >
-              <span className={cn("text-[0.6rem] font-bold uppercase", dayIsToday ? "text-amber-800 dark:text-amber-400" : "text-muted-foreground")}>
-                {DOW[i]}
-              </span>
-              <span className={cn("font-serif text-base leading-none", sel ? "text-amber-700 dark:text-amber-400" : "text-foreground")}>
-                {format(d, "d")}
-              </span>
-              <span className="flex h-[0.625rem] items-center gap-1">
-                <span className={cn("h-1 w-1 rounded-full transition-colors", has ? "bg-amber-500 dark:bg-amber-400" : "bg-transparent")} />
+              <span className="text-xs leading-none font-bold">{DOW[i]}</span>
+              <span className="font-serif text-[21px] leading-none font-medium">{format(d, "d")}</span>
+              <span className="flex h-2.5 items-center gap-1">
+                {has ? <span data-slot="entry-dot" className={cn("size-1.5 rounded-full", sel ? "bg-neutral-950" : "bg-amber-500 dark:bg-app")} /> : null}
                 {colors.length > 0 ? <TagColorMark colors={colors} size={9} /> : null}
               </span>
             </button>
@@ -91,9 +82,9 @@ export function DashboardJournal() {
       </div>
 
       <div className="mb-2 flex items-baseline gap-2">
-        <span className="font-heading text-base font-semibold text-foreground">{format(selected, "EEEE, MMMM d")}</span>
+        <span className="font-heading text-xl leading-tight font-bold text-foreground">{format(selected, "EEEE, MMMM d")}</span>
         {selectedIsToday ? (
-          <span className="text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-amber-800 dark:text-amber-400">Today</span>
+          <span className="text-xs font-semibold text-app">Today</span>
         ) : null}
       </div>
 
@@ -104,6 +95,6 @@ export function DashboardJournal() {
         isLinked={!!userId && linkedDays.has(systemPageId(userId, "journal", selKey))}
         placeholder={selectedIsToday ? "How did today go?" : "Write about this day…"}
       />
-    </section>
+    </DashSection>
   );
 }

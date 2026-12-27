@@ -1,40 +1,31 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { RefObject } from "react";
 import Link from "next/link";
 import { ArrowRight, ExternalLink, Shuffle } from "lucide-react";
 
 import { Favicon } from "@/components/tasks/Favicon";
 import { dispatchOpenEntity } from "@/components/links/EntityRefNode";
-import { Reveal } from "@/components/motion/Reveal";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { useBookmarks } from "@/hooks/use-bookmarks";
 import { pickDailyBookmark } from "@/lib/bookmarks/daily";
+import { stripRefs } from "@/lib/links/tokens";
 import { getLinkHost } from "@/lib/tasks/tasks";
-import { getApp } from "@/lib/shared/apps";
-import { cn } from "@/lib/shared/utils";
+import { cn, formatRelativeTime } from "@/lib/shared/utils";
 
-const BOOKMARKS_APP = getApp("bookmarks");
+import { DASH_LINK, DashSection } from "./DashSection";
 
 /**
  * "Revisit" — a deterministic, unread-biased daily pick from the bookmarks
  * collection. "Show another" reveals a different one transiently (resets on
- * reload). Renders nothing (no reveal wrapper, no gap) when there are no
+ * reload). Renders nothing when there are no
  * bookmarks, so it's invisible until the user has some.
  *
  * Two looks:
- * - "card"  (default) — the compact, bordered dashboard tile.
- * - "hero"  — a centered, borderless feature for the /bookmarks page.
+ * - "card"  (default) — a full-colour section on Dash.
+ * - "hero"  — what fills the `HeroPanel` atop the app's own page.
  */
-export function DashboardBookmarks({
-  root,
-  showAllLink = true,
-  variant = "card",
-}: {
-  root?: RefObject<HTMLElement | null>;
-  showAllLink?: boolean;
-  variant?: "card" | "hero";
-}) {
+export function DashboardBookmarks({ variant = "card" }: { variant?: "card" | "hero" }) {
   const { bookmarks, isLoading } = useBookmarks();
   const [overrideId, setOverrideId] = useState<string | null>(null);
 
@@ -51,92 +42,75 @@ export function DashboardBookmarks({
     setOverrideId(others[Math.floor(Math.random() * others.length)].id);
   };
 
-  const eyebrow = (
-    <>
-      <BOOKMARKS_APP.icon className={cn("h-3.5 w-3.5", BOOKMARKS_APP.accent.iconText)} />
-      <span className="text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Revisit</span>
-    </>
-  );
-
-  const showAnotherButton =
-    bookmarks.length > 1 ? (
-      <button
-        type="button"
-        onClick={showAnother}
-        className={cn(
-          "inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground",
-          variant === "hero" && "rounded-full border border-border/60 px-3.5 py-1.5 hover:border-border",
-        )}
-      >
-        <Shuffle className="h-3 w-3" />
-        Show another
-      </button>
-    ) : null;
+  const saved = current.addedAt ? formatRelativeTime(new Date(current.addedAt)) : null;
 
   if (variant === "hero") {
     return (
-      <Reveal root={root}>
-        <section id="revisit-bookmark" className="mx-auto max-w-2xl scroll-mt-20 px-2 py-4 text-center sm:py-7">
-          <div className="mb-4 flex items-center justify-center gap-2">{eyebrow}</div>
-          <a href={current.url} target="_blank" rel="noopener noreferrer" className="group block">
-            <span className="mx-auto mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/10 dark:bg-sky-500/20">
-              <Favicon url={current.url} className="h-4.5 w-4.5" />
-            </span>
-            <p className="text-balance font-serif text-xl leading-snug text-foreground transition-colors group-hover:text-sky-600 dark:group-hover:text-sky-400 sm:text-2xl">
-              {current.title}
-            </p>
-            <span className="mt-2 inline-flex max-w-full items-center gap-1 text-sm text-muted-foreground">
-              <span className="truncate">{host}</span>
-              <ExternalLink className="h-3.5 w-3.5 shrink-0" />
-            </span>
+      <section id="revisit-bookmark" className="scroll-mt-20 px-1.5 pt-3 pb-6.5 text-center sm:px-12 sm:py-10">
+        <h2 className="mb-3.5 font-heading text-lg leading-tight font-bold text-app">Revisit</h2>
+        <a
+          href={current.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mx-auto line-clamp-4 max-w-[760px] rounded-lg font-serif text-[28px] leading-[1.25] text-balance text-foreground decoration-1 underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring sm:text-[40px]"
+        >
+          {current.title}
+        </a>
+        <p className="mt-2.5 flex items-center justify-center gap-2 text-sm text-foreground/75">
+          <Favicon url={current.url} className="size-4 shrink-0" />
+          <span className="truncate">{saved ? `${host}, saved ${saved}` : host}</span>
+        </p>
+        {current.note ? (
+          <p className="mx-auto mt-3 line-clamp-4 max-w-xl font-serif text-base whitespace-pre-line text-foreground/75 italic">{stripRefs(current.note)}</p>
+        ) : null}
+        <div className="mt-4 flex justify-center gap-2.5 sm:mt-5">
+          <a href={current.url} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants(), "px-5 font-heading text-[15px] font-bold sm:h-[42px]")}>
+            Open
+            <ExternalLink aria-hidden />
           </a>
-          {current.note ? (
-            <p className="mx-auto mt-3 max-w-md whitespace-pre-line text-sm italic text-muted-foreground/80">
-              {current.note}
-            </p>
+          {bookmarks.length > 1 ? (
+            <Button
+              variant="outline"
+              onClick={showAnother}
+              className="border-app/50 bg-transparent px-[18px] text-[15px] sm:h-[42px] dark:border-app/50 dark:bg-transparent"
+            >
+              <Shuffle aria-hidden />
+              Another
+            </Button>
           ) : null}
-          {showAnotherButton ? <div className="mt-5">{showAnotherButton}</div> : null}
-        </section>
-      </Reveal>
+        </div>
+      </section>
     );
   }
 
   return (
-    <Reveal root={root}>
-      <section id="revisit-bookmark" className="scroll-mt-20">
-        <div className="mb-2.5 font-heading text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-sky-800 dark:text-sky-400">
-          Revisit
-        </div>
+    <DashSection app="bookmarks" id="revisit-bookmark" label="Revisit">
+      <button
+        type="button"
+        onClick={() => dispatchOpenEntity("bookmark", current.id)}
+        className="mt-4 flex w-full items-center gap-3.5 rounded-[15px] text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span className="grid size-[52px] shrink-0 place-items-center rounded-[15px] bg-app/20 text-app">
+          <Favicon url={current.url} className="size-7" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="line-clamp-2 font-heading text-xl leading-tight font-bold text-foreground">{current.title}</span>
+          <span className="mt-0.5 block truncate text-sm text-foreground/75">{saved ? `${host}, saved ${saved}` : host}</span>
+        </span>
+      </button>
 
-        <button
-          type="button"
-          onClick={() => dispatchOpenEntity("bookmark", current.id)}
-          className="group flex w-full items-center gap-3 text-left"
-        >
-          <span className="shrink-0">
-            <Favicon url={current.url} className="h-5 w-5" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-base font-medium leading-snug text-foreground transition-colors group-hover:text-sky-600 dark:group-hover:text-sky-400">
-              {current.title}
-            </p>
-            <span className="mt-0.5 block truncate text-sm text-muted-foreground">{host}</span>
-          </div>
-        </button>
-
-        <div className="mt-4 flex items-center gap-4">
-          {showAnotherButton}
-          {showAllLink ? (
-            <Link
-              href="/bookmarks"
-              className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
-            >
-              All bookmarks
-              <ArrowRight className="h-3 w-3" />
-            </Link>
-          ) : null}
-        </div>
-      </section>
-    </Reveal>
+      <div className="mt-2 flex items-center gap-[22px]">
+        {bookmarks.length > 1 ? (
+          <button type="button" onClick={showAnother} className={DASH_LINK}>
+            <Shuffle aria-hidden />
+            Show another
+          </button>
+        ) : null}
+        <Link href="/bookmarks" className={DASH_LINK}>
+          All bookmarks
+          <ArrowRight aria-hidden />
+        </Link>
+      </div>
+    </DashSection>
   );
 }

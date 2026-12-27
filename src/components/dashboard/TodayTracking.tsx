@@ -1,41 +1,54 @@
 "use client";
 
 import Link from "next/link";
-import { useQuery } from "@powersync/react";
 import { ArrowRight } from "lucide-react";
 
-import { utcDateKey, utcDayBounds } from "@/lib/tracker/day-keys";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { TodayHours } from "@/hooks/use-today-hours";
+import { itemColor } from "@/lib/shared/item-colors";
+import { cn } from "@/lib/shared/utils";
 
-export function TodayTracking() {
-  const [rangeStart, rangeEnd] = utcDayBounds(utcDateKey(new Date()));
+import { DASH_LINK, DashSection } from "./DashSection";
 
-  // Hours logged today — UTC-naive window (see day-keys).
-  const { data: logRows = [] } = useQuery<{ mins: number | null }>(
-    `SELECT SUM(duration_minutes) AS mins FROM time_logs
-     WHERE start_timestamp >= ? AND start_timestamp <= ?`,
-    [rangeStart, rangeEnd],
-  );
-  const minutes = logRows[0]?.mins ?? 0;
-  const hours = minutes / 60;
+/** The ring's hours as a figure, with each activity's share beside it. */
+export function TodayTracking({ today }: { today: TodayHours }) {
+  const { summary, colorMap, isLoading } = today;
+  const [whole, tenth] = summary.totalHours.toFixed(1).split(".");
 
   return (
-    <section>
-      <div className="mb-3 font-heading text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-teal-800 dark:text-teal-400">
-        Tracked today
-      </div>
+    <DashSection app="tracker" label="Tracked today">
+      {isLoading ? (
+        <Skeleton className="mt-2.5 h-16 w-52 bg-foreground/10" />
+      ) : (
+        <p className="mt-2.5 flex items-baseline gap-2.5">
+          <span className="font-heading text-[64px] leading-none font-bold tracking-[-0.04em] text-foreground tabular-nums">
+            {whole}
+            <span className="text-app">.</span>
+            {tenth}
+          </span>
+          <span className="font-serif text-[17px] leading-none text-foreground/75">hours logged</span>
+        </p>
+      )}
 
-      <div className="flex items-baseline gap-1.5">
-        <span className="text-3xl font-bold tabular-nums text-foreground">{hours.toFixed(1)}</span>
-        <span className="text-sm text-muted-foreground">hours logged</span>
-      </div>
-      {minutes === 0 ? (
-        <p className="mt-1 font-serif text-sm text-muted-foreground">You haven&apos;t logged today.</p>
+      {summary.activities.length > 0 ? (
+        <ul className="mt-4 flex flex-wrap gap-2">
+          {summary.activities.map((activity) => (
+            <li
+              key={activity.name}
+              className={cn("rounded-full px-[13px] py-[7px] text-sm font-semibold", itemColor(colorMap[activity.name]).cell)}
+            >
+              {activity.name} {activity.count}h
+            </li>
+          ))}
+        </ul>
+      ) : !isLoading ? (
+        <p className="mt-3 font-serif text-base text-foreground/75">You haven&apos;t logged today.</p>
       ) : null}
 
-      <Link href="/tracker/week" className="mt-3 inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground">
+      <Link href="/tracker/week" className={cn(DASH_LINK, "mt-2")}>
         Open tracker
-        <ArrowRight className="h-3 w-3" />
+        <ArrowRight aria-hidden />
       </Link>
-    </section>
+    </DashSection>
   );
 }

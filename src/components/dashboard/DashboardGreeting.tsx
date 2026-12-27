@@ -2,30 +2,39 @@
 
 import Link from "next/link";
 
+import { cn } from "@/lib/shared/utils";
 import { localDateKey } from "@/lib/tracker/day-keys";
 
+/** Longer than this and the display size would run into the ring. */
+const SHORT_GREETING = 15;
+
 /**
- * Presentational greeting: a centered stack — the date as a small serif eyebrow
- * above the display-face greeting. Keeps the hero balanced for any greeting
- * length (with the subline below it, the greeting sits between two quiet muted
- * lines) instead of a wide title with the date floating off to one side.
+ * What sits inside the ring: the date, the greeting, and a quiet line under it.
  *
- * The date opens today — the home screen is where a day starts, so it may as
- * well be the way in.
+ * The date opens today: Dash is where a day starts, so it may as well be the way
+ * in.
  */
-export function DashboardGreeting({ greeting, date }: { greeting: string; date: string }) {
+export function DashboardGreeting({ greeting, subline, date }: { greeting: string; subline: string; date: string }) {
   return (
-    <div className="flex flex-col items-center gap-2">
+    <>
       <Link
         href={`/day/${localDateKey(new Date())}`}
         title="Open today"
-        className="rounded-md font-serif text-sm text-muted-foreground transition-colors hover:text-foreground sm:text-base"
+        className="relative rounded-md font-serif text-[15px] leading-[1.3] text-muted-foreground outline-none transition-colors after:absolute after:-inset-x-2 after:-inset-y-3 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
         {date}
       </Link>
-      <h1 className="font-heading text-4xl font-semibold tracking-tight text-balance text-foreground sm:text-5xl">
+      <h1
+        className={cn(
+          "my-2 max-w-[190px] font-heading font-bold tracking-[-0.03em] text-balance text-foreground",
+          greeting.length > SHORT_GREETING ? "text-[32px]" : "text-[39px]",
+          "leading-[1.02]",
+        )}
+      >
         {greeting}
+        {/[?!.]$/.test(greeting) ? null : <span className="text-app">.</span>}
       </h1>
-    </div>
+      <p className="max-w-[170px] font-serif text-base leading-[1.3] text-balance text-muted-foreground italic">{subline}</p>
+    </>
   );
 }

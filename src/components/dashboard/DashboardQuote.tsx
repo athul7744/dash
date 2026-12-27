@@ -1,19 +1,17 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { RefObject } from "react";
 import Link from "next/link";
 import { ArrowRight, Shuffle } from "lucide-react";
 
-import { Reveal } from "@/components/motion/Reveal";
+import { Button } from "@/components/ui/button";
 import { useQuotes } from "@/hooks/use-quotes";
 import { pickDailyQuote } from "@/lib/quotes/daily";
 import { stripRefs } from "@/lib/links/tokens";
-import { getApp } from "@/lib/shared/apps";
 import { getLinkHost, normalizeUrl } from "@/lib/tasks/tasks";
 import { cn } from "@/lib/shared/utils";
 
-const QUOTES_APP = getApp("quotes");
+import { DASH_LINK, DashSection } from "./DashSection";
 
 /** The attribution line: "— Author · source.com", each part optional. The source
  * host links out to where the quote came from. */
@@ -43,22 +41,14 @@ function Attribution({ author, link, className }: { author: string; link: string
 /**
  * "Quote of the day" — a deterministic, favorites-weighted daily pick from the
  * quotes collection. "Show another" reveals a different quote transiently
- * (resets on reload). Renders nothing (no reveal wrapper, no gap) when there
+ * (resets on reload). Renders nothing when there
  * are no quotes, so it's invisible until the user has some.
  *
  * Two looks:
- * - "card"  (default) — the compact, bordered dashboard tile.
- * - "hero"  — a centered, borderless masthead for the /quotes page.
+ * - "card"  (default) — a full-colour section on Dash.
+ * - "hero"  — what fills the `HeroPanel` atop the app's own page.
  */
-export function DashboardQuote({
-  root,
-  showAllLink = true,
-  variant = "card",
-}: {
-  root?: RefObject<HTMLElement | null>;
-  showAllLink?: boolean;
-  variant?: "card" | "hero";
-}) {
+export function DashboardQuote({ variant = "card" }: { variant?: "card" | "hero" }) {
   const { quotes, isLoading } = useQuotes();
   const [overrideId, setOverrideId] = useState<string | null>(null);
 
@@ -73,83 +63,68 @@ export function DashboardQuote({
     setOverrideId(others[Math.floor(Math.random() * others.length)].id);
   };
 
-  const eyebrow = (
-    <>
-      <QUOTES_APP.icon className={cn("h-3.5 w-3.5", QUOTES_APP.accent.iconText)} />
-      <span className="text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-        Quote of the day
-      </span>
-    </>
-  );
-
   if (variant === "hero") {
     return (
-      <Reveal root={root}>
-        <section id="quote-of-the-day" className="mx-auto max-w-2xl scroll-mt-20 px-2 py-6 text-center sm:py-12">
-          <div className="mb-6 flex items-center justify-center gap-2">{eyebrow}</div>
-          <figure>
-            <span
-              aria-hidden
-              className="mb-1 block select-none font-serif text-5xl leading-[0.5] text-rose-400/40 dark:text-rose-500/30 sm:text-6xl"
-            >
-              &ldquo;
-            </span>
-            <blockquote className="whitespace-pre-line text-balance font-serif text-xl leading-relaxed text-foreground sm:text-2xl sm:leading-[1.5]">
-              {stripRefs(current.text)}
-            </blockquote>
-            <Attribution author={current.author} link={current.link} className="mt-6 text-sm italic text-muted-foreground" />
-          </figure>
-          {quotes.length > 1 ? (
-            <button
-              type="button"
-              onClick={showAnother}
-              className="mt-8 inline-flex items-center gap-1.5 rounded-full border border-border/60 px-3.5 py-1.5 text-xs text-muted-foreground transition-colors hover:border-border hover:text-foreground"
-            >
-              <Shuffle className="h-3 w-3" />
-              Show another
-            </button>
-          ) : null}
-        </section>
-      </Reveal>
+      <section id="quote-of-the-day" className="scroll-mt-20 px-1.5 pt-3.5 pb-7.5 text-center sm:px-12 sm:py-10">
+        <span
+          aria-hidden
+          className="block h-[92px] font-serif text-[200px] leading-none text-app select-none sm:absolute sm:top-4.5 sm:left-7 sm:h-[150px] sm:text-[300px] sm:opacity-35"
+        >
+          &ldquo;
+        </span>
+        <h2 className="mb-4 font-heading text-lg leading-tight font-bold text-app">Quote of the day</h2>
+        <figure>
+          {/* A line reads large; a paragraph at that size would push the list off the screen. */}
+          <blockquote
+            className={cn(
+              "mx-auto max-w-[760px] font-serif text-balance whitespace-pre-line text-foreground",
+              current.text.length <= 110 ? "text-[32px] leading-[1.3] sm:text-[44px] sm:leading-[1.25]"
+                : current.text.length <= 260 ? "text-2xl leading-[1.4] sm:text-[32px] sm:leading-[1.35]"
+                  : "text-lg leading-[1.5] sm:text-[22px]",
+            )}
+          >
+            {stripRefs(current.text)}
+          </blockquote>
+          <Attribution author={current.author} link={current.link} className="mt-3.5 text-base text-foreground/75 italic" />
+        </figure>
+        {quotes.length > 1 ? (
+          <Button variant="outline" onClick={showAnother} className="mt-4.5 border-app/50 bg-transparent text-[15px] sm:mt-5 sm:h-[42px] sm:px-5 dark:border-app/50 dark:bg-transparent">
+            <Shuffle aria-hidden />
+            Show another
+          </Button>
+        ) : null}
+      </section>
     );
   }
 
   return (
-    <Reveal root={root}>
-      <section id="quote-of-the-day" className="scroll-mt-20">
-        <div className={cn("mb-2.5 font-heading text-[0.7rem] font-semibold uppercase tracking-[0.16em]", QUOTES_APP.accent.iconText)}>
-          Quote of the day
-        </div>
+    <DashSection
+      app="quotes"
+      id="quote-of-the-day"
+      label="Quote of the day"
+      decoration={
+        <span className="absolute top-2.5 right-3.5 h-[100px] font-serif text-[170px] leading-none text-app opacity-[0.28]">&ldquo;</span>
+      }
+    >
+      <figure>
+        <blockquote className="mt-4 mb-2.5 whitespace-pre-line sm:pr-20 font-serif text-[27px] leading-[1.35] text-balance text-foreground">
+          {stripRefs(current.text)}
+        </blockquote>
+        <Attribution author={current.author} link={current.link} className="text-[15px] text-foreground/75 italic" />
+      </figure>
 
-        <figure>
-          <blockquote className="whitespace-pre-line font-serif text-lg leading-relaxed text-foreground sm:text-xl">
-            {stripRefs(current.text)}
-          </blockquote>
-          <Attribution author={current.author} link={current.link} className="mt-3 text-sm italic text-muted-foreground" />
-        </figure>
-
-        <div className="mt-4 flex items-center gap-4">
-          {quotes.length > 1 ? (
-            <button
-              type="button"
-              onClick={showAnother}
-              className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <Shuffle className="h-3 w-3" />
-              Show another
-            </button>
-          ) : null}
-          {showAllLink ? (
-            <Link
-              href="/quotes"
-              className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
-            >
-              All quotes
-              <ArrowRight className="h-3 w-3" />
-            </Link>
-          ) : null}
-        </div>
-      </section>
-    </Reveal>
+      <div className="mt-2 flex items-center gap-[22px]">
+        {quotes.length > 1 ? (
+          <button type="button" onClick={showAnother} className={DASH_LINK}>
+            <Shuffle aria-hidden />
+            Show another
+          </button>
+        ) : null}
+        <Link href="/quotes" className={DASH_LINK}>
+          All quotes
+          <ArrowRight aria-hidden />
+        </Link>
+      </div>
+    </DashSection>
   );
 }

@@ -181,7 +181,7 @@ describe("capture flow", () => {
     expect(buildCaptureInput("note", fields)).toEqual({
       target: "note",
       title: "T",
-      text: "Body",
+      text: "Body\nhttps://example.com",
     });
   });
 });

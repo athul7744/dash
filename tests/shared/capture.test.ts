@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { classifyShare, detectPlatform, looksLikeQuote } from "@/lib/shared/capture";
+import { canSaveCapture, captureFields, classifyShare, detectPlatform, fitCaptureFields, looksLikeQuote } from "@/lib/shared/capture";
 import type { IncomingSharePayload } from "@/lib/shared/share";
 
 function payload(p: Partial<IncomingSharePayload>): IncomingSharePayload {
@@ -67,5 +67,44 @@ describe("classifyShare", () => {
 
   it("falls back to note for an empty payload", () => {
     expect(classifyShare(payload({})).target).toBe("note");
+  });
+});
+
+describe("captureFields and fitCaptureFields", () => {
+  const link = "https://example.com/a";
+
+  it("keeps the words around a link as its note, without the link", () => {
+    const fields = captureFields(payload({ text: `read this ${link} later` }), link);
+    expect(fields).toMatchObject({ url: link, title: "", text: "read this later" });
+  });
+
+  it("does not title a link with its own address", () => {
+    expect(captureFields(payload({ title: link }), link).title).toBe("");
+    expect(captureFields(payload({ title: "A page" }), link).title).toBe("A page");
+  });
+
+  it("gives a task its title from the text, or the link when there is only that", () => {
+    expect(fitCaptureFields("task", captureFields(payload({ text: "Buy bread" }), "")).title).toBe("Buy bread");
+    expect(fitCaptureFields("task", captureFields(payload({ text: link }), link)).title).toBe(link);
+    expect(fitCaptureFields("note", captureFields(payload({ text: "Buy bread" }), "")).title).toBe("");
+  });
+
+  it("takes a bare address as a link only when links are asked for", () => {
+    const fields = captureFields(payload({ text: "example.com" }), "");
+    expect(fitCaptureFields("bookmark", fields)).toMatchObject({ url: "example.com", text: "" });
+    expect(fitCaptureFields("note", fields)).toMatchObject({ url: "", text: "example.com" });
+    expect(fitCaptureFields("bookmark", captureFields(payload({ text: "two words.here" }), "")).url).toBe("");
+  });
+
+  it("cuts a link out of the text and leaves the paragraphs as they were", () => {
+    const { text } = captureFields(payload({ text: "First  line\n\nSee https://example.com/a for more\n\nLast" }), "https://example.com/a");
+    expect(text).toBe("First  line\n\nSee for more\n\nLast");
+  });
+
+  it("needs each target's own field before it can be saved", () => {
+    const empty = captureFields(payload({}), "");
+    for (const target of ["bookmark", "task", "quote", "note"] as const) expect(canSaveCapture(target, empty)).toBe(false);
+    expect(canSaveCapture("quote", { ...empty, title: "x" })).toBe(false);
+    expect(canSaveCapture("note", { ...empty, title: "x" })).toBe(true);
   });
 });

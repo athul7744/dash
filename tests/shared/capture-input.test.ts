@@ -65,11 +65,17 @@ describe("buildCaptureInput", () => {
     });
   });
 
-  it("keeps a note to its title and body", () => {
+  it("writes a link into a note's text, since a note has no other place for it", () => {
     expect(buildCaptureInput("note", fields())).toEqual({
       target: "note",
       title: "An essay",
-      text: "Some body text",
+      text: "Some body text\nhttps://example.com/essay",
     });
+    expect(buildCaptureInput("note", fields({ text: "" }))).toMatchObject({ text: "https://example.com/essay" });
+  });
+
+  it("doesn't repeat a link the text has, or add anything without one", () => {
+    expect(buildCaptureInput("note", fields({ text: "See https://example.com/essay" }))).toMatchObject({ text: "See https://example.com/essay" });
+    expect(buildCaptureInput("note", fields({ url: "" }))).toMatchObject({ text: "Some body text" });
   });
 });

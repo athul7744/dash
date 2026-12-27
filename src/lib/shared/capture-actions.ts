@@ -44,7 +44,8 @@ export function buildCaptureInput(target: CaptureTarget, fields: CaptureFields):
     case "task":
       return { target, title, link: url, dueDate, tags };
     case "note":
-      return { target, title, text };
+      // A note has no link of its own, so its text carries it.
+      return { target, title, text: url.trim() && !text.includes(url.trim()) ? [text.trim(), url.trim()].filter(Boolean).join("\n") : text };
   }
 }
 

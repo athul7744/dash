@@ -1,4 +1,5 @@
 import { getLinkHost } from "@/lib/tasks/tasks";
+import type { CaptureFields } from "@/lib/shared/capture-actions";
 import { resolveSharedLink, type IncomingSharePayload } from "@/lib/shared/share";
 
 /**
@@ -61,4 +62,44 @@ export function classifyShare(payload: IncomingSharePayload): Classification {
   }
   const text = (payload.text || payload.title).trim();
   return { target: looksLikeQuote(text) ? "quote" : "note", link: "", platform: null };
+}
+
+/** The fields a payload fills before anyone has typed: a link's words are its note, not its address. */
+export function captureFields(payload: IncomingSharePayload, link: string): CaptureFields {
+  const own = { url: link, author: "", tags: [] };
+  if (!link) return { ...own, title: payload.title, text: (payload.text || payload.title).trim() };
+  return {
+    ...own,
+    title: payload.title && payload.title !== link ? payload.title : "",
+    text: payload.text
+      ? // Only where the link stood is tidied: the paragraphs around it stay.
+        payload.text.split(link).map((part) => part.replace(/^[ \t]+|[ \t]+$/g, "")).join(" ").replace(/\n\s*\n/g, "\n\n").trim()
+      : "",
+  };
+}
+
+/**
+ * Move what was typed into the field the chosen target can't do without: a task
+ * is its title, and a bare "example.com" kept as a bookmark is its address.
+ */
+export function fitCaptureFields(target: CaptureTarget, fields: CaptureFields): CaptureFields {
+  if (target === "task" && !fields.title.trim()) return { ...fields, title: fields.text || fields.url };
+  if (target === "bookmark" && !fields.url.trim() && /^\S+\.\S+$/.test(fields.text) && getLinkHost(fields.text)) {
+    return { ...fields, url: fields.text, text: "", title: fields.title === fields.text ? "" : fields.title };
+  }
+  return fields;
+}
+
+/** Whether there is enough here for the chosen target to be worth keeping. */
+export function canSaveCapture(target: CaptureTarget, { url, title, text }: CaptureFields): boolean {
+  switch (target) {
+    case "bookmark":
+      return url.trim() !== "";
+    case "task":
+      return title.trim() !== "";
+    case "quote":
+      return text.trim() !== "";
+    case "note":
+      return text.trim() !== "" || title.trim() !== "" || url.trim() !== "";
+  }
 }

@@ -9,7 +9,7 @@
  *
  * Note pages are special: their body lives in nested ProseMirror JSON across many
  * blocks, so we derive it in JS (`deriveNotePage`). Because every note edit bumps
- * the page's `updated_at` (see `touchNotePage` / the persister's `onPersisted`),
+ * the page's `updated_at` (see `insertNoteBlocksImmediately` / the persister's `onPersisted`),
  * a page-level watermark catches block adds, edits, and deletes alike.
  */
 
@@ -240,24 +240,45 @@ export async function ensureSearchIndex(): Promise<void> {
 
 // --- Incremental reconcile (watermark-based) ---
 
+/**
+ * The tags whose names changed since the index last read them, and every name as
+ * it is now. An item's row stores its tags' names, and a rename touches neither
+ * the item nor its links, so the watermark alone would miss it. (A tag coming or
+ * going does touch the item: see `entity-tags.ts`.)
+ */
+async function renamedTags(): Promise<{ ids: string[]; names: string }> {
+  const rows = await db.getAll<{ id: string; name: string | null }>("SELECT id, name FROM tags ORDER BY id");
+  const names = JSON.stringify(Object.fromEntries(rows.map((r) => [r.id, r.name ?? ""])));
+  const stored = await getMeta("tag_names");
+  if (stored === null || stored === names) return { ids: [], names };
+  const before = JSON.parse(stored) as Record<string, string>;
+  return { ids: rows.filter((r) => r.id in before && before[r.id] !== (r.name ?? "")).map((r) => r.id), names };
+}
+
 async function reconcileNow(): Promise<void> {
   if (!available || !backfillDone) return;
   const w = (await getMeta("watermark")) ?? "";
+  const renamed = await renamedTags();
+  const changed = (table: string) =>
+    renamed.ids.length
+      ? `(${table}updated_at > ? OR ${table}id IN (SELECT entity_id FROM entity_tags WHERE tag_id IN (${renamed.ids.map(() => "?").join(",")})))`
+      : `${table}updated_at > ?`;
+  const since = [w, ...renamed.ids];
 
   const tasks = await db.getAll<TaskRow>(
-    `SELECT id, title, link FROM tasks WHERE ${TASK_FILTER} AND updated_at > ?`,
-    [w],
+    `SELECT id, title, link FROM tasks WHERE ${TASK_FILTER} AND ${changed("")}`,
+    since,
   );
   const blocks = await db.getAll<BlockRow>(
     `SELECT b.id AS id, b.content AS content, json_extract(p.properties, '$.kind') AS kind
      FROM blocks b JOIN pages p ON p.id = b.page_id
-     WHERE b.updated_at > ? AND b.deleted_at IS NULL AND json_extract(p.properties, '$.kind') IN ('bookmark','quote','event')
+     WHERE ${changed("b.")} AND b.deleted_at IS NULL AND json_extract(p.properties, '$.kind') IN ('bookmark','quote','event')
        AND (json_extract(p.properties, '$.kind') != 'event' OR b.type = 'event')`,
-    [w],
+    since,
   );
   const pages = await db.getAll<PageRow>(
-    `SELECT id, title FROM pages WHERE updated_at > ? AND ${NOTE_PAGE_FILTER}`,
-    [w],
+    `SELECT id, title FROM pages WHERE ${changed("")} AND ${NOTE_PAGE_FILTER}`,
+    since,
   );
   const occ = await db.getAll<{ id: string; content: string | null }>(
     `SELECT b.id AS id, b.content AS content FROM ${OCC_JOIN} AND b.updated_at > ?`,
@@ -277,6 +298,7 @@ async function reconcileNow(): Promise<void> {
     await upsertOccurrences(tx, occ.map(deriveOccurrence));
     await pruneOrphans(tx);
     await setMeta(tx, "watermark", newW || w);
+    await setMeta(tx, "tag_names", renamed.names);
   });
 }
 
@@ -289,6 +311,7 @@ async function backfill(): Promise<void> {
   const buildingStartedAt = Date.now();
   try {
     const startW = await maxUpdatedAt();
+    const { names: tagNames } = await renamedTags();
     const totalNotes = await count(`SELECT count(*) AS n FROM pages WHERE ${NOTE_PAGE_FILTER}`);
     const totalTasks = await count(`SELECT count(*) AS n FROM tasks WHERE ${TASK_FILTER}`);
     const totalBlocks = await count(`SELECT count(*) AS n FROM ${SYS_BLOCK_JOIN}`);
@@ -351,6 +374,7 @@ async function backfill(): Promise<void> {
     await db.writeTransaction(async (tx) => {
       await pruneOrphans(tx);
       await setMeta(tx, "watermark", startW);
+      await setMeta(tx, "tag_names", tagNames);
       await setMeta(tx, "schema_version", String(SCHEMA_VERSION));
       await setMeta(tx, "backfill_done", "1");
       await setMeta(tx, "backfill_cursor", "0");
@@ -385,7 +409,7 @@ function startReconciler() {
   reconcilerStarted = true;
   db.onChangeWithCallback(
     { onChange: () => scheduleReconcile(), onError: (e) => log.warn("Search reconciler watch error", e) },
-    { tables: ["pages", "blocks", "tasks"], throttleMs: 500 },
+    { tables: ["pages", "blocks", "tasks", "tags"], throttleMs: 500 },
   );
 }
 

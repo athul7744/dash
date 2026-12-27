@@ -59,7 +59,7 @@ export function classifyEntityRow(row: EntityJoinRow): ResolvedEntity | null {
     default:
       // A block on a note page → the note itself (collapse block → page).
       if (!row.page_id) return null;
-      return { kind: "note", id: row.page_id, label: (row.page_title ?? "").trim() || "Untitled page" };
+      return { kind: "note", id: row.page_id, label: (row.page_title ?? "").trim() || "Untitled note" };
   }
 }
 

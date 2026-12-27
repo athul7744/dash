@@ -38,7 +38,7 @@ export function deriveNotePage(page: { id: string; title: string | null }, block
   return {
     kind: "note",
     id: page.id,
-    title: (page.title ?? "").trim() || "Untitled page",
+    title: (page.title ?? "").trim() || "Untitled note",
     body: join(blockContents.map((c) => extractNoteText(c))),
     aux: tagNames,
   };

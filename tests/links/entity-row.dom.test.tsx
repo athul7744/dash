@@ -11,6 +11,7 @@
 
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { Flag } from "lucide-react";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -20,7 +21,7 @@ vi.mock("next/link", () => ({
 }));
 
 import { OPEN_ENTITY_EVENT, type OpenEntityDetail } from "@/components/links/EntityRefNode";
-import { EntityRow } from "@/components/links/EntityRow";
+import { EntityList, EntityRow } from "@/components/links/EntityRow";
 
 let container: HTMLDivElement;
 let root: Root;
@@ -97,5 +98,20 @@ describe("EntityRow", () => {
       </EntityRow>,
     );
     expect(container.querySelector(".line-through")?.textContent).toBe("Buy milk");
+  });
+});
+
+describe("EntityList", () => {
+  it("holds its rows in one card, each in its own app's accent, with a second line", () => {
+    render(
+      <EntityList>
+        <li><EntityRow kind="task" id="t1" detail="Due today">Water plants</EntityRow></li>
+        <li><EntityRow kind="day" id="h1" tile={{ app: "year", icon: Flag }} href="/day/2026-12-26">A day</EntityRow></li>
+      </EntityList>,
+    );
+    const list = container.querySelector("ul[data-slot='entity-list']")!;
+    expect(list.querySelectorAll("li")).toHaveLength(2);
+    expect([...list.querySelectorAll("[data-app]")].map((el) => el.getAttribute("data-app"))).toEqual(["tasks", "year"]);
+    expect(list.textContent).toContain("Due today");
   });
 });

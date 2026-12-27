@@ -40,9 +40,9 @@ describe("deriveNotePage", () => {
     expect(doc.body).toContain("second block");
   });
 
-  it("falls back to Untitled page and empty body", () => {
+  it("falls back to Untitled note and empty body", () => {
     const doc = deriveNotePage({ id: "p2", title: "  " }, []);
-    expect(doc.title).toBe("Untitled page");
+    expect(doc.title).toBe("Untitled note");
     expect(doc.body).toBe("");
   });
 });

@@ -48,27 +48,15 @@ export const REF_KIND_ICON: Record<RefKind, LucideIcon> = {
 /** ProseMirror node name for an id-bound reference chip (see EntityRefNode). */
 export const ENTITY_REF_NODE_TYPE = "entityRef";
 
-/** Tailwind palette hue per entity kind (matches each app's accent). */
-export const REF_KIND_HUE: Record<RefKind, string> = {
-  note: "amber",
-  task: "indigo",
-  bookmark: "sky",
-  quote: "rose",
-  event: "violet",
-  day: "emerald",
+/** The `data-app` accent each kind wears (see globals.css). */
+export const REF_KIND_APP: Record<RefKind, string> = {
+  note: "notes",
+  task: "tasks",
+  bookmark: "bookmarks",
+  quote: "quotes",
+  event: "events",
+  day: "day",
 };
-
-/**
- * Accent shade per kind (500 unless stated).
- *
- * A day runs darker so its green sits apart from Tracker's teal, which is the
- * neighbour it's most easily confused with.
- */
-const REF_KIND_SHADE: Partial<Record<RefKind, number>> = { day: 600 };
-
-/** CSS accent color for a kind, e.g. `var(--color-indigo-500)`. */
-export const refKindAccentVar = (kind: RefKind) =>
-  `var(--color-${REF_KIND_HUE[kind]}-${REF_KIND_SHADE[kind] ?? 500})`;
 
 /** Plural label per kind (headings, legends, cluster pucks). */
 export const REF_KIND_LABEL: Record<RefKind, string> = {

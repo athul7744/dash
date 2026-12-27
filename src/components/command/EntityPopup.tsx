@@ -8,6 +8,7 @@ import { TaskCard } from "@/components/tasks/TaskCard";
 import { BookmarkCard } from "@/components/bookmarks/BookmarkCard";
 import { QuoteCard } from "@/components/quotes/QuoteCard";
 import { EventCard } from "@/components/events/EventCard";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useEntityTags } from "@/hooks/use-entity-tags";
 import { type ThingAggregate } from "@/hooks/use-events";
@@ -15,8 +16,6 @@ import { parseBookmarkContent, type Bookmark } from "@/lib/bookmarks/bookmarks";
 import { parseQuoteContent, type Quote } from "@/lib/quotes/quotes";
 import { parseEventContent, OCCURRENCE_BLOCK_TYPE, OCCURRENCE_SUBJECT_SQL, type EventItem } from "@/lib/events/events";
 import type { Task } from "@/lib/powersync/AppSchema";
-import { cn } from "@/lib/shared/utils";
-import { useAllTags } from "@/hooks/use-tags";
 
 /** Any single item the palette (or a dashboard nudge) can open in a popup. */
 export type EntityRef = { kind: "task" | "bookmark" | "quote" | "event"; id: string };
@@ -39,10 +38,10 @@ const toQuote = (r: BlockRow): Quote => ({ id: r.id, sortRank: r.sort_rank ?? ""
 const toEvent = (r: BlockRow): EventItem => ({ id: r.id, sortRank: r.sort_rank ?? "", ...parseEventContent(r.content) });
 
 /**
- * Opens one task / bookmark / quote / reminder in a blurred modal, reusing that
- * app's own card (each self-manages its reads/writes via PowerSync). The card is
- * the surface — the dialog shell is transparent and chromeless (no second border,
- * no close button; click-away or Esc closes), so it reads like the app's cards.
+ * Opens one task / bookmark / quote / event over the page, reusing that app's own
+ * card (each self-manages its reads/writes via PowerSync). On a phone it is a
+ * sheet; on a desktop the card is the surface and the dialog around it is
+ * transparent, so it reads like the app's cards.
  *
  * Everything is looked up live by id (local SQLite → instant), so it stays correct
  * regardless of list pagination/virtualization. Used by the command palette and
@@ -91,7 +90,6 @@ export function EntityPopup({
     isBlock ? "SELECT id, content, sort_rank FROM blocks WHERE id = ? AND deleted_at IS NULL" : EMPTY_BLOCK,
     isBlock ? [item.id] : [],
   );
-  const { tags: allTags } = useAllTags();
 
   const taskRow = taskRows[0];
   const blockRow = blockRows[0];
@@ -140,31 +138,27 @@ export function EntityPopup({
       {item && ready ? (
         <DialogContent
           showCloseButton={false}
-          overlayClassName="bg-black/40 supports-backdrop-filter:backdrop-blur-md"
-          className="flex w-full flex-col items-end gap-3 border-0 bg-transparent p-0 shadow-none ring-0 sm:max-w-lg"
+          overlayClassName="supports-backdrop-filter:backdrop-blur-md"
+          className="flex w-full flex-col gap-3.5 sm:max-w-lg sm:items-end sm:gap-3 sm:bg-transparent sm:p-0 sm:ring-0"
         >
-          <DialogTitle className="sr-only">{TITLE[item.kind]} details</DialogTitle>
+          <DialogTitle className="sm:sr-only">{TITLE[item.kind]}</DialogTitle>
           <DialogDescription className="sr-only">View and edit this {item.kind}.</DialogDescription>
-          {/* Solid backing so the cards' bg-card/60 doesn't turn glassy over the
-              blurred overlay — same as sitting on the page. Radius matches the card. */}
-          <div className={cn("w-full bg-background", item.kind === "task" ? "rounded-xl" : "rounded-2xl")}>
+          {/* A solid backing, so a card's translucent fill doesn't show the blurred
+              page through it. */}
+          <div className="w-full rounded-[18px] bg-background">
             {item.kind === "task" ? (
               <TaskCard task={taskRow!} subtasks={subtasks} tagIds={itemTagIds} />
             ) : item.kind === "bookmark" ? (
-              <BookmarkCard bookmark={toBookmark(blockRow!)} allTags={allTags} tagIds={itemTagIds} />
+              <BookmarkCard bookmark={toBookmark(blockRow!)} tagIds={itemTagIds} />
             ) : item.kind === "quote" ? (
               <QuoteCard quote={toQuote(blockRow!)} />
             ) : (
               <EventCard event={toEvent(blockRow!)} aggregate={eventAgg} tagIds={itemTagIds} />
             )}
           </div>
-          <button
-            type="button"
-            onClick={() => onOpenChange(false)}
-            className="h-9 shrink-0 rounded-full border border-border/70 bg-background px-4 text-xs font-medium text-muted-foreground shadow-lg transition-colors hover:bg-accent hover:text-foreground"
-          >
+          <Button variant="secondary" onClick={() => onOpenChange(false)} className="max-sm:h-[52px] max-sm:w-full max-sm:text-base">
             Close
-          </button>
+          </Button>
         </DialogContent>
       ) : null}
     </Dialog>

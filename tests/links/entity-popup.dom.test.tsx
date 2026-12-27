@@ -118,4 +118,12 @@ describe("EntityPopup", () => {
     render({ kind: "task", id: "task-1" });
     expect(closed).toBe(0);
   });
+
+  it("names what it shows, and closes from its own button", () => {
+    render({ kind: "task", id: "task-1" });
+    expect(document.querySelector("[data-slot=dialog-title]")?.textContent).toBe("Task");
+    const close = [...document.querySelectorAll("button")].find((b) => b.textContent === "Close");
+    act(() => close?.click());
+    expect(closed).toBeGreaterThan(0);
+  });
 });

@@ -18,9 +18,8 @@ import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tip
 
 import type { CSSProperties } from "react";
 
-import { formatRefTokenFromAttrs, refKindAccentVar, ENTITY_REF_NODE_TYPE, type RefKind, REF_KIND_ICON } from "@/lib/links/tokens";
+import { formatRefTokenFromAttrs, ENTITY_REF_NODE_TYPE, type RefKind, REF_KIND_APP, REF_KIND_ICON } from "@/lib/links/tokens";
 
-export const ENTITY_REF_NODE = ENTITY_REF_NODE_TYPE;
 
 /** Fired when a chip is clicked; a provider opens the target. */
 export const OPEN_ENTITY_EVENT = "dash:open-entity";
@@ -37,6 +36,9 @@ function EntityRefChip({ node }: NodeViewProps) {
   const id = node.attrs.id as string | null;
   const label = (node.attrs.label as string) || "Untitled";
   const Icon = REF_KIND_ICON[kind];
+  const open = () => {
+    if (kind && id) dispatchOpenEntity(kind, id);
+  };
 
   return (
     <NodeViewWrapper as="span" className="entity-ref-chip-wrap" data-entity-ref="true">
@@ -47,10 +49,18 @@ function EntityRefChip({ node }: NodeViewProps) {
         title={label}
         onClick={(event) => {
           event.preventDefault();
-          if (kind && id) dispatchOpenEntity(kind, id);
+          open();
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter") return;
+          // The editor would otherwise split the line around the chip.
+          event.preventDefault();
+          event.stopPropagation();
+          open();
         }}
         className="entity-ref-chip"
-        style={{ "--chip": refKindAccentVar(kind) } as CSSProperties}
+        data-app={REF_KIND_APP[kind]}
+        style={{ "--chip": "var(--app-accent)" } as CSSProperties}
       >
         <Icon className="size-[0.9em] shrink-0" />
         <span>{label}</span>

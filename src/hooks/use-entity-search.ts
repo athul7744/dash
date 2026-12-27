@@ -92,7 +92,7 @@ export function useEntitySearch(query: string, excludeId?: string | null): Entit
     const notes: EntitySearchResult[] = take(
       pages
         .filter((p) => p.id !== excludeId)
-        .map((p) => ({ kind: "note" as const, id: p.id, label: (p.title || "Untitled page").trim() }))
+        .map((p) => ({ kind: "note" as const, id: p.id, label: (p.title || "Untitled note").trim() }))
         .filter((r) => match(r.label)),
     );
     const tasks: EntitySearchResult[] = take(

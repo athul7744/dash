@@ -7,14 +7,15 @@
  * items that reference it. Keeps cards light — nothing is shown inline.
  */
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState } from "react";
 import { CornerUpLeft } from "lucide-react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { LocalGraphPanel } from "@/components/notes/graph/LocalGraphPanel";
 import { OPEN_ENTITY_EVENT, dispatchOpenEntity } from "@/components/links/EntityRefNode";
+import { EntityList, EntityRow } from "@/components/links/EntityRow";
+import { SectionLabel } from "@/components/shell/SectionLabel";
 import { useBacklinks } from "@/hooks/use-links";
-import { refKindAccentVar, REF_KIND_ICON } from "@/lib/links/tokens";
 import { cn } from "@/lib/shared/utils";
 
 export function LinkedFrom({ targetId, className }: { targetId?: string | null; className?: string }) {
@@ -35,42 +36,26 @@ export function LinkedFrom({ targetId, className }: { targetId?: string | null; 
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         className={cn(
-          "inline-flex items-center gap-1 rounded-md text-[11px] font-medium text-muted-foreground underline decoration-dotted decoration-muted-foreground/40 underline-offset-2 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+          "relative inline-flex items-center gap-1 rounded-md text-xs font-medium text-muted-foreground underline decoration-dotted decoration-muted-foreground/40 underline-offset-2 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring after:absolute after:-inset-x-1 after:-inset-y-3.5 sm:after:hidden",
           className,
         )}
       >
-        <CornerUpLeft className="h-3 w-3" />
+        <CornerUpLeft className="h-3 w-3" aria-hidden />
         {backlinks.length} linked
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-80 max-w-[90vw] gap-0 overflow-hidden p-0">
-        <div className="border-b border-border/60 px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-          Connections
-        </div>
-        <div className="p-3">
+      <PopoverContent align="start" className="max-h-[min(80dvh,36rem)] w-80 max-w-[calc(100vw-1.5rem)] gap-0 overflow-y-auto p-4">
+        <SectionLabel>Connections</SectionLabel>
+        <div className="mt-2.5">
           <LocalGraphPanel pageId={targetId} onNavigateToPage={(id) => dispatchOpenEntity("note", id)} />
         </div>
-        <div className="border-t border-border/60 px-2 py-2">
-          <div className="px-1 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-            Linked from
-          </div>
-          <div className="max-h-48 space-y-0.5 overflow-y-auto">
-            {backlinks.map((b) => {
-              const Icon = REF_KIND_ICON[b.kind];
-              return (
-                <button
-                  key={`${b.kind}:${b.id}`}
-                  type="button"
-                  onClick={() => dispatchOpenEntity(b.kind, b.id)}
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors hover:bg-muted/60"
-                  style={{ "--chip": refKindAccentVar(b.kind) } as CSSProperties}
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--chip)" }} />
-                  <span className="min-w-0 flex-1 truncate">{b.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <SectionLabel count={backlinks.length} className="mt-5 mb-2.5">Linked from</SectionLabel>
+        <EntityList>
+          {backlinks.map((b) => (
+            <li key={`${b.kind}:${b.id}`}>
+              <EntityRow kind={b.kind} id={b.id}>{b.label}</EntityRow>
+            </li>
+          ))}
+        </EntityList>
       </PopoverContent>
     </Popover>
   );

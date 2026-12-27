@@ -15,17 +15,19 @@ import {
   isToday,
 } from "date-fns";
 import { cn } from "@/lib/shared/utils";
-import { Star } from "lucide-react";
 import { DailyRating, TimeLog, ActivityType } from "@/lib/powersync/AppSchema";
+import { itemColor } from "@/lib/shared/item-colors";
 import { ACTIVITY_CELL_CLASSES } from "@/lib/tracker/activities";
-import { moodByValue, moodDotClass, moodHex, moodRange, type Mood } from "@/lib/tracker/moods";
+import { moodByValue, moodDotClass, moodRange, type Mood } from "@/lib/tracker/moods";
 import { localDateKey, localDayFromKey } from "@/lib/tracker/day-keys";
 import { summarizeDay } from "@/lib/tracker/day-summary";
 import { computeMoodYearInsights } from "@/lib/tracker/year-insights";
 import { MoodYearInsights } from "@/components/tracker/year-insights";
+import { EmptyState } from "@/components/shell/EmptyState";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { COLOR_HEX } from "./widgets/types";
 import { FilterPill } from "./FilterPill";
+import { YearRatingGridSkeleton } from "./YearGridSkeletons";
 import { DayPopover } from "./DayPopover";
 import { YearHighlightPins, type YearPin } from "./YearHighlightPins";
 import { HighlightDialog } from "@/components/day/HighlightDialog";
@@ -86,7 +88,7 @@ export function YearRatingGrid({ year, onDayClick, headerLeft, moods, optimistic
   const range = moodRange(moods);
   const cellBgClass = (score: number | null | undefined): string | null => {
     const mood = moodByValue(moods, score);
-    return mood ? ACTIVITY_CELL_CLASSES[mood.color] ?? null : null;
+    return mood ? itemColor(mood.color).day : null;
   };
   const [activeFilter, setActiveFilter] = useState<number | null>(null);
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
@@ -315,35 +317,8 @@ export function YearRatingGrid({ year, onDayClick, headerLeft, moods, optimistic
 
   if (isLoading) {
     return (
-      <div className={cn(YEAR_VIEW_SHELL_CLASS, "space-y-4")}>
-        {/* Header skeleton */}
-        <div className="flex items-center gap-3 md:gap-4 [touch-action:pan-y]">
-          {headerLeft}
-          <div className="min-w-0 flex items-center gap-1.5 overflow-x-auto overscroll-y-none [touch-action:pan-x_pan-y]">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="h-6 w-16 rounded-full bg-muted animate-pulse" />
-            ))}
-          </div>
-        </div>
-        {/* Grid skeleton */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-          {Array.from({ length: 12 }).map((_, m) => (
-            <div key={m} className="border border-border rounded-xl bg-card/50 p-3">
-              <div className="h-3.5 w-10 bg-muted animate-pulse rounded mx-auto mb-2" />
-              <div className="grid grid-cols-7 gap-1">
-                {Array.from({ length: 35 }).map((_, i) => (
-                  <div
-                    key={i}
-                    className={cn(
-                      "h-4 w-4 rounded-full mx-auto animate-pulse",
-                      (m * 35 + i) % 5 === 0 ? "bg-muted-foreground/15" : "bg-muted/40"
-                    )}
-                  />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
+      <div className={YEAR_VIEW_SHELL_CLASS}>
+        <YearRatingGridSkeleton headerLeft={headerLeft} />
       </div>
     );
   }
@@ -351,43 +326,38 @@ export function YearRatingGrid({ year, onDayClick, headerLeft, moods, optimistic
   if (ratingMap.size === 0) {
     return (
       <div className={cn(YEAR_VIEW_SHELL_CLASS, "space-y-4")}>
-        <div className="flex items-center gap-3 md:gap-4">
-          {headerLeft}
-        </div>
-        <div className="flex flex-col items-center justify-center py-16 text-center">
-          <Star className="h-8 w-8 text-muted-foreground/40 mb-3" />
-          <p className="text-sm text-muted-foreground">No rating data for {year}</p>
-        </div>
+        {headerLeft ? <div className="flex">{headerLeft}</div> : null}
+        <EmptyState>No days rated in {year}.</EmptyState>
       </div>
     );
   }
 
   return (
-      <div className={cn(YEAR_VIEW_SHELL_CLASS, "space-y-4")}>
-      {/* Header: year selector + pill legend + insights */}
-      <div className="flex items-center gap-3 md:gap-4 [touch-action:pan-y]">
+    <div className={cn(YEAR_VIEW_SHELL_CLASS, "space-y-4")}>
+      {/* The year and the moods. On a phone they scroll as one row; picking a mood
+          dims every other day. */}
+      <div className="flex items-start gap-2 [touch-action:pan-x_pan-y] max-sm:-mx-3 max-sm:overflow-x-auto max-sm:overscroll-x-contain max-sm:px-3 sm:flex-wrap">
         {headerLeft}
-        <div className="min-w-0 flex flex-1 items-center gap-1.5 overflow-x-auto overscroll-y-none [touch-action:pan-x_pan-y]">
-          {moods.map((mood) => (
-            <FilterPill
-              key={mood.id}
-              label={mood.label}
-              dotClass={moodDotClass(mood)}
-              activeHex={moodHex(mood)}
-              active={activeFilter === mood.value}
-              onClick={() => setActiveFilter(activeFilter === mood.value ? null : mood.value)}
-            />
-          ))}
+        {moods.map((mood) => (
+          <FilterPill
+            key={mood.id}
+            label={mood.label}
+            dotClass={moodDotClass(mood)}
+            fillClass={ACTIVITY_CELL_CLASSES[mood.color] ?? ACTIVITY_CELL_CLASSES.slate}
+            active={activeFilter === mood.value}
+            onClick={() => setActiveFilter(activeFilter === mood.value ? null : mood.value)}
+          />
+        ))}
+        <div className="sm:ml-auto">
+          <YearViewControls
+            pinCount={highlightCount}
+            pinsOpen={pinsOpen}
+            onTogglePins={() => setPinsOpen((open) => !open)}
+            onOpenInsights={() => setInsightsOpen(true)}
+            mounted={mounted}
+            active={active}
+          />
         </div>
-        <YearViewControls
-          pinCount={highlightCount}
-          pinsOpen={pinsOpen}
-          onTogglePins={() => setPinsOpen((open) => !open)}
-          onOpenInsights={() => setInsightsOpen(true)}
-          insightsOpen={insightsOpen}
-          mounted={mounted}
-          active={active}
-        />
       </div>
 
       <HighlightDialog
@@ -401,7 +371,7 @@ export function YearRatingGrid({ year, onDayClick, headerLeft, moods, optimistic
 
       <Dialog open={insightsOpen && active} onOpenChange={setInsightsOpen}>
         <DialogContent className="grid max-h-[85vh] grid-rows-[auto_minmax(0,1fr)]">
-          <DialogTitle className="pr-8 font-heading">Mood · {year}</DialogTitle>
+          <DialogTitle dot={false}>Mood in {year}</DialogTitle>
           <div className="min-h-0">
             <MoodYearInsights insights={moodInsights} moods={moods} fill />
           </div>
@@ -445,8 +415,8 @@ export function YearRatingGrid({ year, onDayClick, headerLeft, moods, optimistic
           header={
             dayInfo.score ? (
               <div className="flex items-center gap-2">
-                <span className={cn("h-3 w-3 rounded-full", moodDotClass(moodByValue(moods, dayInfo.score)))} />
-                <span className="text-xs text-foreground font-medium">
+                <span className={cn("size-3.5 rounded-full", moodDotClass(moodByValue(moods, dayInfo.score)))} />
+                <span className="text-sm font-medium text-foreground">
                   {moodByValue(moods, dayInfo.score)?.label ?? "—"}
                 </span>
                 <span className="text-xs text-muted-foreground">({dayInfo.score}/{range.max})</span>
@@ -462,20 +432,20 @@ export function YearRatingGrid({ year, onDayClick, headerLeft, moods, optimistic
       {/* Month cards. The pins overlay measures against this wrapper, so it is
           the containing block for the whole year's pins. */}
       <div ref={pinsLayerRef} className="relative">
-        <div className="mood-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+        <div className="mood-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4">
           {months.map(({ month, days, ratedCount, avg }) => (
             <div
               key={month}
               data-month-card={month}
-              className="border border-border rounded-xl bg-card/50 p-3 animate-[cardIn_0.3s_ease-out_both]"
+              className="rounded-[18px] border border-border bg-card px-[11px] pt-3 pb-2.5 sm:p-4 animate-[cardIn_0.3s_ease-out_both]"
               style={{ animationDelay: `${month * 40}ms` }}
             >
               {/* Month header with stats */}
-              <div data-month-header className="flex items-center justify-between mb-2">
-                <h3 className="text-xs font-bold text-foreground">{MONTH_NAMES[month]}</h3>
+              <div data-month-header className="flex items-center justify-between gap-2 mb-2.5">
+                <h3 className="font-heading text-base leading-none font-bold text-foreground">{MONTH_NAMES[month]}</h3>
                 {ratedCount > 0 && (
-                  <span className="text-[9px] text-muted-foreground">
-                    {avg.toFixed(1)}★ · {ratedCount}d
+                  <span className="text-xs leading-none text-muted-foreground tabular-nums whitespace-nowrap">
+                    {avg.toFixed(1)} · {ratedCount}d
                   </span>
                 )}
               </div>
@@ -483,7 +453,7 @@ export function YearRatingGrid({ year, onDayClick, headerLeft, moods, optimistic
               {/* Day-of-week labels */}
               <div className="grid grid-cols-7 gap-1 mb-1">
                 {DAY_LABELS.map((d, i) => (
-                  <div key={i} className="text-[8px] text-muted-foreground/50 text-center font-medium">
+                  <div key={i} className="text-xs leading-4 text-muted-foreground text-center">
                     {d}
                   </div>
                 ))}
@@ -492,7 +462,7 @@ export function YearRatingGrid({ year, onDayClick, headerLeft, moods, optimistic
               {/* Calendar grid - circles; the pins overlay covers the whole year */}
               <div data-month-days className="grid grid-cols-7 gap-1">
                 {Array.from({ length: (getDay(days[0]) + 6) % 7 }, (_, i) => (
-                  <div key={`pad-${i}`} className="h-4 w-4 mx-auto" />
+                  <div key={`pad-${i}`} className="size-[17px] mx-auto lg:size-6" />
                 ))}
                 {days.map((day) => {
                   const dateStr = format(day, "yyyy-MM-dd");
@@ -513,15 +483,15 @@ export function YearRatingGrid({ year, onDayClick, headerLeft, moods, optimistic
                           setPopoverPos(null);
                         } else {
                           setSelectedDay(day);
-                          const x = Math.min(e.clientX + 8, window.innerWidth - 236);
+                          const x = Math.min(e.clientX + 8, window.innerWidth - 248);
                           const y = Math.min(e.clientY - 20, window.innerHeight - 200);
                           setPopoverPos({ x: Math.max(8, x), y: Math.max(8, y) });
                         }
                       }}
                       className={cn(
-                        "mood-cell relative h-4 w-4 rounded-full mx-auto",
-                        bgClass || "bg-muted/30",
-                        today && "ring-[1.5px] ring-foreground ring-offset-1 ring-offset-background",
+                        "mood-cell relative mx-auto size-[17px] rounded-full outline-none after:absolute after:-inset-0.5 focus-visible:ring-2 focus-visible:ring-foreground lg:size-6",
+                        bgClass || "bg-accent",
+                        today && "ring-2 ring-foreground ring-offset-2 ring-offset-card",
                         isSelected && "ring-2 ring-foreground"
                       )}
                       title={[

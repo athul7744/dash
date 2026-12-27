@@ -76,15 +76,13 @@ export function ActivityBreakdown({ days, data, colorMap, categoryMap }: WidgetP
   const displayTotal = excludeSleep ? totalTracked - sleepHours : totalTracked;
 
   return (
-    <div className="border border-border rounded-lg bg-muted/40 dark:bg-card/80 p-3 flex flex-col relative h-full min-h-[258px]">
+    <div className="rounded-[18px] border border-border bg-card p-3 flex flex-col relative h-full min-h-[258px]">
       <WidgetHeader icon={PieChart} title="Activity" className="relative z-20">
           {slices.length > 0 && (
-            <ToggleButton active={showList} onClick={() => { setShowList(!showList); setSelectedSlice(null); }} icon={List} />
+            <ToggleButton active={showList} onClick={() => { setShowList(!showList); setSelectedSlice(null); }} icon={List} label="Show as a list" iconOnly />
           )}
           {sleepHours > 0 && (
-            <ToggleButton active={excludeSleep} onClick={() => setExcludeSleep(!excludeSleep)} icon={Moon}>
-              {excludeSleep ? "Hidden" : "Sleep"}
-            </ToggleButton>
+            <ToggleButton active={excludeSleep} onClick={() => setExcludeSleep(!excludeSleep)} icon={Moon} label="Hide sleep" />
           )}
       </WidgetHeader>
 
@@ -98,33 +96,33 @@ export function ActivityBreakdown({ days, data, colorMap, categoryMap }: WidgetP
               </pattern>
             </defs>
             <circle cx="50" cy="50" r="40" fill="url(#hatch-activity)" />
-            <circle cx="50" cy="50" r="22" fill="var(--background)" />
-            <text x="50" y="52" textAnchor="middle" className="fill-muted-foreground text-[6px]">No data</text>
+            <circle cx="50" cy="50" r="22" fill="var(--card)" />
+            <text x="50" y="52" textAnchor="middle" className="fill-muted-foreground text-[6px]">No hours</text>
           </svg>
         ) : (
           <svg
             viewBox="0 0 100 100"
-            className={cn("h-52 w-52 sm:h-60 sm:w-60 transition-all duration-300 ease-in-out", showList && "blur-sm opacity-40")}
+            className={cn("h-52 w-52 sm:h-60 sm:w-60 transition-all duration-300 ease-in-out", showList && "opacity-15")}
           >
             {piePaths.map((path) => (
               <path
                 key={path.name}
                 d={path.d}
                 fill={path.color}
-                stroke="var(--background)"
+                stroke="var(--card)"
                 strokeWidth="0.5"
                 className="cursor-pointer hover:opacity-80"
                 style={{ transition: "d 0.4s ease-in-out, opacity 0.3s ease-in-out, fill 0.3s ease-in-out" }}
                 onClick={(e) => { e.stopPropagation(); setSelectedSlice({ name: path.name, hours: path.hours }); setShowList(false); }}
               />
             ))}
-            <circle cx="50" cy="50" r="22" fill="var(--background)" className="cursor-pointer" onClick={() => { setSelectedSlice(null); setShowList(true); }} />
+            <circle cx="50" cy="50" r="22" fill="var(--card)" className="cursor-pointer" onClick={() => { setSelectedSlice(null); setShowList(true); }} />
             {selectedSlice ? (
               <>
                 <text x="50" y="47" textAnchor="middle" className="fill-foreground text-[6px] font-bold pointer-events-none tabular-nums">
                   {selectedSlice.hours}h
                 </text>
-                <text x="50" y="56" textAnchor="middle" className="fill-muted-foreground text-[4px] pointer-events-none">
+                <text x="50" y="56" textAnchor="middle" className="fill-muted-foreground text-[6px] pointer-events-none">
                   {selectedSlice.name}
                 </text>
               </>
@@ -133,7 +131,7 @@ export function ActivityBreakdown({ days, data, colorMap, categoryMap }: WidgetP
                 <text x="50" y="48" textAnchor="middle" className="fill-foreground text-[8px] font-bold pointer-events-none tabular-nums">
                   {displayTotal}h
                 </text>
-                <text x="50" y="57" textAnchor="middle" className="fill-muted-foreground text-[5px] pointer-events-none">
+                <text x="50" y="57" textAnchor="middle" className="fill-muted-foreground text-[6px] pointer-events-none">
                   total
                 </text>
               </>

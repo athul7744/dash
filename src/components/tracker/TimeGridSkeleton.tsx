@@ -1,61 +1,70 @@
-"use client";
+import { useState } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
+import { useMounted } from "@/hooks/use-mounted";
+import { cn } from "@/lib/shared/utils";
 
-/** One hour column per cell, at `TimeGrid`'s own 44px pitch. */
-const HOURS = Array.from({ length: 24 }, (_, i) => i);
+/** Where a placeholder day's blocks begin, as [first hour, hours]. */
+const BLOCKS: [number, number][] = [
+  [0, 7],
+  [9, 8],
+  [19, 3],
+];
 
 /**
- * Placeholder for `TimeGrid` — the week view's seven rows, or the Day surface's
- * one.
- *
- * It mirrors the real grid's structure rather than approximating it, because
- * both are swapped for each other on load: the sticky Mood and Day columns, the
- * same z-order, and the same rule on only one side of each shared edge (see
- * `TimeGrid` for why `border-separate` forces that). Shared so those rules are
- * stated once — they were duplicated, and fixing them meant editing two files.
+ * Stands in for `TimeGrid`, in each of its three layouts. The real one picks by
+ * media query; this renders before that can be asked, so CSS picks.
  */
 export function TimeGridSkeleton({ rows = 7 }: { rows?: number }) {
+  const days = Array.from({ length: rows }, (_, day) => day);
+  const mounted = useMounted();
+  // The wide column is today's, and the week starts on a Monday. Prerendered HTML
+  // cannot know today, so there every column is equal, and stays so once hydrated:
+  // the columns move once, when the real grid comes, and not twice.
+  const [wide] = useState(() => (mounted ? (new Date().getDay() + 6) % 7 : null));
+
   return (
-    <div className="overflow-x-auto overscroll-y-none rounded-lg border border-border [touch-action:pan-x_pan-y]">
-      <table className="border-separate border-spacing-0 w-max min-w-full text-xs">
-        <thead>
-          <tr>
-            <th className="sticky left-0 z-30 bg-muted px-1 py-2 w-[52px] border-r border-b border-border">
-              <Skeleton className="h-3 w-8 mx-auto" />
-            </th>
-            <th className="sticky left-[52px] z-30 bg-muted px-3 py-2 w-[120px] border-r border-b border-border">
-              <Skeleton className="h-3 w-10" />
-            </th>
-            {HOURS.map((h) => (
-              <th
-                key={h}
-                className={`bg-muted px-1 py-2 text-center font-medium text-muted-foreground min-w-[44px] border-b border-border ${h > 0 ? "border-l" : ""}`}
-              >
-                {String(h).padStart(2, "0")}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {Array.from({ length: rows }).map((_, row) => (
-            <tr key={row}>
-              <td className="sticky left-0 z-20 bg-muted px-1 py-1 border-r border-border w-[52px]">
-                <Skeleton className="size-4 rounded-full mx-auto" />
-              </td>
-              <td className="sticky left-[52px] z-20 bg-muted px-3 py-2 w-[120px] border-r border-border">
-                <Skeleton className="h-3 w-16" />
-              </td>
-              {HOURS.map((h) => (
-                <td key={h} className={`border-border h-9 min-w-[44px] ${h > 0 ? "border-l" : ""}`}>
-                  {/* A scattered fill, so the placeholder reads as a painted day. */}
-                  {((row * 24 + h) * 7 + row) % 5 === 0 && <Skeleton className="h-full w-full rounded-none" />}
-                </td>
+    <div aria-hidden>
+      {rows > 1 ? (
+        <div className="flex gap-[3px] sm:hidden">
+          <div className="w-[22px] shrink-0" />
+          {days.map((day) => (
+            <div key={day} className={day === wide ? "w-[122px] shrink-0" : "min-w-0 flex-1"}>
+              <Skeleton className="mb-1.5 h-[82px] w-full rounded-[14px]" />
+              {BLOCKS.map(([start, length], index) => (
+                <div
+                  key={start}
+                  className="rounded-[7px] bg-muted"
+                  style={{ height: length * 21, marginTop: (start - (index > 0 ? BLOCKS[index - 1][0] + BLOCKS[index - 1][1] : 0)) * 21 }}
+                />
               ))}
-            </tr>
+              <div style={{ height: 2 * 21 }} />
+            </div>
           ))}
-        </tbody>
-      </table>
+        </div>
+      ) : (
+        <div className="grid grid-cols-6 gap-y-1 sm:hidden">
+          {Array.from({ length: 24 }, (_, hour) => (
+            <div key={hour} className={cn("h-12", BLOCKS.some(([start, length]) => hour >= start && hour < start + length) ? "bg-muted" : "bg-muted/40")} />
+          ))}
+        </div>
+      )}
+
+      <div className="hidden sm:block">
+        <div className="mb-1.5 h-[17px]" />
+        <div className="space-y-1">
+          {days.map((day) => (
+            <div key={day} className="flex items-center gap-2.5">
+              <Skeleton className="h-[42px] w-32 shrink-0 rounded-xl" />
+              <div className="grid h-[42px] min-w-0 flex-1" style={{ gridTemplateColumns: "repeat(24, minmax(0, 1fr))" }}>
+                {BLOCKS.map(([start, length]) => (
+                  <div key={start} className="rounded-[7px] bg-muted" style={{ gridColumn: `${start + 1 + (day % 2)} / span ${length - (day % 2)}`, gridRow: 1 }} />
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

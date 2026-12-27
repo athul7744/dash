@@ -12,6 +12,13 @@ import { WidgetHeader, ToggleButton, HatchedEmpty, ActivityItem } from "./shared
 
 type Category = "productive" | "passive" | "other";
 
+/** In the order the bars stack. */
+const CATEGORIES: { id: Category; label: string; dot: string }[] = [
+  { id: "productive", label: "Productive", dot: "bg-emerald-500" },
+  { id: "other", label: "Other", dot: "bg-slate-500" },
+  { id: "passive", label: "Passive", dot: "bg-orange-400" },
+];
+
 export function ProductivityRatio({ days, data, colorMap, categoryMap }: WidgetProps) {
   const today = startOfDay(new Date());
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
@@ -92,99 +99,93 @@ export function ProductivityRatio({ days, data, colorMap, categoryMap }: WidgetP
       .map(([name, hours]) => ({ name, hours, color: COLOR_HEX[colorMap[name]] || "#6b7280" }));
   }, [selectedCategory, stats, colorMap]);
 
+  /** A category's hours for the week, with the productive share beside its own. */
+  const amount = (id: Category) => (stats ? `${stats[id]}h${id === "productive" ? ` (${stats.ratio}%)` : ""}` : "");
+
+  const toggleCategory = (id: Category) => setSelectedCategory(selectedCategory === id ? null : id);
+
   return (
-    <div className="border border-border rounded-lg bg-muted/40 dark:bg-card/80 p-3">
+    <div className="rounded-[18px] border border-border bg-card p-4">
       <WidgetHeader icon={Zap} title="Productivity" subtitle={stats ? `${stats.total}h` : ""}>
           {stats && (
-            <ToggleButton active={showDaily} onClick={() => { setShowDaily(!showDaily); setSelectedCategory(null); }} icon={BarChart3}>
-              Daily
-            </ToggleButton>
+            <ToggleButton active={showDaily} onClick={() => { setShowDaily(!showDaily); setSelectedCategory(null); }} icon={BarChart3} label="By day" />
           )}
       </WidgetHeader>
 
       {!stats ? (
-        <HatchedEmpty id="hatch-prod" className="h-3 rounded-full" />
+        <HatchedEmpty label="No hours tracked" className="h-16" />
       ) : showDaily && dailyBreakdown ? (
         <div className="min-h-[6.5rem]">
           {/* Daily mini stacked bars */}
-          <div className="grid grid-cols-7 gap-1 items-end h-[4.5rem] mb-2">
+          <div className="grid grid-cols-7 gap-[5px] items-end h-24 mb-3">
             {dailyBreakdown.map((d, i) => {
               const maxH = 24;
               return (
-                <div key={i} className="flex flex-col items-center gap-0.5 h-full justify-end">
+                <div key={i} className="flex flex-col items-center gap-1 h-full justify-end">
                   {d.isFuture ? (
-                    <div className="w-full h-full rounded-sm bg-muted/30" />
+                    <div className="hatch w-full flex-1 rounded-md" />
                   ) : d.total > 0 ? (
-                    <div className="w-full flex flex-col-reverse rounded-sm overflow-hidden" style={{ height: animated ? `${(d.total / maxH) * 100}%` : "0%", minHeight: animated && d.total > 0 ? "4px" : "0", transition: "height 0.4s ease-out" }}>
+                    <div className="w-full flex flex-col-reverse rounded-md overflow-hidden" style={{ height: animated ? `${(d.total / maxH) * 100}%` : "0%", minHeight: animated && d.total > 0 ? "4px" : "0", transition: "height 0.4s ease-out" }}>
                       {d.productive > 0 && <div className="bg-emerald-500" style={{ height: `${(d.productive / d.total) * 100}%`, transition: "height 0.3s ease-in-out" }} />}
                       {d.other > 0 && <div className="bg-slate-500" style={{ height: `${(d.other / d.total) * 100}%`, transition: "height 0.3s ease-in-out" }} />}
                       {d.passive > 0 && <div className="bg-orange-400" style={{ height: `${(d.passive / d.total) * 100}%`, transition: "height 0.3s ease-in-out" }} />}
                     </div>
                   ) : null}
-                  <span className={cn("text-[8px]", d.isFuture ? "text-muted-foreground/50" : "text-muted-foreground")}>{d.letter}</span>
+                  <span className="text-xs leading-none text-muted-foreground">{d.letter}</span>
                 </div>
               );
             })}
           </div>
-          {/* Legend */}
-          <div className="flex items-center gap-4 text-[10px]">
-            <div className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-emerald-500" /><span className="text-muted-foreground">{stats.ratio}%</span></div>
-            <div className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-slate-500" /><span className="text-muted-foreground">{stats.other}h</span></div>
-            <div className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-orange-400" /><span className="text-muted-foreground">{stats.passive}h</span></div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted-foreground">
+            {CATEGORIES.map(({ id, label, dot }) => (
+              <span key={id} className="flex items-center gap-1.5">
+                <span className={cn("size-2.5 rounded-full", dot)} />
+                {label}
+                <span className="font-medium text-foreground tabular-nums">{amount(id)}</span>
+              </span>
+            ))}
           </div>
         </div>
       ) : (
         <div className="min-h-[6.5rem] flex flex-col justify-center">
-          {/* Stacked horizontal bar */}
-          <div className="flex h-7 rounded-full overflow-hidden mb-2">
-            {stats.productive > 0 && (
+          <div className="mb-2 flex h-7 gap-0.5 overflow-hidden rounded-[9px]">
+            {CATEGORIES.filter(({ id }) => stats[id] > 0).map(({ id, label, dot }) => (
+              // The legend below is the labelled control; the bar is a second way to the same pick.
               <div
-                className={cn("bg-emerald-500 transition-all duration-300 ease-in-out cursor-pointer", selectedCategory !== null && selectedCategory !== "productive" && "opacity-40")}
-                style={{ width: animated ? `${(stats.productive / stats.total) * 100}%` : "0%", transition: "width 0.4s ease-out, opacity 0.3s ease-in-out" }}
-                onClick={() => setSelectedCategory(selectedCategory === "productive" ? null : "productive")}
-                title={`Productive: ${stats.productive}h`}
+                key={id}
+                aria-hidden
+                className={cn("cursor-pointer", dot, selectedCategory !== null && selectedCategory !== id && "opacity-40")}
+                style={{ width: animated ? `${(stats[id] / stats.total) * 100}%` : "0%", transition: "width 0.4s ease-out, opacity 0.3s ease-in-out" }}
+                onClick={() => toggleCategory(id)}
+                title={`${label}: ${stats[id]}h`}
               />
-            )}
-            {stats.other > 0 && (
-              <div
-                className={cn("bg-slate-500 transition-all duration-300 ease-in-out cursor-pointer", selectedCategory !== null && selectedCategory !== "other" && "opacity-40")}
-                style={{ width: animated ? `${(stats.other / stats.total) * 100}%` : "0%", transition: "width 0.4s ease-out, opacity 0.3s ease-in-out" }}
-                onClick={() => setSelectedCategory(selectedCategory === "other" ? null : "other")}
-                title={`Other: ${stats.other}h`}
-              />
-            )}
-            {stats.passive > 0 && (
-              <div
-                className={cn("bg-orange-400 transition-all duration-300 ease-in-out cursor-pointer", selectedCategory !== null && selectedCategory !== "passive" && "opacity-40")}
-                style={{ width: animated ? `${(stats.passive / stats.total) * 100}%` : "0%", transition: "width 0.4s ease-out, opacity 0.3s ease-in-out" }}
-                onClick={() => setSelectedCategory(selectedCategory === "passive" ? null : "passive")}
-                title={`Passive: ${stats.passive}h`}
-              />
-            )}
+            ))}
           </div>
 
-          {/* Legend row */}
-          <div className="flex items-center gap-4 text-[11px]">
-            <div className={cn("flex items-center gap-1.5 cursor-pointer", selectedCategory !== null && selectedCategory !== "productive" && "opacity-40")} onClick={() => setSelectedCategory(selectedCategory === "productive" ? null : "productive")}>
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              <span className="text-muted-foreground">Productive</span>
-              <span className="font-medium text-foreground tabular-nums">{stats.productive}h ({stats.ratio}%)</span>
-            </div>
-            <div className={cn("flex items-center gap-1.5 cursor-pointer", selectedCategory !== null && selectedCategory !== "other" && "opacity-40")} onClick={() => setSelectedCategory(selectedCategory === "other" ? null : "other")}>
-              <span className="h-2 w-2 rounded-full bg-slate-500" />
-              <span className="text-muted-foreground">Other</span>
-              <span className="font-medium text-foreground tabular-nums">{stats.other}h</span>
-            </div>
-            <div className={cn("flex items-center gap-1.5 cursor-pointer", selectedCategory !== null && selectedCategory !== "passive" && "opacity-40")} onClick={() => setSelectedCategory(selectedCategory === "passive" ? null : "passive")}>
-              <span className="h-2 w-2 rounded-full bg-orange-400" />
-              <span className="text-muted-foreground">Passive</span>
-              <span className="font-medium text-foreground tabular-nums">{stats.passive}h</span>
-            </div>
+          <div className="flex flex-wrap items-center gap-x-4 text-sm">
+            {CATEGORIES.map(({ id, label, dot }) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={selectedCategory === id}
+                onClick={() => toggleCategory(id)}
+                className={cn(
+                  "flex h-11 items-center gap-1.5 rounded-md outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-ring sm:h-9",
+                  selectedCategory !== null && selectedCategory !== id && "opacity-40",
+                )}
+              >
+                <span className={cn("size-2.5 rounded-full", dot)} />
+                <span className="text-muted-foreground">{label}</span>
+                <span className="font-medium text-foreground tabular-nums">
+                  {amount(id)}
+                </span>
+              </button>
+            ))}
           </div>
 
           {/* Expanded category activities */}
           {categoryActivities && categoryActivities.length > 0 && (
-            <div className="mt-2 pt-2 border-t border-border space-y-1">
+            <div className="mt-1 pt-3 border-t border-border space-y-1.5">
               {categoryActivities.map((a) => (
                 <ActivityItem key={a.name} name={a.name} color={a.color} value={`${a.hours}h`} />
               ))}

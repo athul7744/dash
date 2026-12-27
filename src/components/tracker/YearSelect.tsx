@@ -1,7 +1,5 @@
 "use client";
 
-import { Calendar } from "lucide-react";
-
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/shared/utils";
 
@@ -12,35 +10,31 @@ interface YearSelectProps {
   className?: string;
 }
 
-/**
- * The calendar icon plus year dropdown used by the tracker's year grids and by
- * the highlights year list.
- *
- * Extracted from `TrackerWorkspace`, which rendered the same control twice (once
- * per year view) — so the years list, the trigger size and the touch behaviour
- * stay in one place wherever a year is picked.
- */
+/** Which year, as an outlined pill at the head of the tracker's year views. */
 export function YearSelect({ years, value, onChange, className }: YearSelectProps) {
   return (
-    <div className={cn("flex shrink-0 items-center gap-2 [touch-action:pan-y]", className)}>
-      <Calendar className="h-4 w-4 text-muted-foreground" aria-hidden />
-      <Select
-        value={value}
-        onValueChange={(next: number | null) => {
-          if (next != null) onChange(parseInt(String(next), 10));
-        }}
+    <Select
+      value={value}
+      onValueChange={(next: number | null) => {
+        if (next != null) onChange(parseInt(String(next), 10));
+      }}
+    >
+      <SelectTrigger
+        aria-label={`${value}, choose a year`}
+        className={cn(
+          "relative shrink-0 rounded-full border-input bg-transparent px-3.5 font-heading text-base font-bold after:absolute after:-inset-y-0.5 after:inset-x-0 data-[size=default]:h-10 max-sm:text-base max-sm:data-[size=default]:h-10 dark:bg-transparent dark:hover:bg-accent",
+          className,
+        )}
       >
-        <SelectTrigger size="sm">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {years.map((year) => (
-            <SelectItem key={year} value={year}>
-              {year}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {years.map((year) => (
+          <SelectItem key={year} value={year}>
+            {year}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }

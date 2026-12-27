@@ -29,6 +29,7 @@ import { v4 as uuidv4 } from "uuid";
 
 import { useMoods } from "@/hooks/use-moods";
 import type { GridCell, GridData } from "@/components/tracker/TimeGrid";
+import { db } from "@/lib/powersync/db";
 import type { ActivityType, DailyRating, TimeLog } from "@/lib/powersync/AppSchema";
 import { getCurrentUserId } from "@/lib/shared/auth";
 import {
@@ -41,14 +42,14 @@ import { DEFAULT_ACTIVITY_CATEGORY, type ActivityCategory } from "@/lib/tracker/
 import { haptic } from "@/lib/shared/haptics";
 import { hourCellKey, localDateKey, utcDateKey, utcDayBounds } from "@/lib/tracker/day-keys";
 import type { Mood } from "@/lib/tracker/moods";
+import { setDailyRating } from "@/lib/tracker/ratings";
 
-export interface OptimisticTimeLogChange {
+interface OptimisticTimeLogChange {
   rowId: string;
   activityName: string | null;
 }
 
-export interface OptimisticRatingChange {
-  rowId: string;
+interface OptimisticRatingChange {
   score: number | null;
 }
 
@@ -71,22 +72,25 @@ export interface TimeGridModel {
   /** Paint one hour, or clear it with `null`. No-ops when nothing would change. */
   setCell: (day: Date, hour: number, existing: GridCell | undefined, activity: string | null) => Promise<void>;
   /** Set the day's mood, or clear it by picking the one already set. */
-  setRating: (dateKey: string, score: number) => Promise<void>;
+  setRating: (dateKey: string, score: number) => void;
+}
+
+/** A copy of the map with one entry set, or removed with null. */
+function withEntry<T>(prev: Map<string, T>, key: string, entry: T | null): Map<string, T> {
+  if (entry === null && !prev.has(key)) return prev;
+  const next = new Map(prev);
+  if (entry === null) next.delete(key);
+  else next.set(key, entry);
+  return next;
 }
 
 export function useTimeGrid(days: Date[]): TimeGridModel {
   const [optimisticTimeLogs, setOptimisticTimeLogs] = useState<Map<string, OptimisticTimeLogChange>>(new Map());
   const [optimisticRatings, setOptimisticRatings] = useState<Map<string, OptimisticRatingChange>>(new Map());
-  const optimisticTimeLogsRef = useRef(optimisticTimeLogs);
-  const optimisticRatingsRef = useRef(optimisticRatings);
-
-  useEffect(() => {
-    optimisticTimeLogsRef.current = optimisticTimeLogs;
-  }, [optimisticTimeLogs]);
-
-  useEffect(() => {
-    optimisticRatingsRef.current = optimisticRatings;
-  }, [optimisticRatings]);
+  // The last thing asked of each cell, recorded as it is asked. A drag paints several
+  // hours between renders, so state read back after a render would still be missing
+  // the newest ones and their writes would be dropped as overtaken.
+  const requestedCellsRef = useRef(new Map<string, OptimisticTimeLogChange>());
 
   const { data: activityTypes, isLoading: loadingActivities } = useCachedQuery<ActivityType & { id: string }>(
     "SELECT * FROM activity_types ORDER BY created_at ASC",
@@ -167,10 +171,12 @@ export function useTimeGrid(days: Date[]): TimeGridModel {
     [ratingRows],
   );
 
-  const ratingsIdMap = useMemo(
-    () => new Map(ratingRows.filter((row) => row.rating_date).map((row) => [row.rating_date as string, row.id])),
-    [ratingRows],
-  );
+  // What has loaded by the time an awaited lookup returns, which may be newer than
+  // what the click saw.
+  const loadedRef = useRef(gridData);
+  useEffect(() => {
+    loadedRef.current = gridData;
+  }, [gridData]);
 
   const mergedRatingsMap = useMemo(() => {
     const map = new Map(ratingsMap);
@@ -223,15 +229,13 @@ export function useTimeGrid(days: Date[]): TimeGridModel {
 
   const [ratingReconcileKey, setRatingReconcileKey] = useState<{
     keys: typeof dayKeys;
-    ids: typeof ratingsIdMap;
     scores: typeof ratingsMap;
-  }>({ keys: dayKeys, ids: ratingsIdMap, scores: ratingsMap });
+  }>({ keys: dayKeys, scores: ratingsMap });
   if (
     ratingReconcileKey.keys !== dayKeys ||
-    ratingReconcileKey.ids !== ratingsIdMap ||
     ratingReconcileKey.scores !== ratingsMap
   ) {
-    setRatingReconcileKey({ keys: dayKeys, ids: ratingsIdMap, scores: ratingsMap });
+    setRatingReconcileKey({ keys: dayKeys, scores: ratingsMap });
     setOptimisticRatings((prev) => {
       let didChange = false;
       const next = new Map(prev);
@@ -239,13 +243,7 @@ export function useTimeGrid(days: Date[]): TimeGridModel {
       prev.forEach((change, dateKey) => {
         if (!dayKeys.has(dateKey)) return;
 
-        const persistedId = ratingsIdMap.get(dateKey);
-        const persistedScore = ratingsMap.get(dateKey) ?? null;
-        const matchesPersisted = change.score === null
-          ? !persistedId
-          : Boolean(persistedId) && persistedId === change.rowId && persistedScore === change.score;
-
-        if (matchesPersisted) {
+        if ((ratingsMap.get(dateKey) ?? null) === change.score) {
           next.delete(dateKey);
           didChange = true;
         }
@@ -272,160 +270,72 @@ export function useTimeGrid(days: Date[]): TimeGridModel {
   }, [dayKeys, optimisticRatings]);
 
   const setRating = useCallback(
-    async (dateKey: string, score: number) => {
-      const existingId = ratingsIdMap.get(dateKey);
-      const persistedScore = ratingsMap.get(dateKey) ?? null;
-      const optimisticEntry = optimisticRatings.get(dateKey);
-      const currentScore = optimisticEntry ? optimisticEntry.score : persistedScore;
+    (dateKey: string, score: number) => {
       // Picking the score already set clears it — the toggle the grid expects.
-      const nextScore = currentScore === score ? null : score;
-
-      if (!existingId) {
-        cancelExecute(`daily-rating:${dateKey}`);
-
-        if (nextScore === null) {
-          setOptimisticRatings((prev) => {
-            if (!prev.has(dateKey)) return prev;
-            const next = new Map(prev);
-            next.delete(dateKey);
-            return next;
-          });
-          return;
-        }
-
-        const rowId = optimisticEntry?.rowId ?? uuidv4();
-        setOptimisticRatings((prev) => {
-          const next = new Map(prev);
-          next.set(dateKey, { rowId, score: nextScore });
-          return next;
-        });
-
-        const userId = await getCurrentUserId();
-        // Another click may have landed while awaiting the user id.
-        const latest = optimisticRatingsRef.current.get(dateKey);
-        if (!latest || latest.rowId !== rowId || latest.score !== nextScore) return;
-
-        debouncedExecute(
-          `INSERT INTO daily_ratings (id, user_id, rating_date, score, created_at) VALUES (?, ?, ?, ?, datetime('now'))`,
-          [rowId, userId, dateKey, nextScore],
-          `daily-rating:${dateKey}`,
-        );
-        return;
-      }
-
-      const entityId = `daily-rating:${existingId}`;
-      cancelExecute(entityId);
-
-      if (nextScore === null) {
-        cancelUpdate(existingId, "score", "daily_ratings");
-        debouncedExecute("DELETE FROM daily_ratings WHERE id = ?", [existingId], entityId);
-        setOptimisticRatings((prev) => {
-          const next = new Map(prev);
-          next.set(dateKey, { rowId: existingId, score: null });
-          return next;
-        });
-        return;
-      }
-
-      if (persistedScore === nextScore) {
-        cancelUpdate(existingId, "score", "daily_ratings");
-        setOptimisticRatings((prev) => {
-          if (!prev.has(dateKey)) return prev;
-          const next = new Map(prev);
-          next.delete(dateKey);
-          return next;
-        });
-        return;
-      }
-
-      debouncedUpdate(existingId, "score", nextScore, "daily_ratings");
-      setOptimisticRatings((prev) => {
-        const next = new Map(prev);
-        next.set(dateKey, { rowId: existingId, score: nextScore });
-        return next;
-      });
+      const nextScore = mergedRatingsMap.get(dateKey) === score ? null : score;
+      // Nothing to stand in for once the row on screen already says it.
+      const shown = nextScore === (ratingsMap.get(dateKey) ?? null);
+      setOptimisticRatings((prev) => withEntry(prev, dateKey, shown ? null : { score: nextScore }));
+      void setDailyRating(dateKey, nextScore);
     },
-    [optimisticRatings, ratingsIdMap, ratingsMap],
+    [mergedRatingsMap, ratingsMap],
   );
 
   const setCell = useCallback(
     async (day: Date, hour: number, existing: GridCell | undefined, activity: string | null) => {
-      const cellKey = hourCellKey(localDateKey(day), hour);
-      const persistedCell = gridData.get(cellKey);
-      const currentActivity = existing?.activityName ?? null;
-
-      if (activity === currentActivity) return;
+      if (activity === (existing?.activityName ?? null)) return;
       haptic();
 
-      // Local wall-clock parts as a UTC instant: the tracker's storage contract.
-      const isoTimestamp = new Date(Date.UTC(day.getFullYear(), day.getMonth(), day.getDate(), hour)).toISOString();
+      const dateKey = localDateKey(day);
+      const cellKey = hourCellKey(dateKey, hour);
+      const insertKey = `time-log:${cellKey}`;
+      const request = { rowId: uuidv4(), activityName: activity };
+      requestedCellsRef.current.set(cellKey, request);
+      cancelExecute(insertKey);
+      // Nothing to stand in for when what has loaded already says it.
+      const shownBy = (cells: GridData) => (cells.get(cellKey)?.activityName ?? null) === activity;
+      setOptimisticTimeLogs((prev) => withEntry(prev, cellKey, shownBy(gridData) ? null : request));
 
-      if (!persistedCell?.id) {
-        cancelExecute(`time-log:${cellKey}`);
+      // The saved row is asked of the database. What has loaded can be the last
+      // days' rows, or still hold one that was just deleted: trusting it would give
+      // the hour two rows, or save over none.
+      const [userId, rows] = await Promise.all([
+        getCurrentUserId(),
+        db.getAll<{ id: string; activity_name: string | null; start_timestamp: string }>(
+          "SELECT id, activity_name, start_timestamp FROM time_logs WHERE start_timestamp >= ? AND start_timestamp <= ?",
+          utcDayBounds(dateKey),
+        ),
+      ]);
+      if (requestedCellsRef.current.get(cellKey) !== request) return;
+      requestedCellsRef.current.delete(cellKey);
+      // Matched by hour and not by text: synced rows spell the same instant differently.
+      const saved = rows.find(({ start_timestamp }) => new Date(start_timestamp).getUTCHours() === hour);
 
-        if (activity === null) {
-          setOptimisticTimeLogs((prev) => {
-            if (!prev.has(cellKey)) return prev;
-            const next = new Map(prev);
-            next.delete(cellKey);
-            return next;
-          });
-          return;
-        }
-
-        const rowId = optimisticTimeLogs.get(cellKey)?.rowId ?? uuidv4();
-        setOptimisticTimeLogs((prev) => {
-          const next = new Map(prev);
-          next.set(cellKey, { rowId, activityName: activity });
-          return next;
-        });
-
-        const userId = await getCurrentUserId();
-        const latest = optimisticTimeLogsRef.current.get(cellKey);
-        if (!latest || latest.rowId !== rowId || latest.activityName !== activity) return;
-
+      if (!saved) {
+        if (activity === null) return;
+        setOptimisticTimeLogs((prev) => withEntry(prev, cellKey, request));
+        // Local wall-clock parts as a UTC instant: the tracker's storage contract.
+        const isoTimestamp = new Date(Date.UTC(day.getFullYear(), day.getMonth(), day.getDate(), hour)).toISOString();
         debouncedExecute(
           `INSERT INTO time_logs (id, user_id, activity_name, start_timestamp, duration_minutes, created_at)
-           VALUES (?, ?, ?, ?, 60, ?)`,
-          [rowId, userId, activity, isoTimestamp, new Date().toISOString()],
-          `time-log:${cellKey}`,
+         VALUES (?, ?, ?, ?, 60, ?)`,
+          [request.rowId, userId, activity, isoTimestamp, new Date().toISOString()],
+          insertKey,
         );
         return;
       }
 
-      const entityId = `time-log:${persistedCell.id}`;
-      cancelExecute(entityId);
-
-      if (activity === null) {
-        cancelUpdate(persistedCell.id, "activity_name", "time_logs");
-        debouncedExecute("DELETE FROM time_logs WHERE id = ?", [persistedCell.id], entityId);
-        setOptimisticTimeLogs((prev) => {
-          const next = new Map(prev);
-          next.set(cellKey, { rowId: persistedCell.id!, activityName: null });
-          return next;
-        });
-        return;
+      const deleteKey = `time-log:${saved.id}`;
+      cancelExecute(deleteKey);
+      if (activity !== null && activity !== saved.activity_name) {
+        debouncedUpdate(saved.id, "activity_name", activity, "time_logs");
+      } else {
+        cancelUpdate(saved.id, "activity_name", "time_logs");
+        if (activity === null) debouncedExecute("DELETE FROM time_logs WHERE id = ?", [saved.id], deleteKey);
       }
-
-      if (persistedCell.activityName === activity) {
-        cancelUpdate(persistedCell.id, "activity_name", "time_logs");
-        setOptimisticTimeLogs((prev) => {
-          if (!prev.has(cellKey)) return prev;
-          const next = new Map(prev);
-          next.delete(cellKey);
-          return next;
-        });
-        return;
-      }
-
-      debouncedUpdate(persistedCell.id, "activity_name", activity, "time_logs");
-      setOptimisticTimeLogs((prev) => {
-        const next = new Map(prev);
-        next.set(cellKey, { rowId: persistedCell.id!, activityName: activity });
-        return next;
-      });
+      setOptimisticTimeLogs((prev) => withEntry(prev, cellKey, shownBy(loadedRef.current) ? null : { rowId: saved.id, activityName: activity }));
     },
-    [gridData, optimisticTimeLogs],
+    [gridData],
   );
 
   return {

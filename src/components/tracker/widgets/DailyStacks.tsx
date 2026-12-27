@@ -47,42 +47,32 @@ export function DailyStacks({ days, data, colorMap, categoryMap }: WidgetProps) 
   const totalHours = dailyData.filter((d) => !d.isFuture).reduce((s, d) => s + d.total, 0);
 
   return (
-    <div className="border border-border rounded-lg bg-muted/40 dark:bg-card/80 p-3 flex flex-col relative h-full min-h-[258px]">
-      {/* SVG pattern definition for future days */}
-      <svg className="absolute h-0 w-0">
-        <defs>
-          <pattern id="hatch-future" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
-            <line x1="0" y1="0" x2="0" y2="6" stroke="currentColor" strokeWidth="1" opacity="0.15" />
-          </pattern>
-        </defs>
-      </svg>
-
+    <div className="rounded-[18px] border border-border bg-card p-3 flex flex-col relative h-full min-h-[258px]">
       <WidgetHeader icon={BarChart3} title="Daily" subtitle={totalHours > 0 ? `${totalHours}h` : undefined} className="relative z-20">
           {selectedDay !== null && (
             <DismissButton onClick={() => setSelectedDay(null)} />
           )}
           {totalHours > 0 && (
-            <ToggleButton active={excludeSleep} onClick={() => setExcludeSleep(!excludeSleep)} icon={Moon}>
-              {excludeSleep ? "Hidden" : "Sleep"}
-            </ToggleButton>
+            <ToggleButton active={excludeSleep} onClick={() => setExcludeSleep(!excludeSleep)} icon={Moon} label="Hide sleep" />
           )}
       </WidgetHeader>
 
       <div className="flex-1">
-        <div className={cn("grid grid-cols-7 gap-1 items-end h-full min-h-[80px] transition-all duration-300 ease-in-out", selectedDay !== null && "blur-sm opacity-40")}>
+        <div className={cn("grid grid-cols-7 gap-[5px] items-end h-full min-h-[80px] transition-all duration-300 ease-in-out", selectedDay !== null && "opacity-15")}>
           {dailyData.map((d, i) => (
-            <div
+            <button
+              type="button"
               key={d.day}
-              className={cn("flex flex-col items-center gap-0.5 h-full justify-end", !d.isFuture && d.total > 0 && "cursor-pointer")}
-              onClick={() => { if (!d.isFuture && d.total > 0) setSelectedDay(selectedDay === i ? null : i); }}
+              className="flex h-full min-w-0 flex-col items-center justify-end gap-1 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              disabled={d.isFuture || d.total === 0}
+              aria-label={`${d.day}: ${d.total}h tracked`}
+              onClick={() => setSelectedDay(selectedDay === i ? null : i)}
             >
               {/* Stacked bar or future placeholder */}
               {d.isFuture ? (
-                <svg className="w-full rounded-sm overflow-hidden" style={{ height: "100%" }}>
-                  <rect width="100%" height="100%" fill="url(#hatch-future)" />
-                </svg>
+                <span className="hatch w-full flex-1 rounded-md" />
               ) : d.total > 0 ? (
-                <div className="w-full flex flex-col-reverse rounded-sm overflow-hidden" style={{ height: `${(d.total / 24) * 100}%`, minHeight: "6px", transition: "height 0.3s ease-in-out" }}>
+                <div className="w-full flex flex-col-reverse rounded-md overflow-hidden" style={{ height: `${(d.total / 24) * 100}%`, minHeight: "6px", transition: "height 0.3s ease-in-out" }}>
                   {d.segments.map((seg) => (
                     <div
                       key={seg.name}
@@ -93,10 +83,10 @@ export function DailyStacks({ days, data, colorMap, categoryMap }: WidgetProps) 
                 </div>
               ) : null}
               {/* Hours label */}
-              {d.total > 0 && <span className="text-[8px] text-foreground font-medium">{d.total}</span>}
+              {d.total > 0 && <span className="text-xs leading-none font-medium text-foreground tabular-nums">{d.total}</span>}
               {/* Day label */}
-              <span className={cn("text-[8px]", d.isFuture ? "text-muted-foreground/50" : "text-muted-foreground")}>{d.letter}</span>
-            </div>
+              <span className="text-xs leading-none text-muted-foreground">{d.letter}</span>
+            </button>
           ))}
         </div>
 

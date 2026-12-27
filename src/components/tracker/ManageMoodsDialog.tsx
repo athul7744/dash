@@ -59,11 +59,11 @@ export function ManageMoodsDialog({ children, open, onOpenChange, hideTrigger = 
 
   return (
     <ManageNamedColorItemsDialog
-      title="Manage Moods"
-      createLabel="Add a mood (as the new best)"
+      title="Moods"
+      createLabel="New mood, above the best one"
       emptyLabel="No moods yet."
-      existingLabel="Your mood scale (worst → best)"
-      placeholder="Mood label..."
+      existingLabel="Worst to best"
+      placeholder="Name"
       itemTypeLabel="mood"
       colors={MOOD_COLORS}
       defaultColor="teal"

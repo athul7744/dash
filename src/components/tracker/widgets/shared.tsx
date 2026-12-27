@@ -9,23 +9,32 @@ import { WheelList } from "./WheelList";
 interface ToggleButtonProps {
   active: boolean;
   onClick: () => void;
-  icon?: LucideIcon;
-  children?: React.ReactNode;
+  icon: LucideIcon;
+  label: string;
+  /** Show the icon alone at every width; otherwise only a phone does. */
+  iconOnly?: boolean;
 }
 
-export function ToggleButton({ active, onClick, icon: Icon, children }: ToggleButtonProps) {
+/** Small to look at; the invisible border brings it up to a thumb's size. */
+const WIDGET_BUTTON =
+  "relative flex h-7 min-w-7 items-center justify-center gap-1.5 rounded-full text-xs font-medium outline-none transition-colors after:absolute after:-inset-2 focus-visible:ring-2 focus-visible:ring-ring";
+
+export function ToggleButton({ active, onClick, icon: Icon, label, iconOnly }: ToggleButtonProps) {
   return (
     <button
+      type="button"
       onClick={onClick}
+      aria-pressed={active}
+      aria-label={label}
+      title={label}
       className={cn(
-        "flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded-full transition-all duration-300 ease-in-out",
-        active
-          ? "bg-foreground text-background"
-          : "bg-muted text-muted-foreground hover:text-foreground"
+        WIDGET_BUTTON,
+        !iconOnly && "sm:px-2.5",
+        active ? "bg-foreground text-background" : "bg-muted text-muted-foreground hover:text-foreground",
       )}
     >
-      {Icon && <Icon className="h-2.5 w-2.5" />}
-      {children}
+      <Icon className="size-3.5" aria-hidden />
+      {iconOnly ? null : <span className="max-sm:hidden">{label}</span>}
     </button>
   );
 }
@@ -34,11 +43,8 @@ export function ToggleButton({ active, onClick, icon: Icon, children }: ToggleBu
 
 export function DismissButton({ onClick }: { onClick: () => void }) {
   return (
-    <button
-      onClick={onClick}
-      className="flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded-full transition-colors bg-foreground text-background"
-    >
-      <X className="h-2.5 w-2.5" />
+    <button type="button" onClick={onClick} aria-label="Clear the picked day" className={cn(WIDGET_BUTTON, "bg-foreground text-background")}>
+      <X className="size-3.5" aria-hidden />
     </button>
   );
 }
@@ -55,11 +61,11 @@ interface WidgetHeaderProps {
 
 export function WidgetHeader({ icon: Icon, title, subtitle, className, children }: WidgetHeaderProps) {
   return (
-    <div className={cn("flex items-center justify-between mb-2", className)}>
-      <div className="flex items-center gap-1.5">
-        <Icon className="h-3.5 w-3.5 text-muted-foreground" />
-        <h3 className="font-heading text-xs font-semibold text-foreground">{title}</h3>
-        {subtitle && <span className="text-[10px] text-muted-foreground tabular-nums">· {subtitle}</span>}
+    <div className={cn("flex h-7 items-center justify-between gap-2 mb-3", className)}>
+      <div className="flex min-w-0 items-center gap-2">
+        <Icon className="size-[17px] shrink-0 text-muted-foreground" aria-hidden />
+        <h3 className="font-heading text-[17px] leading-none font-bold text-foreground">{title}</h3>
+        {subtitle && <span className="truncate font-serif text-[15px] leading-tight text-muted-foreground tabular-nums">{subtitle}</span>}
       </div>
       {children && (
         <div className="flex items-center gap-1.5">{children}</div>
@@ -68,22 +74,26 @@ export function WidgetHeader({ icon: Icon, title, subtitle, className, children 
   );
 }
 
+/* ── The one big figure ─────────────────────────────────────────── */
+
+export function WidgetFigure({ value, unit, detail }: { value: React.ReactNode; unit?: string; detail?: string }) {
+  return (
+    <div className="mb-3">
+      <div className="flex items-baseline gap-1.5">
+        <span className="truncate font-heading text-4xl leading-none font-bold text-foreground tabular-nums">{value}</span>
+        {unit ? <span className="font-serif text-[15px] leading-none whitespace-nowrap text-muted-foreground">{unit}</span> : null}
+      </div>
+      {detail ? <div className="mt-1.5 truncate font-serif text-[15px] leading-tight text-muted-foreground">{detail}</div> : null}
+    </div>
+  );
+}
+
 /* ── Hatched empty state ────────────────────────────────────────── */
 
-export function HatchedEmpty({ id, label, className }: { id: string; label?: string; className?: string }) {
+export function HatchedEmpty({ label, className }: { label?: string; className?: string }) {
   return (
-    <div className={cn("relative rounded-sm overflow-hidden", className)}>
-      <svg className="w-full h-full">
-        <defs>
-          <pattern id={id} patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
-            <line x1="0" y1="0" x2="0" y2="6" stroke="currentColor" strokeWidth="1" opacity="0.12" />
-          </pattern>
-        </defs>
-        <rect width="100%" height="100%" fill={`url(#${id})`} />
-      </svg>
-      {label && (
-        <span className="absolute inset-0 flex items-center justify-center text-[10px] text-muted-foreground">{label}</span>
-      )}
+    <div className={cn("hatch flex items-center justify-center rounded-xl text-center", className)}>
+      {label ? <span className="rounded-full bg-card px-2.5 py-1 font-serif text-[15px] leading-tight text-muted-foreground">{label}</span> : null}
     </div>
   );
 }
@@ -98,10 +108,10 @@ interface WheelOverlayProps {
 export function WheelOverlay({ items, onClose }: WheelOverlayProps) {
   return (
     <div
-      className="absolute inset-0 flex items-center justify-center rounded-lg overflow-hidden z-10"
+      className="absolute inset-0 flex items-center justify-center rounded-[18px] overflow-hidden z-10"
       onClick={onClose}
     >
-      <div className="absolute inset-0 bg-background/70" />
+      <div className="absolute inset-0 bg-card/85" />
       <WheelList items={items} />
     </div>
   );
@@ -117,9 +127,9 @@ interface ActivityItemProps {
 
 export function ActivityItem({ name, color, value }: ActivityItemProps) {
   return (
-    <div className="flex items-center justify-between text-[11px]">
+    <div className="flex items-center justify-between text-sm">
       <div className="flex items-center gap-1.5">
-        <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: color }} />
+        <span className="size-2.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
         <span className="text-foreground font-medium">{name}</span>
       </div>
       <span className="text-muted-foreground tabular-nums">{value}</span>

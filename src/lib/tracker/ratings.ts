@@ -1,57 +1,49 @@
 import { v4 as uuidv4 } from "uuid";
 
+import { db } from "@/lib/powersync/db";
 import { getCurrentUserId } from "@/lib/shared/auth";
 import { cancelExecute, cancelUpdate, debouncedExecute, debouncedUpdate } from "@/lib/shared/debounced-update";
 
-export interface ExistingRating {
-  id: string;
-  score: number | null;
-}
+/** The last mood asked of each day, so a slower lookup for an earlier tap can tell it was overtaken. */
+const requested = new Map<string, symbol>();
 
 /**
- * Upsert (or clear) a day's mood rating in `daily_ratings`. Mirrors the
- * tracker page's handler: clicking the currently-selected score again clears
- * it. Writes are debounced/keyed so rapid taps coalesce.
+ * Save a day's mood, or clear it with null. Rapid taps on one day coalesce.
  *
- * Note: `daily_ratings.rating_date` is keyed by the LOCAL calendar date
- * (`format(new Date(), "yyyy-MM-dd")`), unlike `time_logs` which is UTC-naive.
+ * The saved row is asked of the database, not taken from the caller: what a screen
+ * has loaded trails the last write, and a day must never get two rows.
  *
- * @returns the resulting score (`null` when cleared) for optimistic UI.
+ * `rating_date` is the LOCAL calendar date, unlike `time_logs`, which is UTC-naive.
  */
-export async function setDailyRating(
-  dateStr: string,
-  score: number,
-  existing?: ExistingRating | null,
-): Promise<number | null> {
-  const currentScore = existing?.score ?? null;
-  const nextScore = currentScore === score ? null : score;
-  const existingId = existing?.id;
+export async function setDailyRating(dateKey: string, score: number | null): Promise<void> {
+  const insertKey = `daily-rating:${dateKey}`;
+  const request = Symbol();
+  requested.set(dateKey, request);
+  cancelExecute(insertKey);
 
-  // No row yet → insert (or no-op if toggling an already-empty day).
-  if (!existingId) {
-    const entityKey = `daily-rating:${dateStr}`;
-    cancelExecute(entityKey);
-    if (nextScore === null) return null;
+  const [userId, saved] = await Promise.all([
+    getCurrentUserId(),
+    db.getOptional<{ id: string; score: number | null }>("SELECT id, score FROM daily_ratings WHERE rating_date = ? LIMIT 1", [dateKey]),
+  ]);
+  if (requested.get(dateKey) !== request) return;
+  requested.delete(dateKey);
 
-    const userId = await getCurrentUserId();
+  if (!saved) {
+    if (score === null) return;
     debouncedExecute(
       `INSERT INTO daily_ratings (id, user_id, rating_date, score, created_at) VALUES (?, ?, ?, ?, datetime('now'))`,
-      [uuidv4(), userId, dateStr, nextScore],
-      entityKey,
+      [uuidv4(), userId, dateKey, score],
+      insertKey,
     );
-    return nextScore;
+    return;
   }
 
-  // Existing row → update score, or delete when cleared.
-  const entityKey = `daily-rating:${existingId}`;
-  cancelExecute(entityKey);
-
-  if (nextScore === null) {
-    cancelUpdate(existingId, "score", "daily_ratings");
-    debouncedExecute("DELETE FROM daily_ratings WHERE id = ?", [existingId], entityKey);
-    return null;
+  const deleteKey = `daily-rating:${saved.id}`;
+  cancelExecute(deleteKey);
+  if (score !== null && score !== saved.score) {
+    debouncedUpdate(saved.id, "score", score, "daily_ratings");
+    return;
   }
-
-  debouncedUpdate(existingId, "score", nextScore, "daily_ratings");
-  return nextScore;
+  cancelUpdate(saved.id, "score", "daily_ratings");
+  if (score === null) debouncedExecute("DELETE FROM daily_ratings WHERE id = ?", [saved.id], deleteKey);
 }

@@ -18,11 +18,9 @@ import {
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Select,
@@ -31,8 +29,10 @@ import {
   SelectTrigger,
 } from "@/components/ui/select";
 import { cn } from "@/lib/shared/utils";
+import { Input } from "@/components/ui/input";
+import { HEADER_ACTION } from "@/components/ui/tool-button";
 import { ColorSwatches } from "@/components/ui/color-swatches";
-import { HEADER_ACTION_BASE } from "@/lib/shared/apps";
+import { SectionLabel } from "@/components/shell/SectionLabel";
 
 type ManagedColorItem = {
   id: string;
@@ -59,7 +59,6 @@ type TriggerConfig = {
   icon: LucideIcon;
   label: string;
   /** Optional accent hover for the app's ONE primary action; omit to stay neutral. */
-  hoverClassName?: string;
 };
 
 export type CategoryOption = { value: string; label: string };
@@ -135,18 +134,17 @@ function ItemRow<TItem extends ManagedColorItem>({
   };
 
   return (
-    <div className="group flex items-center justify-between rounded-md border px-3 py-2">
-      <div className="flex items-center gap-2">
+    <div className="flex min-h-13 items-center gap-1 border-t border-border first:border-t-0">
+      <div className="flex min-w-0 flex-1 items-center gap-1">
         <Popover open={isColorPickerOpen} onOpenChange={setIsColorPickerOpen}>
           <PopoverTrigger
-            className={cn(
-              "h-4 w-4 cursor-pointer rounded-full transition-transform hover:scale-110 ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-              getDotClass(resolvedColor || fallbackColor)
-            )}
+            className="group -ml-2.5 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
             title={`Change color (${resolvedColor || fallbackColor})`}
             aria-label={`Change ${item.name ?? "item"} color (${resolvedColor || fallbackColor})`}
-          />
-          <PopoverContent className="w-[200px] p-2" align="start">
+          >
+            <span className={cn("size-[22px] rounded-full transition-transform group-hover:scale-110", getDotClass(resolvedColor || fallbackColor))} />
+          </PopoverTrigger>
+          <PopoverContent className="w-60 p-3" align="start">
             <ColorSwatches
               size="sm"
               colors={colors}
@@ -164,6 +162,7 @@ function ItemRow<TItem extends ManagedColorItem>({
         {onRename ? (
           <input
             value={nameDraft}
+            aria-label={`Rename ${item.name ?? itemTypeLabel}`}
             maxLength={30}
             onFocus={() => {
               nameFocusedRef.current = true;
@@ -180,23 +179,23 @@ function ItemRow<TItem extends ManagedColorItem>({
               }
             }}
             className={cn(
-              "min-w-0 flex-1 rounded-sm px-2 py-0.5 text-xs font-medium outline-none focus:ring-1 focus:ring-ring",
+              "h-9 min-w-0 flex-1 rounded-[10px] px-3 text-base font-semibold outline-none focus:ring-2 focus:ring-ring sm:text-sm",
               getItemClass(resolvedColor || fallbackColor),
             )}
           />
         ) : (
-          <span className={cn("rounded-sm px-2 py-0.5 text-xs font-medium", getItemClass(resolvedColor || fallbackColor))}>
+          <span className={cn("truncate rounded-[10px] px-3 py-1.5 text-base font-semibold sm:text-sm", getItemClass(resolvedColor || fallbackColor))}>
             {item.name ?? ""}
           </span>
         )}
       </div>
-      <div className="flex shrink-0 items-center gap-1">
+      <div className="flex shrink-0 items-center">
         {categoryOptions && onUpdateCategory && (
           <Select
             value={item.category ?? categoryOptions[0]?.value ?? ""}
             onValueChange={(v: string | null) => v && onUpdateCategory(item.id, v)}
           >
-            <SelectTrigger size="sm" className="h-7 w-auto gap-1 text-xs text-muted-foreground">
+            <SelectTrigger size="sm" aria-label={`Kind of ${item.name ?? itemTypeLabel}`} className="w-auto gap-1 border-none bg-transparent px-2 text-sm text-muted-foreground dark:bg-transparent">
               <span>
                 {categoryOptions.find((o) => o.value === (item.category ?? categoryOptions[0]?.value))?.label ??
                   (item.category ?? "")}
@@ -214,10 +213,11 @@ function ItemRow<TItem extends ManagedColorItem>({
         <Button
           variant="ghost"
           size="icon"
-          className="h-7 w-7 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:text-destructive"
+          aria-label={`Delete ${item.name ?? itemTypeLabel}`}
+          className="-mr-2 size-11 text-muted-foreground hover:text-destructive"
           onClick={() => setIsDeleteOpen(true)}
         >
-          <Trash2 className="h-4 w-4" />
+          <Trash2 className="size-[18px]" aria-hidden />
         </Button>
       </div>
       <AlertDialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
@@ -225,13 +225,13 @@ function ItemRow<TItem extends ManagedColorItem>({
           <AlertDialogHeader>
             <AlertDialogTitle>Delete &ldquo;{item.name}&rdquo;?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently remove this item. This action cannot be undone.
+              This removes it for good. It can&rsquo;t be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              destructive
               onClick={() => void onDelete(item.id)}
             >
               Delete
@@ -483,88 +483,89 @@ export function ManageNamedColorItemsDialog<TItem extends ManagedColorItem>({
           {children}
         </DialogTrigger>
       ) : (
-        <DialogTrigger className={cn(HEADER_ACTION_BASE, trigger.hoverClassName ?? "hover:text-foreground")}>
-          <TriggerIcon className="h-4 w-4" />
-          <span className="hidden sm:inline">{trigger.label}</span>
+        <DialogTrigger
+          aria-label={trigger.label}
+          title={trigger.label}
+          className={HEADER_ACTION}
+        >
+          <TriggerIcon className="size-[17px]" aria-hidden />
+          <span className="max-xl:hidden">{trigger.label}</span>
         </DialogTrigger>
       ))}
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-        </DialogHeader>
+      <DialogContent className="grid max-h-[88dvh] grid-rows-[auto_auto_minmax(0,1fr)] gap-5 sm:max-h-[80vh] sm:max-w-md">
+        <DialogTitle>{title}</DialogTitle>
 
-        <div className="flex flex-col gap-6 py-4">
-          <form onSubmit={handleAdd} className="flex flex-col gap-3">
-            <div className="flex flex-col gap-2">
-              <Label htmlFor={`${itemTypeLabel}Name`}>{createLabel}</Label>
-              <div className="flex gap-2">
-                <input
-                  autoFocus
-                  id={`${itemTypeLabel}Name`}
-                  value={newName}
-                  onChange={(event) => setNewName(event.target.value)}
-                  placeholder={placeholder}
-                  maxLength={30}
-                  className="h-8 w-full min-w-0 flex-1 rounded-lg border border-input bg-transparent px-2.5 py-1 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50"
-                />
-                <Button type="submit" disabled={!newName.trim()}>
-                  <Plus className="mr-1 h-4 w-4" />
-                  Add
-                </Button>
-              </div>
-            </div>
-
-            <ColorSwatches
-              className="mt-1"
-              colors={colors}
-              value={newColor}
-              onChange={setNewColor}
-              getDotClass={getDotClass}
-              itemTypeLabel={itemTypeLabel}
+        <form onSubmit={handleAdd} className="min-w-0">
+          <label htmlFor={`${itemTypeLabel}Name`} className="mb-2 block text-sm font-medium">
+            {createLabel}
+          </label>
+          <div className="flex gap-2">
+            <Input
+              autoFocus
+              id={`${itemTypeLabel}Name`}
+              value={newName}
+              onChange={(event) => setNewName(event.target.value)}
+              placeholder={placeholder}
+              maxLength={30}
+              className="min-w-0 flex-1"
             />
+            <Button type="submit" disabled={!newName.trim()}>
+              <Plus aria-hidden />
+              Add
+            </Button>
+          </div>
 
-            {categoryOptions && (
-              <div className="flex items-center gap-2">
-                <Label className="text-xs text-muted-foreground">Category</Label>
-                <Select value={newCategory} onValueChange={(v: string | null) => v && setNewCategory(v)}>
-                  <SelectTrigger size="sm" className="h-7 w-auto gap-1 text-xs">
-                    <span>{categoryOptions.find((o) => o.value === newCategory)?.label ?? newCategory}</span>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {categoryOptions.map((opt) => (
-                      <SelectItem key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-          </form>
+          <ColorSwatches
+            size="lg"
+            className="-mx-1.5 mt-3"
+            colors={colors}
+            value={newColor}
+            onChange={setNewColor}
+            getDotClass={getDotClass}
+            itemTypeLabel={itemTypeLabel}
+          />
 
-          <div className="border-t pt-4">
-            <Label className="mb-3 block text-muted-foreground">{existingLabel}</Label>
-            <div className="flex max-h-[250px] flex-col gap-2 overflow-y-auto pr-1">
-              {visibleItems.length === 0 ? (
-                <p className="py-4 text-center text-sm italic text-muted-foreground">{emptyLabel}</p>
-              ) : (
-                visibleItems.map((item) => (
-                  <ItemRow
-                    key={item.id}
-                    item={item}
-                    itemTypeLabel={itemTypeLabel}
-                    colors={colors}
-                    getDotClass={getDotClass}
-                    getItemClass={getItemClass}
-                    onDelete={handleDelete}
-                    onUpdateColor={handleUpdateColor}
-                    onRename={onRename ? handleRename : undefined}
-                    categoryOptions={categoryOptions}
-                    onUpdateCategory={onUpdateCategory ? handleUpdateCategory : undefined}
-                  />
-                ))
-              )}
+          {categoryOptions && (
+            <div className="mt-2 flex items-center justify-between gap-3">
+              <span className="text-sm">Kind</span>
+              <Select value={newCategory} onValueChange={(v: string | null) => v && setNewCategory(v)}>
+                <SelectTrigger size="sm" aria-label={`Kind of the new ${itemTypeLabel}`} className="w-auto gap-1.5 bg-field">
+                  <span>{categoryOptions.find((o) => o.value === newCategory)?.label ?? newCategory}</span>
+                </SelectTrigger>
+                <SelectContent>
+                  {categoryOptions.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
+          )}
+        </form>
+
+        <div className="flex min-h-0 min-w-0 flex-col">
+          <SectionLabel count={visibleItems.length} className="mb-1.5">{existingLabel}</SectionLabel>
+          <div className="-mx-2 min-h-24 flex-1 overflow-y-auto overscroll-contain px-2">
+            {visibleItems.length === 0 ? (
+              <p className="py-6 text-center font-serif text-base text-muted-foreground">{emptyLabel}</p>
+            ) : (
+              visibleItems.map((item) => (
+                <ItemRow
+                  key={item.id}
+                  item={item}
+                  itemTypeLabel={itemTypeLabel}
+                  colors={colors}
+                  getDotClass={getDotClass}
+                  getItemClass={getItemClass}
+                  onDelete={handleDelete}
+                  onUpdateColor={handleUpdateColor}
+                  onRename={onRename ? handleRename : undefined}
+                  categoryOptions={categoryOptions}
+                  onUpdateCategory={onUpdateCategory ? handleUpdateCategory : undefined}
+                />
+              ))
+            )}
           </div>
         </div>
       </DialogContent>

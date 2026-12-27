@@ -2,25 +2,25 @@
 
 import { usePowerSync } from "@powersync/react";
 import { motion, useReducedMotion } from "motion/react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { format, startOfWeek, endOfWeek, eachDayOfInterval, getYear } from "date-fns";
 import { v4 as uuidv4 } from "uuid";
-import { Timer, CalendarDays, Activity, Smile } from "lucide-react";
+import { Timer, CalendarDays, Activity, Smile, SmilePlus } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 
 import { AppHeader } from "@/components/AppHeader";
 import { ActivityToolbar } from "@/components/tracker/ActivityToolbar";
-import { TimeGrid, GridCell } from "@/components/tracker/TimeGrid";
+import { TimeGrid } from "@/components/tracker/TimeGrid";
 import { ManageActivitiesDialog } from "@/components/tracker/ManageActivitiesDialog";
 import { ManageMoodsDialog } from "@/components/tracker/ManageMoodsDialog";
-import { WeekNavigator, WeekNavigatorFab } from "@/components/tracker/WeekNavigator";
+import { WeekNavigator } from "@/components/tracker/WeekNavigator";
 import { WeekWidgets } from "@/components/tracker/widgets";
 import { WeekJournalDiary } from "@/components/journal/WeekJournalDiary";
 import { WeekViewSkeleton } from "@/components/tracker/WeekViewSkeleton";
 import { YearActivityGrid } from "@/components/tracker/YearActivityGrid";
 import { YearSelect } from "@/components/tracker/YearSelect";
 import { YearRatingGrid } from "@/components/tracker/YearRatingGrid";
-import { MobileBottomFabs } from "@/components/MobileBottomFabs";
+import { PhoneFloat } from "@/components/shell/MainButton";
 import { getCurrentUserId } from "@/lib/shared/auth";
 import { getApp } from "@/lib/shared/apps";
 import { flushAllUpdates } from "@/lib/shared/debounced-update";
@@ -88,17 +88,11 @@ export function TrackerWorkspace() {
     void getCurrentUserId();
   }, []);
 
-  // Flush pending journal edits (10s block-store debounce) on hard page unload.
-  useEffect(() => {
-    const flush = () => {
-      flushAllUpdates();
-      void flushAllBlockDocumentPersisters();
-    };
-    window.addEventListener("beforeunload", flush);
-    return () => {
-      window.removeEventListener("beforeunload", flush);
-      flush();
-    };
+  // Save what is still waiting when the tracker closes; leaving the app altogether
+  // is `FlushOnHide`'s.
+  useEffect(() => () => {
+    void flushAllUpdates();
+    void flushAllBlockDocumentPersisters();
   }, []);
 
   // Seed defaults on first load if the user has no activity types / moods yet
@@ -165,19 +159,6 @@ export function TrackerWorkspace() {
     setWidgetData({ days, data: grid.data, ratings: grid.ratings });
   }
 
-  // The brush lives here; the hook takes the intent.
-  const handleRate = useCallback((dateStr: string, score: number) => void grid.setRating(dateStr, score), [grid]);
-
-  const handleCellClick = useCallback(
-    (day: Date, hour: number, existing: GridCell | undefined) => {
-      if (!activeActivity) return;
-      void grid.setCell(day, hour, existing, activeActivity === "__eraser__" ? null : activeActivity);
-    },
-    [activeActivity, grid],
-  );
-
-  const showSkeleton = grid.isLoading;
-
   // A day in a year heatmap opens that day. It used to jump to the day's week,
   // which was the closest thing to a day view before one existed.
   const handleDayClick = (date: Date) => router.push(`/day/${localDateKey(date)}`);
@@ -192,12 +173,12 @@ export function TrackerWorkspace() {
         mobileMenuItems={
           <>
             <DropdownMenuItem onClick={() => setIsManageActivitiesOpen(true)}>
-              <span>Manage Activities</span>
-              <Timer className="ml-auto h-4 w-4 text-muted-foreground" />
+              <Timer aria-hidden />
+              Manage activities
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => setIsManageMoodsOpen(true)}>
-              <span>Manage Moods</span>
-              <Smile className="ml-auto h-4 w-4 text-muted-foreground" />
+              <SmilePlus aria-hidden />
+              Manage moods
             </DropdownMenuItem>
           </>
         }
@@ -212,111 +193,124 @@ export function TrackerWorkspace() {
       <ManageActivitiesDialog open={isManageActivitiesOpen} onOpenChange={setIsManageActivitiesOpen} hideTrigger />
       <ManageMoodsDialog open={isManageMoodsOpen} onOpenChange={setIsManageMoodsOpen} hideTrigger />
 
-      {/* View Tabs */}
-      <div className="border-b border-border px-[var(--app-gutter-x)] flex items-center gap-1 overflow-x-auto overscroll-y-none [touch-action:pan-x_pan-y]">
-        {TRACKER_TABS.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            onClick={() => setView(id)}
-            className={cn(
-              "relative flex items-center gap-1.5 px-3 py-2 font-heading text-sm font-medium transition-colors whitespace-nowrap",
-              view === id ? "text-teal-600 dark:text-teal-400" : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <Icon className="h-3.5 w-3.5" />
-            {label}
-            {view === id && (
-              <motion.span
-                layoutId="tracker-tab-underline"
-                transition={reduce ? { duration: 0 } : SPRING_SOFT}
-                className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-teal-600 dark:bg-teal-400"
-              />
-            )}
-          </button>
-        ))}
-      </div>
-
-      <div className="flex-1 min-w-0 overflow-x-hidden overflow-y-auto px-[var(--app-gutter-x)] py-4 pb-[var(--mobile-bottom-fab-clearance)] sm:pb-4 md:py-8">
-        {/* Week View */}
-        {visited.has("week") && (
-          <div className={cn("space-y-4", view !== "week" && "hidden")}>
-            <WeekNavigator currentDate={currentDate} onDateChange={setCurrentDate} />
-
-            {showSkeleton ? (
-              <WeekViewSkeleton />
-            ) : (
-              <div className={cn("min-w-0 overflow-x-hidden transition-opacity duration-150", isDataStale && "opacity-70")}>
-                <section className="mb-3 min-w-0 overflow-x-hidden [touch-action:pan-y]">
-                  <ActivityToolbar
-                    activities={activityTypes.map((a) => ({ name: a.name ?? "", color: a.color ?? "teal" }))}
-                    active={activeActivity}
-                    onSelect={setActiveActivity}
-                  />
-                </section>
-
-                <section className="min-w-0 overflow-x-hidden">
-                  <TimeGrid days={days} data={grid.data} colorMap={activityColorMap} onCellClick={handleCellClick} ratings={grid.ratings} onRate={handleRate} moods={moods} />
-                </section>
-
-                {/* Below the full-width grid: analytics on the left, the journal
-                    as a sticky readable column on the right (stacks on mobile). */}
-                <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] [touch-action:pan-y]">
-                  <section className="min-w-0 overflow-x-hidden">
-                    <WeekWidgets days={widgetData.days} data={widgetData.data} colorMap={activityColorMap} categoryMap={activityCategoryMap} ratings={widgetData.ratings} moods={moods} />
-                  </section>
-
-                  <section className="min-w-0 pb-16 sm:pb-0 lg:sticky lg:top-4 lg:self-start">
-                    <WeekJournalDiary weekStart={days[0]} />
-                  </section>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Year Activity Heatmap */}
-        {visited.has("activity") && (
-          <div className={cn("space-y-4", view !== "activity" && "hidden")}>
-            <YearActivityGrid
-              active={view === "activity"}
-              year={selectedYear}
-              onDayClick={handleDayClick}
-              optimisticTimeLogs={grid.optimisticTimeLogs}
-              headerLeft={
-                <YearSelect
-                  years={years}
-                  value={selectedYear}
-                  onChange={setSelectedYear}
-                  className="pt-1"
+      {/* Drawn over the header's own bottom line, so a phone's title and tabs read as
+          one bar with the line under both. */}
+      <div className="relative z-20 -mt-px flex shrink-0 items-center justify-between gap-4 border-b border-border bg-background px-4 sm:mt-0 sm:h-[54px] sm:items-end sm:px-6">
+        <nav aria-label="View" className="flex w-full sm:-ml-3 sm:w-auto">
+          {TRACKER_TABS.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setView(id)}
+              aria-current={view === id ? "page" : undefined}
+              className={cn(
+                "relative flex h-11 flex-1 items-center justify-center gap-2 font-heading text-base leading-none font-semibold whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:flex-none sm:px-6",
+                view === id ? "text-app" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Icon className="size-[17px]" aria-hidden />
+              {label}
+              {view === id && (
+                <motion.span
+                  layoutId="tracker-tab-underline"
+                  transition={reduce ? { duration: 0 } : SPRING_SOFT}
+                  className="absolute inset-x-0 -bottom-px h-0.5 bg-app"
                 />
-              }
-            />
+              )}
+            </button>
+          ))}
+        </nav>
+        {view === "week" ? (
+          <div className="hidden self-center sm:block">
+            <WeekNavigator currentDate={currentDate} onDateChange={setCurrentDate} />
           </div>
-        )}
-
-        {/* Year Rating Heatmap */}
-        {visited.has("mood") && (
-          <div className={cn("space-y-4", view !== "mood" && "hidden")}>
-            <YearRatingGrid
-              active={view === "mood"}
-              year={selectedYear}
-              onDayClick={handleDayClick}
-              moods={moods}
-              optimisticRatings={grid.optimisticRatings}
-              optimisticTimeLogs={grid.optimisticTimeLogs}
-              headerLeft={
-                <YearSelect years={years} value={selectedYear} onChange={setSelectedYear} />
-              }
-            />
-          </div>
-        )}
+        ) : null}
       </div>
 
-      <MobileBottomFabs
-        app={trackerApp}
-        centerContent={view === "week" ? <WeekNavigatorFab currentDate={currentDate} onDateChange={setCurrentDate} /> : undefined}
-        centerShellClassName="h-12 px-2.5 py-0"
-      />
+      <div className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-[var(--mobile-bottom-fab-clearance)] sm:pb-10">
+        <div className="mx-auto max-w-7xl px-3 pt-4 sm:px-6 sm:pt-5">
+          {/* Week View */}
+          {visited.has("week") && (
+            <div className={cn(view !== "week" && "hidden")}>
+              {grid.isLoading ? (
+                <WeekViewSkeleton />
+              ) : (
+                <div className={cn("min-w-0 transition-opacity duration-150", isDataStale && "opacity-70")}>
+                  {/* Off the right edge on a phone, where the pills scroll away under it. */}
+                  <section className="mb-4 max-sm:-mr-3 sm:mb-[18px]">
+                    <ActivityToolbar
+                      activities={activityTypes.map((a) => ({ name: a.name ?? "", color: a.color ?? "teal" }))}
+                      active={activeActivity}
+                      onSelect={setActiveActivity}
+                    />
+                  </section>
+
+                  <TimeGrid
+                    days={days}
+                    data={grid.data}
+                    colorMap={activityColorMap}
+                    brush={activeActivity}
+                    onPaint={grid.setCell}
+                    ratings={grid.ratings}
+                    onRate={grid.setRating}
+                    moods={moods}
+                  />
+
+                  {/* Below the full-width grid: analytics on the left, the journal
+                      as a sticky readable column on the right (stacks on mobile). */}
+                  <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+                    <section className="min-w-0">
+                      <WeekWidgets days={widgetData.days} data={widgetData.data} colorMap={activityColorMap} categoryMap={activityCategoryMap} ratings={widgetData.ratings} moods={moods} />
+                    </section>
+
+                    <section className="min-w-0 lg:sticky lg:top-5 lg:self-start">
+                      <WeekJournalDiary weekStart={days[0]} />
+                    </section>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Year Activity Heatmap */}
+          {visited.has("activity") && (
+            <div className={cn(view !== "activity" && "hidden")}>
+              <YearActivityGrid
+                active={view === "activity"}
+                year={selectedYear}
+                onDayClick={handleDayClick}
+                optimisticTimeLogs={grid.optimisticTimeLogs}
+                headerLeft={
+                  <YearSelect years={years} value={selectedYear} onChange={setSelectedYear} />
+                }
+              />
+            </div>
+          )}
+
+          {/* Year Rating Heatmap */}
+          {visited.has("mood") && (
+            <div className={cn(view !== "mood" && "hidden")}>
+              <YearRatingGrid
+                active={view === "mood"}
+                year={selectedYear}
+                onDayClick={handleDayClick}
+                moods={moods}
+                optimisticRatings={grid.optimisticRatings}
+                optimisticTimeLogs={grid.optimisticTimeLogs}
+                headerLeft={
+                  <YearSelect years={years} value={selectedYear} onChange={setSelectedYear} />
+                }
+              />
+            </div>
+          )}
+        </div>
+      </div>
+
+      {view === "week" ? (
+        <PhoneFloat align="center">
+          <WeekNavigator currentDate={currentDate} onDateChange={setCurrentDate} pill />
+        </PhoneFloat>
+      ) : null}
     </div>
   );
 }

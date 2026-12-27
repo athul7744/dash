@@ -10,9 +10,9 @@ import { AnimatedWidget } from "./AnimatedWidget";
 
 export function WeekWidgets(props: WidgetProps) {
   return (
-    <div className="space-y-4 [touch-action:pan-y]">
+    <div className="space-y-3 sm:space-y-4 [touch-action:pan-y]">
       {/* Row 1: Sleep + Mood */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4">
         <AnimatedWidget delay={0}>
           <SleepStats {...props} />
         </AnimatedWidget>
@@ -22,7 +22,7 @@ export function WeekWidgets(props: WidgetProps) {
       </div>
 
       {/* Row 2: Activity + Daily */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4">
         <AnimatedWidget delay={0}>
           <ActivityBreakdown {...props} />
         </AnimatedWidget>

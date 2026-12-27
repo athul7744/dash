@@ -18,12 +18,17 @@ import { cn } from "@/lib/shared/utils";
 
 const WEEKDAY_INITIALS = ["M", "T", "W", "T", "F", "S", "S"];
 const MONTH_INITIALS = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
-const SLEEP_HEX = "#6366f1"; // indigo — sleep's own accent, matching the prototype
 
 /* ── Small shared primitives ─────────────────────────────────────── */
 
-function SectionLabel({ children }: { children: string }) {
-  return <h4 className="mb-2 text-[0.7rem] font-semibold uppercase tracking-wide text-muted-foreground">{children}</h4>;
+/** Names a part of the panel, with what its figures are in beside it. */
+function SectionLabel({ children, unit }: { children: string; unit?: string }) {
+  return (
+    <h4 className="mb-2 flex items-baseline gap-2 font-heading text-[17px] leading-tight font-bold text-foreground">
+      {children}
+      {unit ? <span className="font-sans text-[13px] font-normal text-muted-foreground">{unit}</span> : null}
+    </h4>
+  );
 }
 
 /* ── Activity: drillable chart + detail primitives ───────────────── */
@@ -74,7 +79,7 @@ function BarChart({
       </div>
       <div className="mt-1.5 flex gap-[3px]">
         {labels.map((l, i) => (
-          <span key={i} className="flex-1 text-center text-[0.6rem] text-muted-foreground">{l}</span>
+          <span key={i} className="flex-1 text-center text-xs text-muted-foreground">{l}</span>
         ))}
       </div>
     </div>
@@ -83,22 +88,22 @@ function BarChart({
 
 /** A hoverable readout line that falls back to a hint when nothing is hovered. */
 function Readout({ children }: { children: ReactNode }) {
-  return <p className="mt-1.5 min-h-[1.05rem] text-[0.7rem] leading-tight text-muted-foreground [&_b]:font-semibold [&_b]:text-foreground">{children}</p>;
+  return <p className="mt-1.5 min-h-5 text-[13px] leading-tight text-muted-foreground [&_b]:font-semibold [&_b]:text-foreground">{children}</p>;
 }
 
 function DetailStat({ value, label }: { value: string; label: string }) {
   return (
-    <div className="rounded-lg bg-muted/40 px-2.5 py-2">
-      <div className="font-heading text-base font-semibold tabular-nums text-foreground">{value}</div>
-      <div className="mt-0.5 text-[0.6rem] uppercase tracking-wide text-muted-foreground">{label}</div>
+    <div className="rounded-xl bg-muted px-3 py-2.5">
+      <div className="font-heading text-lg leading-tight font-bold tabular-nums text-foreground">{value}</div>
+      <div className="mt-0.5 text-xs text-muted-foreground">{label}</div>
     </div>
   );
 }
 
-function DetailChart({ eyebrow, chart }: { eyebrow: string; chart: ReactNode }) {
+function DetailChart({ title, unit, chart }: { title: string; unit?: string; chart: ReactNode }) {
   return (
     <section>
-      <SectionLabel>{eyebrow}</SectionLabel>
+      <SectionLabel unit={unit}>{title}</SectionLabel>
       {chart}
     </section>
   );
@@ -110,13 +115,13 @@ function ActivityRow({ activity, onOpen }: { activity: ActivityDetail; onOpen: (
     <button
       type="button"
       onClick={onOpen}
-      className="grid w-full grid-cols-[10px_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 rounded-lg px-1.5 py-1.5 text-left transition-colors hover:bg-muted/50"
+      className="grid w-full grid-cols-[10px_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1.5 rounded-xl px-1.5 py-2 text-left transition-colors hover:bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: activity.hex }} />
-      <span className="truncate text-[0.8rem] font-medium text-foreground">{activity.name}</span>
+      <span className="truncate text-[15px] font-medium text-foreground">{activity.name}</span>
       <span className="flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
         <b className="font-semibold text-foreground">{activity.hours}</b>h · {Math.round(activity.percentage)}%
-        <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/50" />
+        <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
       </span>
       {/* Bar tracks share of tracked time, so it matches the % shown. */}
       <span className="col-span-3 h-1 overflow-hidden rounded-full bg-muted">
@@ -128,7 +133,7 @@ function ActivityRow({ activity, onOpen }: { activity: ActivityDetail; onOpen: (
 
 function BackButton({ onClick, label }: { onClick: () => void; label: string }) {
   return (
-    <button type="button" onClick={onClick} className="mb-2.5 inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground">
+    <button type="button" onClick={onClick} className="-ml-1 mb-1 inline-flex h-11 items-center gap-1 pr-3 text-sm text-muted-foreground sm:h-9 transition-colors hover:text-foreground">
       <ChevronLeft className="h-3.5 w-3.5" /> {label}
     </button>
   );
@@ -152,9 +157,9 @@ function ActivityDetailView({ activity, onBack, fill }: { activity: ActivityDeta
       <BackButton onClick={onBack} label="Activities" />
       <div className="flex items-center gap-2">
         <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: activity.hex }} />
-        <h3 className="font-heading text-base font-semibold text-foreground">{activity.name}</h3>
+        <h3 className="font-heading text-lg leading-tight font-bold text-foreground">{activity.name}</h3>
       </div>
-      <p className="mt-0.5 mb-3.5 text-xs text-muted-foreground [&_b]:font-semibold [&_b]:text-foreground">
+      <p className="mt-1 mb-4 font-serif text-[15px] text-muted-foreground [&_b]:font-semibold [&_b]:text-foreground">
         <b>{activity.hours}</b> h this year · <b>{pct}%</b> of tracked time
       </p>
 
@@ -167,18 +172,19 @@ function ActivityDetailView({ activity, onBack, fill }: { activity: ActivityDeta
 
       <div className="space-y-3.5">
         <DetailChart
-          eyebrow="Across the year"
+          title="Across the year"
           chart={<BarChart values={activity.monthly} labels={MONTH_INITIALS} hex={activity.hex} onHover={(i) => setHover(i === null ? null : { chart: "month", i })} />}
         />
         <DetailChart
-          eyebrow="By weekday · avg per day"
+          title="By weekday"
+          unit="average per day"
           chart={<BarChart values={activity.weekday} labels={WEEKDAY_INITIALS} hex={activity.hex} variant="week" onHover={(i) => setHover(i === null ? null : { chart: "week", i })} />}
         />
       </div>
 
       <Readout>{readout}</Readout>
 
-      <div className="mt-3 space-y-1.5 border-t border-border pt-3 text-xs text-muted-foreground [&_b]:font-semibold [&_b]:text-foreground">
+      <div className="mt-3 space-y-1.5 border-t border-border pt-3 text-sm text-muted-foreground [&_b]:font-semibold [&_b]:text-foreground">
         <div className="flex justify-between"><span>Peak month</span><span><b>{YEAR_INSIGHTS_MONTHS[activity.peakMonth]}</b> · <b>{activity.monthly[activity.peakMonth]}</b> h</span></div>
         <div className="flex justify-between"><span>Last done</span><b>{recency}</b></div>
       </div>
@@ -186,7 +192,7 @@ function ActivityDetailView({ activity, onBack, fill }: { activity: ActivityDeta
   );
 }
 
-function SleepDetailView({ sleep, onBack, fill }: { sleep: SleepInsights; onBack: () => void; fill?: boolean }) {
+function SleepDetailView({ sleep, hex, onBack, fill }: { sleep: SleepInsights; hex: string; onBack: () => void; fill?: boolean }) {
   const [hover, setHover] = useState<{ chart: "month" | "week"; i: number } | null>(null);
   const range = Math.round((sleep.byMonth[sleep.bestMonth] - sleep.byMonth[sleep.worstMonth]) * 10) / 10;
 
@@ -202,10 +208,10 @@ function SleepDetailView({ sleep, onBack, fill }: { sleep: SleepInsights; onBack
     <div className={cn("animate-fade-slide-in", fill && "h-full overflow-y-auto")}>
       <BackButton onClick={onBack} label="Activities" />
       <div className="flex items-center gap-2">
-        <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: SLEEP_HEX }} />
-        <h3 className="font-heading text-base font-semibold text-foreground">Sleep</h3>
+        <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: hex }} />
+        <h3 className="font-heading text-lg leading-tight font-bold text-foreground">Sleep</h3>
       </div>
-      <p className="mt-0.5 mb-3.5 text-xs text-muted-foreground [&_b]:font-semibold [&_b]:text-foreground">
+      <p className="mt-1 mb-4 font-serif text-[15px] text-muted-foreground [&_b]:font-semibold [&_b]:text-foreground">
         <b>{sleep.avg}</b> h / night on average this year
       </p>
 
@@ -218,12 +224,14 @@ function SleepDetailView({ sleep, onBack, fill }: { sleep: SleepInsights; onBack
 
       <div className="space-y-3.5">
         <DetailChart
-          eyebrow="Across the year · per night"
-          chart={<BarChart values={sleep.byMonth} labels={MONTH_INITIALS} hex={SLEEP_HEX} onHover={(i) => setHover(i === null ? null : { chart: "month", i })} />}
+          title="Across the year"
+          unit="per night"
+          chart={<BarChart values={sleep.byMonth} labels={MONTH_INITIALS} hex={hex} onHover={(i) => setHover(i === null ? null : { chart: "month", i })} />}
         />
         <DetailChart
-          eyebrow="By weekday · per night"
-          chart={<BarChart values={sleep.byWeekday} labels={WEEKDAY_INITIALS} hex={SLEEP_HEX} variant="week" onHover={(i) => setHover(i === null ? null : { chart: "week", i })} />}
+          title="By weekday"
+          unit="per night"
+          chart={<BarChart values={sleep.byWeekday} labels={WEEKDAY_INITIALS} hex={hex} variant="week" onHover={(i) => setHover(i === null ? null : { chart: "week", i })} />}
         />
       </div>
 
@@ -239,15 +247,18 @@ export function ActivityYearInsights({ insights, fill }: { insights: ActivityIns
   const [selected, setSelected] = useState<{ kind: "activity"; idx: number } | { kind: "sleep" } | null>(null);
   const [sparkHover, setSparkHover] = useState<number | null>(null);
 
+  // The colour Sleep has in the grid beside this.
+  const sleepHex = activities.find((activity) => activity.name === "Sleep")?.hex ?? "var(--muted-foreground)";
+
   if (totalHours === 0) {
-    return <p className="text-sm text-muted-foreground">No activity logged yet.</p>;
+    return <p className="text-sm text-muted-foreground">No hours tracked yet.</p>;
   }
 
   if (selected?.kind === "activity") {
     return <ActivityDetailView activity={activities[selected.idx]} onBack={() => setSelected(null)} fill={fill} />;
   }
   if (selected?.kind === "sleep" && sleep) {
-    return <SleepDetailView sleep={sleep} onBack={() => setSelected(null)} fill={fill} />;
+    return <SleepDetailView sleep={sleep} hex={sleepHex} onBack={() => setSelected(null)} fill={fill} />;
   }
 
   const sparkMax = Math.max(1, ...monthlyTotals);
@@ -261,7 +272,7 @@ export function ActivityYearInsights({ insights, fill }: { insights: ActivityIns
       <div className={cn(fill && "shrink-0")}>
         <div className="flex items-end justify-between gap-3">
           <div className="font-heading text-4xl font-bold leading-none tracking-tight tabular-nums text-foreground">
-            {totalHours.toLocaleString()}<span className="ml-1 align-baseline text-lg font-semibold text-muted-foreground">h</span>
+            {totalHours.toLocaleString()}<span className="ml-1 align-baseline text-lg font-semibold text-muted-foreground">hours</span>
           </div>
           <div className="flex h-8 items-end gap-[2px]" onMouseLeave={() => setSparkHover(null)}>
             {monthlyTotals.map((v, i) => (
@@ -274,7 +285,7 @@ export function ActivityYearInsights({ insights, fill }: { insights: ActivityIns
                 className="flex h-full items-end"
               >
                 <span
-                  className={cn("block w-1.5 rounded-sm bg-primary/45 transition-colors hover:bg-primary", v <= 0 && "opacity-30")}
+                  className={cn("block w-1.5 rounded-sm bg-app/60 transition-colors hover:bg-app", v <= 0 && "opacity-30")}
                   style={{ height: v > 0 ? `${Math.max(10, (v / sparkMax) * 100)}%` : "10%" }}
                 />
               </button>
@@ -283,9 +294,9 @@ export function ActivityYearInsights({ insights, fill }: { insights: ActivityIns
         </div>
         <Readout>
           {sparkHover === null ? (
-            "hours logged so far this year"
+            "tracked so far this year"
           ) : monthlyTotals[sparkHover] > 0 ? (
-            <><b>{YEAR_INSIGHTS_MONTHS[sparkHover]}</b> · <b>{monthlyTotals[sparkHover]}</b> h logged</>
+            <><b>{YEAR_INSIGHTS_MONTHS[sparkHover]}</b> · <b>{monthlyTotals[sparkHover]}</b> h tracked</>
           ) : (
             <><b>{YEAR_INSIGHTS_MONTHS[sparkHover]}</b> · not yet</>
           )}
@@ -294,7 +305,7 @@ export function ActivityYearInsights({ insights, fill }: { insights: ActivityIns
 
       {/* Activities explorer — the centerpiece; the only scrolling region in `fill`. */}
       <div className={cn("border-t border-border pt-3", fill ? "mt-4 flex min-h-0 flex-1 flex-col" : "")}>
-        <SectionLabel>Activities · hours</SectionLabel>
+        <SectionLabel unit="hours">Activities</SectionLabel>
         <div className={cn("-mx-1.5", fill && "min-h-[7rem] flex-1 overflow-y-auto")}>
           {activities.map((a, idx) => (
             <ActivityRow key={a.name} activity={a} onOpen={() => setSelected({ kind: "activity", idx })} />
@@ -310,10 +321,10 @@ export function ActivityYearInsights({ insights, fill }: { insights: ActivityIns
           className={cn("block w-full border-t border-border pt-3 text-left", fill ? "mt-3 shrink-0" : "")}
         >
           <div className="flex items-baseline justify-between">
-            <SectionLabel>Sleep · avg per night</SectionLabel>
+            <SectionLabel unit="average per night">Sleep</SectionLabel>
             <span className="flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
               <b className="font-semibold text-foreground">{sleep.avg}</b>h
-              <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/50" />
+              <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
             </span>
           </div>
           <div className="mt-2 flex h-12 items-end gap-[3px]">
@@ -322,15 +333,15 @@ export function ActivityYearInsights({ insights, fill }: { insights: ActivityIns
               return sleep.byMonth.map((v, i) => (
                 <span
                   key={i}
-                  className={cn("flex-1 rounded-sm", v <= 0 && "bg-muted-foreground/15")}
-                  style={v > 0 ? { height: `${Math.max(10, (v / max) * 100)}%`, backgroundColor: SLEEP_HEX } : { height: "3px" }}
+                  className={cn("flex-1 rounded-[5px]", v <= 0 && "bg-muted-foreground/15")}
+                  style={v > 0 ? { height: `${Math.max(10, (v / max) * 100)}%`, backgroundColor: sleepHex } : { height: "3px" }}
                 />
               ));
             })()}
           </div>
           <div className="mt-1.5 flex gap-[3px]">
             {MONTH_INITIALS.map((l, i) => (
-              <span key={i} className="flex-1 text-center text-[0.6rem] text-muted-foreground">{l}</span>
+              <span key={i} className="flex-1 text-center text-xs text-muted-foreground">{l}</span>
             ))}
           </div>
         </button>
@@ -390,7 +401,7 @@ function MoodAvgBars({
       </div>
       <div className="mt-1.5 flex gap-[3px]">
         {labels.map((l, i) => (
-          <span key={i} className="flex-1 text-center text-[0.6rem] text-muted-foreground">{l}</span>
+          <span key={i} className="flex-1 text-center text-xs text-muted-foreground">{l}</span>
         ))}
       </div>
     </div>
@@ -403,13 +414,13 @@ function MoodRow({ mood, onOpen }: { mood: MoodLevelDetail; onOpen: () => void }
     <button
       type="button"
       onClick={onOpen}
-      className="grid w-full grid-cols-[10px_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 rounded-lg px-1.5 py-1.5 text-left transition-colors hover:bg-muted/50"
+      className="grid w-full grid-cols-[10px_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1.5 rounded-xl px-1.5 py-2 text-left transition-colors hover:bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: mood.hex }} />
-      <span className="truncate text-[0.8rem] font-medium text-foreground">{mood.label}</span>
+      <span className="truncate text-[15px] font-medium text-foreground">{mood.label}</span>
       <span className="flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
         <b className="font-semibold text-foreground">{mood.count}</b> d · {Math.round(mood.percentage)}%
-        <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/50" />
+        <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
       </span>
       {/* Bar tracks share of rated days, so it matches the % shown. */}
       <span className="col-span-3 h-1 overflow-hidden rounded-full bg-muted">
@@ -437,9 +448,9 @@ function MoodDetailView({ mood, onBack, fill }: { mood: MoodLevelDetail; onBack:
       <BackButton onClick={onBack} label="Moods" />
       <div className="flex items-center gap-2">
         <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: mood.hex }} />
-        <h3 className="font-heading text-base font-semibold text-foreground">{mood.label}</h3>
+        <h3 className="font-heading text-lg leading-tight font-bold text-foreground">{mood.label}</h3>
       </div>
-      <p className="mt-0.5 mb-3.5 text-xs text-muted-foreground [&_b]:font-semibold [&_b]:text-foreground">
+      <p className="mt-1 mb-4 font-serif text-[15px] text-muted-foreground [&_b]:font-semibold [&_b]:text-foreground">
         <b>{mood.count}</b> days · <b>{pct}%</b> of rated days
       </p>
 
@@ -452,18 +463,20 @@ function MoodDetailView({ mood, onBack, fill }: { mood: MoodLevelDetail; onBack:
 
       <div className="space-y-3.5">
         <DetailChart
-          eyebrow="Across the year · days"
+          title="Across the year"
+          unit="days"
           chart={<BarChart values={mood.monthly} labels={MONTH_INITIALS} hex={mood.hex} onHover={(i) => setHover(i === null ? null : { chart: "month", i })} />}
         />
         <DetailChart
-          eyebrow="By weekday · days"
+          title="By weekday"
+          unit="days"
           chart={<BarChart values={mood.weekday} labels={WEEKDAY_INITIALS} hex={mood.hex} variant="week" onHover={(i) => setHover(i === null ? null : { chart: "week", i })} />}
         />
       </div>
 
       <Readout>{readout}</Readout>
 
-      <div className="mt-3 space-y-1.5 border-t border-border pt-3 text-xs text-muted-foreground [&_b]:font-semibold [&_b]:text-foreground">
+      <div className="mt-3 space-y-1.5 border-t border-border pt-3 text-sm text-muted-foreground [&_b]:font-semibold [&_b]:text-foreground">
         <div className="flex justify-between"><span>Most in</span><span><b>{YEAR_INSIGHTS_MONTHS[mood.peakMonth]}</b> · <b>{mood.monthly[mood.peakMonth]}</b> days</span></div>
         <div className="flex justify-between"><span>Last felt</span><b>{recency}</b></div>
       </div>
@@ -497,9 +510,9 @@ function RhythmDetailView({ rhythm, weekdayAvg, monthlyAvg, moods, onBack, fill 
       <BackButton onClick={onBack} label="Moods" />
       <div className="flex items-center gap-2">
         <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: headHex }} />
-        <h3 className="font-heading text-base font-semibold text-foreground">Weekly rhythm</h3>
+        <h3 className="font-heading text-lg leading-tight font-bold text-foreground">Weekly rhythm</h3>
       </div>
-      <p className="mt-0.5 mb-3.5 text-xs text-muted-foreground">how your mood moves through the week</p>
+      <p className="mt-1 mb-4 font-serif text-[15px] text-muted-foreground">how your mood moves through the week</p>
 
       <div className="mb-4 grid grid-cols-2 gap-2">
         <DetailStat value={`${YEAR_INSIGHTS_WEEKDAYS[rhythm.bestWeekday]} · ${bestVal ?? "—"}`} label="best day" />
@@ -510,11 +523,13 @@ function RhythmDetailView({ rhythm, weekdayAvg, monthlyAvg, moods, onBack, fill 
 
       <div className="space-y-3.5">
         <DetailChart
-          eyebrow="By weekday · avg mood"
+          title="By weekday"
+          unit="average mood"
           chart={<MoodAvgBars values={weekdayAvg} labels={WEEKDAY_INITIALS} moods={moods} variant="week" onHover={(i) => setHover(i === null ? null : { chart: "week", i })} />}
         />
         <DetailChart
-          eyebrow="Across the year · avg mood"
+          title="Across the year"
+          unit="average mood"
           chart={<MoodAvgBars values={monthlyAvg} labels={MONTH_INITIALS} moods={moods} onHover={(i) => setHover(i === null ? null : { chart: "month", i })} />}
         />
       </div>
@@ -577,7 +592,7 @@ export function MoodYearInsights({ insights, moods, fill }: { insights: MoodInsi
             ))}
           </div>
         </div>
-        <div className="mt-1.5 flex items-center gap-1.5 text-[0.8rem] font-medium text-foreground">
+        <div className="mt-1.5 flex items-center gap-1.5 text-sm font-medium text-foreground">
           <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: moodHex(avgLevel) }} />
           {avgLevel?.label} on average
         </div>
@@ -594,7 +609,7 @@ export function MoodYearInsights({ insights, moods, fill }: { insights: MoodInsi
 
       {/* Mood explorer — the centerpiece; the only scrolling region in `fill`. */}
       <div className={cn("border-t border-border pt-3", fill ? "mt-4 flex min-h-0 flex-1 flex-col" : "")}>
-        <SectionLabel>Moods · days</SectionLabel>
+        <SectionLabel unit="days">Moods</SectionLabel>
         <div className={cn("-mx-1.5", fill && "min-h-[6rem] flex-1 overflow-y-auto")}>
           {ranked.map((m) => (
             <MoodRow key={m.value} mood={m} onOpen={() => setSelected({ kind: "mood", value: m.value })} />
@@ -609,24 +624,24 @@ export function MoodYearInsights({ insights, moods, fill }: { insights: MoodInsi
         className={cn("block w-full border-t border-border pt-3 text-left", fill ? "mt-3 shrink-0" : "")}
       >
         <div className="flex items-baseline justify-between">
-          <SectionLabel>Weekly rhythm · avg mood</SectionLabel>
+          <SectionLabel unit="average mood">Weekly rhythm</SectionLabel>
           <span className="flex items-center gap-1 text-xs text-muted-foreground">
             best <b className="font-semibold text-foreground">{YEAR_INSIGHTS_WEEKDAYS[rhythm.bestWeekday]}</b>
-            <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/50" />
+            <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
           </span>
         </div>
         <div className="mt-2 flex h-20 items-end gap-[3px]">
           {weekdayAvg.map((v, i) => (
             <span
               key={i}
-              className={cn("flex-1 rounded-sm", v === null && "bg-muted-foreground/15")}
+              className={cn("flex-1 rounded-[5px]", v === null && "bg-muted-foreground/15")}
               style={v !== null ? { height: `${Math.max(12, ((v - lo) / span) * 100)}%`, backgroundColor: moodHex(moodByValue(moods, Math.round(v))) } : { height: "3px" }}
             />
           ))}
         </div>
         <div className="mt-1.5 flex gap-[3px]">
           {WEEKDAY_INITIALS.map((l, i) => (
-            <span key={i} className="flex-1 text-center text-[0.6rem] text-muted-foreground">{l}</span>
+            <span key={i} className="flex-1 text-center text-xs text-muted-foreground">{l}</span>
           ))}
         </div>
       </button>
@@ -639,7 +654,7 @@ export function MoodYearInsights({ insights, moods, fill }: { insights: MoodInsi
 export function ActivityYearInsightsSkeleton() {
   return (
     <aside className="hidden w-80 shrink-0 lg:block">
-      <div className="rounded-xl border border-border bg-card p-4">
+      <div className="rounded-[18px] border border-border bg-card p-4">
         <Skeleton className="mb-3 h-4 w-20" />
         {/* Total + sparkline */}
         <div className="flex items-end justify-between gap-3">

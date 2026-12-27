@@ -7,7 +7,7 @@ import { hourCellKey } from "@/lib/tracker/day-keys";
 import { cn } from "@/lib/shared/utils";
 import { WidgetProps, COLOR_HEX } from "./types";
 import { moodByValue, moodHex, moodRange, moodTier } from "@/lib/tracker/moods";
-import { WidgetHeader, ToggleButton, DismissButton, HatchedEmpty, ActivityItem } from "./shared";
+import { WidgetHeader, WidgetFigure, ToggleButton, DismissButton, HatchedEmpty, ActivityItem } from "./shared";
 
 export function MoodSummary({ days, data, colorMap, categoryMap, ratings, moods }: WidgetProps) {
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
@@ -108,73 +108,53 @@ export function MoodSummary({ days, data, colorMap, categoryMap, ratings, moods 
 
   if (!insights || !ratings) {
     return (
-      <div className="border border-border rounded-lg bg-muted/40 dark:bg-card/80 p-3">
+      <div className="flex h-full flex-col rounded-[18px] border border-border bg-card p-4">
         <WidgetHeader icon={Smile} title="Mood" />
-        <div className="mt-1">
-          <HatchedEmpty id="hatch-mood" label="Rate days to see stats" className="h-[88px] rounded-sm" />
-        </div>
+        <HatchedEmpty label="No days rated" className="min-h-28 flex-1" />
       </div>
     );
   }
 
   return (
-    <div className="border border-border rounded-lg bg-muted/40 dark:bg-card/80 p-3 flex flex-col relative h-full">
+    <div className="rounded-[18px] border border-border bg-card p-4 flex flex-col relative h-full">
       <WidgetHeader icon={Smile} title="Mood" className="relative z-20">
           {dayDetail && (
             <DismissButton onClick={() => setSelectedDay(null)} />
           )}
-          <ToggleButton active={showInsights} onClick={() => { setShowInsights(!showInsights); setSelectedDay(null); }} icon={Lightbulb}>
-            Insights
-          </ToggleButton>
+          <ToggleButton active={showInsights} onClick={() => { setShowInsights(!showInsights); setSelectedDay(null); }} icon={Lightbulb} label="Insights" />
       </WidgetHeader>
 
-      {/* Score display */}
-      <div className="flex items-baseline gap-4 mb-2">
-        {dayDetail ? (
-          <>
-            <div>
-              <span className="text-2xl font-bold text-foreground tabular-nums">{dayDetail.label}</span>
-            </div>
-            <div className="text-xs text-muted-foreground">
-              {dayDetail.dayName}
-            </div>
-          </>
-        ) : (
-          <>
-            <div>
-              <span className="text-2xl font-bold text-foreground tabular-nums">{insights.avg}</span>
-              <span className="text-xs text-muted-foreground ml-1">avg</span>
-            </div>
-            <div className="text-xs text-muted-foreground">
-              {insights.count}/7 rated
-            </div>
-          </>
-        )}
-      </div>
+      {dayDetail ? (
+        <WidgetFigure value={dayDetail.label} detail={dayDetail.dayName} />
+      ) : (
+        <WidgetFigure value={insights.avg} unit={`of ${range.max}`} detail={`${insights.count} of 7 days rated`} />
+      )}
 
-      {/* Mood dots grid */}
-      <div className="grid grid-cols-7 gap-1 place-items-center">
+      <div className="mt-auto grid grid-cols-7 gap-[5px]">
         {days.map((day) => {
           const dateKey = format(day, "yyyy-MM-dd");
-          const score = ratings.get(dateKey);
+          const mood = moodByValue(moods, ratings.get(dateKey));
           const isSelected = selectedDay === dateKey;
           return (
-            <div
+            <button
+              type="button"
               key={dateKey}
-              className="flex flex-col items-center gap-0.5 cursor-pointer"
+              disabled={!mood}
+              aria-label={`${format(day, "EEEE")}: ${mood?.label ?? "not rated"}`}
+              aria-pressed={isSelected}
+              title={mood ? `${format(day, "EEE")}: ${mood.label}` : format(day, "EEE")}
               onClick={() => setSelectedDay(isSelected ? null : dateKey)}
+              className={cn(
+                "flex min-w-0 flex-col items-center gap-[7px] rounded-md pt-2 outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-ring",
+                selectedDay !== null && !isSelected && "opacity-40",
+              )}
             >
-              <div
-                className={cn(
-                  "h-6 w-6 sm:h-5 sm:w-5 rounded-full transition-all duration-300 ease-in-out",
-                  isSelected && "ring-2 ring-foreground ring-offset-1 ring-offset-background",
-                  selectedDay !== null && !isSelected && "opacity-40"
-                )}
-                style={{ backgroundColor: score ? moodHex(moodByValue(moods, score)) : "var(--muted)" }}
-                title={score ? `${format(day, "EEE")}: ${moodByValue(moods, score)?.label ?? "—"}` : format(day, "EEE")}
+              <span
+                className={cn("aspect-square w-full max-w-6 rounded-full", !mood && "bg-accent", isSelected && "ring-2 ring-foreground ring-offset-2 ring-offset-card")}
+                style={mood ? { backgroundColor: moodHex(mood) } : undefined}
               />
-              <span className={cn("text-[8px] transition-all duration-300 ease-in-out", isSelected ? "text-foreground font-medium" : "text-muted-foreground")}>{format(day, "EEEEE")}</span>
-            </div>
+              <span className={cn("text-xs leading-none", isSelected ? "font-semibold text-foreground" : "text-muted-foreground")}>{format(day, "EEEEE")}</span>
+            </button>
           );
         })}
       </div>
@@ -182,37 +162,37 @@ export function MoodSummary({ days, data, colorMap, categoryMap, ratings, moods 
       {/* Insights overlay — week insights + per-day detail */}
       {(showInsights || dayDetail) && (
         <div
-          className="absolute inset-x-0 top-8 bottom-0 flex flex-col rounded-b-lg overflow-hidden z-10"
+          className="absolute inset-x-0 top-12 bottom-0 flex flex-col rounded-b-[18px] overflow-hidden z-10"
           onClick={() => { setShowInsights(false); setSelectedDay(null); }}
         >
-          <div className="absolute inset-0 bg-background/70 backdrop-blur-sm" />
-          <div className="relative z-10 px-3 pt-3 pb-3 space-y-2 w-full overflow-y-auto flex-1" onClick={(e) => e.stopPropagation()}>
+          <div className="absolute inset-0 bg-card/95" />
+          <div className="relative z-10 px-4 pt-1 pb-4 space-y-2 w-full overflow-y-auto flex-1" onClick={(e) => e.stopPropagation()}>
             {dayDetail ? (
               <>
-                <div className="text-[11px] font-semibold text-foreground mb-1">{dayDetail.dayName} · {dayDetail.label}</div>
+                <div className="text-sm font-semibold text-foreground mb-1">{dayDetail.dayName} · {dayDetail.label}</div>
                 {dayDetail.activities.map((a) => (
                   <ActivityItem key={a.name} name={a.name} color={a.color} value={`${a.hours}h`} />
                 ))}
                 {dayDetail.sleepHours > 0 && (
-                  <div className="text-[11px] text-muted-foreground">😴 {dayDetail.sleepHours}h sleep</div>
+                  <div className="text-sm text-muted-foreground">{dayDetail.sleepHours}h of sleep</div>
                 )}
                 {dayDetail.activities.length === 0 && dayDetail.sleepHours === 0 && (
-                  <div className="text-[11px] text-muted-foreground">No activities tracked</div>
+                  <div className="text-sm text-muted-foreground">No activities tracked</div>
                 )}
               </>
             ) : (
               <>
                 {insights.bestDayActivity && (
-                  <ActivityItem name={insights.bestDayActivity.name} color={insights.bestDayActivity.color} value={`${insights.bestDayActivity.hours}h (best day)`} />
+                  <ActivityItem name={insights.bestDayActivity.name} color={insights.bestDayActivity.color} value={`${insights.bestDayActivity.hours}h, best day`} />
                 )}
                 {insights.streak > 0 && (
-                  <div className="text-[11px] text-muted-foreground">🔥 {insights.streak}d good-mood streak</div>
+                  <div className="text-sm text-muted-foreground">{insights.streak} good {insights.streak === 1 ? "day" : "days"} in a row</div>
                 )}
                 {insights.sleepGood !== null && insights.sleepBad !== null && (
-                  <div className="text-[11px] text-muted-foreground">😴 Good days {insights.sleepGood}h vs bad {insights.sleepBad}h sleep</div>
+                  <div className="text-sm text-muted-foreground">Slept {insights.sleepGood}h on good days, {insights.sleepBad}h on bad</div>
                 )}
                 {insights.sleepGood !== null && insights.sleepBad === null && (
-                  <div className="text-[11px] text-muted-foreground">😴 {insights.sleepGood}h sleep on good days</div>
+                  <div className="text-sm text-muted-foreground">Slept {insights.sleepGood}h on good days</div>
                 )}
               </>
             )}

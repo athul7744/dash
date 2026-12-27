@@ -5,7 +5,8 @@ import { AnimatePresence, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMounted } from "@/hooks/use-mounted";
 import { format, startOfYear, endOfYear, eachDayOfInterval, getMonth, isEqual, startOfDay } from "date-fns";
-import { Grid3X3 } from "lucide-react";
+import { EmptyState } from "@/components/shell/EmptyState";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/shared/utils";
 import { DEFAULT_ACTIVITY_CATEGORY, type ActivityCategory } from "@/lib/tracker/activities";
 import { TimeLog, ActivityType } from "@/lib/powersync/AppSchema";
@@ -13,7 +14,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { localDateKey, hourCellKey, localDayFromKey } from "@/lib/tracker/day-keys";
 import { summarizeDay } from "@/lib/tracker/day-summary";
 import { computeActivityYearInsights } from "@/lib/tracker/year-insights";
-import { ActivityYearInsights, ActivityYearInsightsSkeleton } from "@/components/tracker/year-insights";
+import { ActivityYearInsights } from "@/components/tracker/year-insights";
 import { COLOR_HEX } from "./widgets/types";
 import { DayPopover } from "./DayPopover";
 import { HighlightDialog } from "@/components/day/HighlightDialog";
@@ -24,73 +25,80 @@ import { useHighlightDays } from "@/hooks/use-highlights";
 import { useAllTags } from "@/hooks/use-tags";
 import { tagColors } from "@/lib/tasks/colors";
 import { ActivityPillStrip } from "./ActivityPillStrip";
+import { YearActivityGridSkeleton } from "./YearGridSkeletons";
 
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 // Canvas grid constants
 const LABEL_COL_WIDTH = 44;
-const COMPACT_LABEL_COL_WIDTH = 34;
+const PHONE_LABEL_COL_WIDTH = 30;
 const HEADER_HEIGHT = 22;
 const MIN_CELL_SIZE = 12;
-const COMPACT_MIN_CELL_SIZE = 9;
 const CELL_SIZE_STEPS = [12, 13, 14, 15, 16, 17] as const;
-const COMPACT_CELL_SIZE_STEPS = [9, 10, 11, 12, 13, 14] as const;
 const CELL_GAP = 3;
-const COMPACT_CELL_GAP = 2;
+const PHONE_CELL_GAP = 2;
 const FRAME_HORIZONTAL_INSET = 8;
 const VISIBLE_DAY_ROWS = 42;
 const CELL_SIZE_STEP_WIDTH = 56;
 const YEAR_VIEW_SHELL_CLASS = "w-full";
-const COMPACT_YEAR_GRID_BREAKPOINT = 420;
-const MOBILE_YEAR_GRID_BREAKPOINT = 768;
+/** Below this the framed grid stretches to the page's width instead of capping. */
+const FULL_WIDTH_BREAKPOINT = 768;
+/** iOS draws nothing at all on a canvas past 16.7 million pixels. */
+const MAX_CANVAS_PIXELS = 16_000_000;
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
 }
 
-function getGridMetrics(containerWidth: number) {
-  const useCompactLayout = containerWidth > 0 && containerWidth < COMPACT_YEAR_GRID_BREAKPOINT;
-  const useFullWidthViewport = containerWidth > 0 && containerWidth < MOBILE_YEAR_GRID_BREAKPOINT;
-  const labelColWidth = useCompactLayout ? COMPACT_LABEL_COL_WIDTH : LABEL_COL_WIDTH;
-  const minCellSize = useCompactLayout ? COMPACT_MIN_CELL_SIZE : MIN_CELL_SIZE;
-  const cellGap = useCompactLayout ? COMPACT_CELL_GAP : CELL_GAP;
-  const cellSizeSteps = useCompactLayout ? COMPACT_CELL_SIZE_STEPS : CELL_SIZE_STEPS;
-  const minStride = minCellSize + cellGap;
+/**
+ * The grid's measurements. A phone gets the whole year edge to edge, scrolling with
+ * the page; wider screens get a framed window onto it, six weeks tall, so the
+ * insights can sit beside it.
+ */
+function getGridMetrics(containerWidth: number, isPhone: boolean, dayCount: number) {
+  if (isPhone) {
+    const labelColWidth = PHONE_LABEL_COL_WIDTH;
+    const cellStride = Math.max(0, containerWidth - labelColWidth) / HOURS.length;
+    return {
+      cellRadius: 3,
+      cellSize: Math.max(0, cellStride - PHONE_CELL_GAP),
+      cellStride,
+      contentWidth: containerWidth,
+      frameInset: 0,
+      gridWidth: HOURS.length * cellStride,
+      labelColWidth,
+      viewportWidth: containerWidth,
+      viewportHeight: HEADER_HEIGHT + dayCount * cellStride,
+    };
+  }
+
+  const fillsWidth = containerWidth > 0 && containerWidth < FULL_WIDTH_BREAKPOINT;
+  const labelColWidth = LABEL_COL_WIDTH;
   const availableWidth = Math.max(0, containerWidth - labelColWidth - FRAME_HORIZONTAL_INSET * 2);
-  const minimumGridWidth = HOURS.length * minStride;
-  const extraWidth = Math.max(0, availableWidth - minimumGridWidth);
-  const maxStepIndex = cellSizeSteps.length - 1;
-  const requestedStepIndex = Math.floor(extraWidth / CELL_SIZE_STEP_WIDTH);
-  const strideLimitedStepIndex = availableWidth > 0
-    ? Math.max(0, Math.floor(availableWidth / HOURS.length) - minCellSize - cellGap)
-    : 0;
-  const stepIndex = clamp(Math.min(requestedStepIndex, strideLimitedStepIndex), 0, maxStepIndex);
-  const baseCellSize = cellSizeSteps[stepIndex];
-  const baseCellStride = baseCellSize + cellGap;
-  const unusedWidth = Math.max(0, availableWidth - HOURS.length * baseCellStride);
-  const fillCellSize = useFullWidthViewport ? baseCellSize + unusedWidth / HOURS.length : baseCellSize;
-  const cellSize = fillCellSize;
-  const cellStride = cellSize + cellGap;
-  const cellRadius = clamp(Math.round(cellSize / 4), 3, 5);
-  const frameInset = FRAME_HORIZONTAL_INSET;
+  const extraWidth = Math.max(0, availableWidth - HOURS.length * (MIN_CELL_SIZE + CELL_GAP));
+  const strideLimitedStepIndex = Math.max(0, Math.floor(availableWidth / HOURS.length) - MIN_CELL_SIZE - CELL_GAP);
+  const stepIndex = clamp(
+    Math.min(Math.floor(extraWidth / CELL_SIZE_STEP_WIDTH), strideLimitedStepIndex),
+    0,
+    CELL_SIZE_STEPS.length - 1,
+  );
+  const baseCellSize = CELL_SIZE_STEPS[stepIndex];
+  const unusedWidth = Math.max(0, availableWidth - HOURS.length * (baseCellSize + CELL_GAP));
+  const cellSize = fillsWidth ? baseCellSize + unusedWidth / HOURS.length : baseCellSize;
+  const cellStride = cellSize + CELL_GAP;
   const contentWidth = labelColWidth + HOURS.length * cellStride;
-  const frameWidth = contentWidth + frameInset * 2;
-  const viewportWidth = containerWidth > 0
-    ? (useFullWidthViewport ? containerWidth : Math.min(containerWidth, frameWidth))
-    : frameWidth;
+  const frameWidth = contentWidth + FRAME_HORIZONTAL_INSET * 2;
 
   return {
-    cellRadius,
-    cellGap,
+    cellRadius: clamp(Math.round(cellSize / 4), 3, 5),
     cellSize,
     cellStride,
     contentWidth,
-    frameInset,
-    frameWidth,
+    frameInset: FRAME_HORIZONTAL_INSET,
     gridWidth: HOURS.length * cellStride,
     labelColWidth,
-    viewportWidth,
+    viewportWidth: containerWidth > 0 ? (fillsWidth ? containerWidth : Math.min(containerWidth, frameWidth)) : frameWidth,
     viewportHeight: HEADER_HEIGHT + VISIBLE_DAY_ROWS * cellStride,
   };
 }
@@ -221,7 +229,7 @@ export function YearActivityGrid({ year, onDayClick, headerLeft, optimisticTimeL
     for (const { activity, color } of cellMap.values()) {
       if (activity && !seen.has(activity)) seen.set(activity, color);
     }
-    return Array.from(seen.entries()).map(([name, colorKey]) => ({ name, colorKey, hex: COLOR_HEX[colorKey] || "#6b7280" }));
+    return Array.from(seen.entries()).map(([name, colorKey]) => ({ name, colorKey }));
   }, [cellMap]);
 
   // Day summary for selected day
@@ -240,7 +248,11 @@ export function YearActivityGrid({ year, onDayClick, headerLeft, optimisticTimeL
     [cellMap, categoryMap, year],
   );
 
-  const gridMetrics = useMemo(() => getGridMetrics(containerWidth), [containerWidth]);
+  const isPhone = useMediaQuery("(max-width: 639px)");
+  const gridMetrics = useMemo(
+    () => getGridMetrics(containerWidth, isPhone, allDays.length),
+    [containerWidth, isPhone, allDays.length],
+  );
 
   // Each marked day's anchor, in the grid's own coordinates: the canvas has no
   // per-day cells to measure, so a row's arithmetic gives the point exactly.
@@ -271,78 +283,8 @@ export function YearActivityGrid({ year, onDayClick, headerLeft, optimisticTimeL
 
   if (loadingTypes || loadingLogs) {
     return (
-      <div ref={containerRef} className={cn(YEAR_VIEW_SHELL_CLASS, "space-y-3")}> 
-        {/* Header skeleton: year selector + activity pills */}
-        <div className="flex min-w-0 items-start gap-3 md:gap-4 [touch-action:pan-y]">
-          {headerLeft}
-          <div className="min-w-0 flex-1 overflow-x-auto pr-1">
-            <div className="flex min-w-full flex-col gap-1.5 py-1">
-              <div className="flex items-center gap-1.5 w-max">
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <div key={i} className="h-6 w-20 rounded-full bg-muted animate-pulse" />
-                ))}
-              </div>
-              <div className="flex items-center gap-1.5 w-max">
-                {Array.from({ length: 4 }).map((_, i) => (
-                  <div key={i} className="h-6 w-18 rounded-full bg-muted animate-pulse" />
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Grid skeleton + summary panel, centered together (matches the view) */}
-        <div className="flex flex-col items-center gap-4 lg:flex-row lg:items-start lg:justify-center lg:gap-6">
-          <div className="relative overflow-x-hidden overflow-y-auto overscroll-x-none [touch-action:pan-y]" style={{ width: gridMetrics.viewportWidth, height: gridMetrics.viewportHeight }}>
-            <div className="relative rounded-xl border border-border bg-card" style={{ width: gridMetrics.frameWidth }}>
-              <table
-                className="border-separate border-spacing-0 text-[10px]"
-                style={{ width: gridMetrics.contentWidth, marginLeft: gridMetrics.frameInset }}
-              >
-                <thead className="sticky top-0 z-20">
-                  <tr>
-                    <th className="sticky z-30 bg-card px-1 py-1.5" style={{ left: gridMetrics.frameInset, width: gridMetrics.labelColWidth, height: HEADER_HEIGHT }}>
-                      <div className="h-2.5 w-7 bg-muted rounded animate-pulse" />
-                    </th>
-                    {HOURS.map((h) => (
-                      <th
-                        key={h}
-                        className="px-0 py-1.5 text-center font-medium text-muted-foreground"
-                        style={{ width: gridMetrics.cellStride, height: HEADER_HEIGHT }}
-                      >
-                        {h % 6 === 0 ? String(h).padStart(2, "0") : ""}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {Array.from({ length: VISIBLE_DAY_ROWS }).map((_, row) => (
-                    <tr key={row} style={{ height: gridMetrics.cellStride }}>
-                      <td className="sticky z-10 bg-card px-1 py-0" style={{ left: gridMetrics.frameInset, width: gridMetrics.labelColWidth }}>
-                        <div className="h-2.5 w-8 bg-muted rounded animate-pulse" />
-                      </td>
-                      {HOURS.map((_, h) => (
-                        <td key={h} className="p-0" style={{ width: gridMetrics.cellStride, height: gridMetrics.cellStride }}>
-                          <div className={cn(
-                            "animate-pulse",
-                            ((row * 24 + h) * 13 + row) % 6 === 0 ? "bg-muted animate-pulse" : "bg-muted/30"
-                          )}
-                          style={{
-                            width: gridMetrics.cellSize,
-                            height: gridMetrics.cellSize,
-                            borderRadius: gridMetrics.cellRadius,
-                          }} />
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <ActivityYearInsightsSkeleton />
-        </div>
+      <div ref={containerRef} className={YEAR_VIEW_SHELL_CLASS}>
+        <YearActivityGridSkeleton headerLeft={headerLeft} />
       </div>
     );
   }
@@ -350,40 +292,34 @@ export function YearActivityGrid({ year, onDayClick, headerLeft, optimisticTimeL
   if (logs.length === 0) {
     return (
       <div ref={containerRef} className={cn(YEAR_VIEW_SHELL_CLASS, "space-y-4")}>
-        {headerLeft && <div className="flex items-center gap-3 md:gap-4">{headerLeft}</div>}
-        <div className="flex flex-col items-center justify-center py-16 text-center">
-          <Grid3X3 className="h-8 w-8 text-muted-foreground/40 mb-3" />
-          <p className="text-sm text-muted-foreground">No activity data for {year}</p>
-        </div>
+        {headerLeft ? <div className="flex">{headerLeft}</div> : null}
+        <EmptyState>No hours tracked in {year}.</EmptyState>
       </div>
     );
   }
 
   return (
-    <div ref={containerRef} className={cn(YEAR_VIEW_SHELL_CLASS, "space-y-3")}>
-      {/* Activity filter toolbar - two rows like week view, with headerLeft */}
-    <div className="flex min-w-0 items-start gap-3 md:gap-4 animate-fade-slide-in [touch-action:pan-y]">
+    <div ref={containerRef} className={cn(YEAR_VIEW_SHELL_CLASS, "space-y-4")}>
+      {/* The year and the activities that appear in it. On a phone they scroll as one
+          row; picking an activity dims the rest of the grid. */}
+      <div className="flex items-start gap-2 [touch-action:pan-x_pan-y] max-sm:-mx-3 max-sm:overflow-x-auto max-sm:overscroll-x-contain max-sm:px-3">
         {headerLeft}
-        {/* No desktop pair here: the flag lives in the insights panel beside the
-            grid, and Insights is that panel. Mobile still needs both, in the FAB. */}
+        {/* From `lg` the flag lives in the insights panel beside the grid, and
+            Insights is that panel. */}
         <YearViewControls
           pinCount={allHighlights.length}
           pinsOpen={pinsOpen}
           onTogglePins={() => setPinsOpen((open) => !open)}
           onOpenInsights={() => setSummaryOpen(true)}
-          insightsOpen={summaryOpen}
-          showDesktopInsights={false}
+          hasSidePanel
           mounted={mounted}
           active={active}
         />
         <ActivityPillStrip
-          items={legend.map((item) => ({
-            name: item.name,
-            colorKey: item.colorKey,
-            activeHex: item.hex,
-          }))}
+          items={legend}
           active={activeFilter}
           onSelect={setActiveFilter}
+          className="max-sm:flex-none max-sm:overflow-visible"
         />
       </div>
 
@@ -410,6 +346,7 @@ export function YearActivityGrid({ year, onDayClick, headerLeft, optimisticTimeL
           centered together on desktop. */}
       <div className="flex flex-col items-center gap-4 lg:flex-row lg:items-start lg:justify-center lg:gap-6">
         <ActivityCanvas
+          framed={!isPhone}
           allDays={allDays}
           cellMap={cellMap}
           highlightPins={highlightAnchors}
@@ -435,9 +372,9 @@ export function YearActivityGrid({ year, onDayClick, headerLeft, optimisticTimeL
         {/* Height pinned to the grid's viewport so the panel matches the grid;
             inside, only the activities list scrolls. */}
         <aside className="hidden lg:block lg:w-80 lg:shrink-0" style={{ height: gridMetrics.viewportHeight }}>
-          <div className="flex h-full flex-col rounded-xl border border-border bg-card p-4">
+          <div className="flex h-full flex-col rounded-[18px] border border-border bg-card p-4">
             <div className="mb-3 flex shrink-0 items-center justify-between gap-2">
-              <h3 className="font-heading text-sm font-semibold text-foreground">This year</h3>
+              <h3 className="font-heading text-[17px] leading-none font-bold text-foreground">This year</h3>
               <YearPinsToggle
                 pinCount={allHighlights.length}
                 pinsOpen={pinsOpen}
@@ -462,7 +399,7 @@ export function YearActivityGrid({ year, onDayClick, headerLeft, optimisticTimeL
 
       <Dialog open={summaryOpen && active} onOpenChange={setSummaryOpen}>
         <DialogContent className="grid max-h-[85vh] grid-rows-[auto_minmax(0,1fr)]">
-          <DialogTitle className="pr-8 font-heading">This year · {year}</DialogTitle>
+          <DialogTitle dot={false}>Hours in {year}</DialogTitle>
           <div className="min-h-0">
             <ActivityYearInsights insights={yearInsights} fill />
           </div>
@@ -484,7 +421,9 @@ function cellFilterAlpha(hasHex: boolean, activity: string | undefined, filter: 
 const FILTER_ANIM_MS = 220;
 
 /** Canvas-based activity grid — renders 8,760 cells as pixels for smooth scroll/filter */
-function ActivityCanvas({ allDays, cellMap, highlightPins, onPinSelect, activeFilter, gridMetrics, selectedDay, onDaySelect }: {
+function ActivityCanvas({ framed, allDays, cellMap, highlightPins, onPinSelect, activeFilter, gridMetrics, selectedDay, onDaySelect }: {
+  /** Draw it as a card with its own scroll. Off, it is as long as the year and scrolls with the page. */
+  framed: boolean;
   allDays: Date[];
   cellMap: Map<string, { activity: string; color: string }>;
   /** Anchors to lay over the grid (the highlights toggle); the pins place themselves. */
@@ -497,8 +436,6 @@ function ActivityCanvas({ allDays, cellMap, highlightPins, onPinSelect, activeFi
   onDaySelect: (day: Date, e: React.MouseEvent) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const frameRef = useRef<HTMLDivElement>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
   const [tooltip, setTooltip] = useState<{ text: string; x: number; y: number } | null>(null);
   const hoveredRowRef = useRef<number | null>(null);
   const needsRedrawRef = useRef(false);
@@ -545,9 +482,9 @@ function ActivityCanvas({ allDays, cellMap, highlightPins, onPinSelect, activeFi
   const drawCanvas = useCallback((range?: { start: number; end: number }) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const dpr = window.devicePixelRatio || 1;
-    const targetW = Math.round(gridWidth * dpr);
-    const targetH = Math.round(gridHeight * dpr);
+    const dpr = Math.min(window.devicePixelRatio || 1, Math.sqrt(MAX_CANVAS_PIXELS / Math.max(1, gridWidth * gridHeight)));
+    const targetW = Math.floor(gridWidth * dpr);
+    const targetH = Math.floor(gridHeight * dpr);
     // Only reset dimensions if they changed (resizing clears canvas)
     if (canvas.width !== targetW || canvas.height !== targetH) {
       canvas.width = targetW;
@@ -591,13 +528,13 @@ function ActivityCanvas({ allDays, cellMap, highlightPins, onPinSelect, activeFi
         const key = hourCellKey(dateKey, h);
         const cell = cellMap.get(key);
         const x = h * cellStride;
-        const hex = cell ? COLOR_HEX[cell.color] || "#6b7280" : undefined;
-        const hasHex = !!hex;
+        const fill = cell ? COLOR_HEX[cell.color] || "#6b7280" : undefined;
+        const hasHex = !!fill;
         const activity = cell?.activity;
 
         const aTo = cellFilterAlpha(hasHex, activity, toF);
         ctx.globalAlpha = p >= 1 ? aTo : lerp(cellFilterAlpha(hasHex, activity, fromF), aTo, p);
-        ctx.fillStyle = hasHex ? hex! : mutedBg;
+        ctx.fillStyle = fill ?? mutedBg;
         roundRect(ctx, x, y, cellSize, cellSize, cellRadius);
         ctx.fill();
         ctx.globalAlpha = 1;
@@ -605,14 +542,12 @@ function ActivityCanvas({ allDays, cellMap, highlightPins, onPinSelect, activeFi
     }
   }, [allDays, cellMap, selectedDay, gridWidth, gridHeight, cellRadius, cellSize, cellStride, themeColors]);
 
-  // The band of rows currently on screen (+2 buffer), for partial redraws.
+  // The band of rows currently on screen (+2 buffer), for partial redraws. Read from
+  // where the canvas sits in the window, since the page may be what scrolls it.
   const getVisibleRange = useCallback(() => {
-    const el = scrollRef.current;
-    const scrollTop = el ? el.scrollTop : 0;
-    const clientH = el ? el.clientHeight : viewportHeight;
-    const top = scrollTop - HEADER_HEIGHT;
-    return { start: Math.floor(top / cellStride) - 2, end: Math.ceil((top + clientH) / cellStride) + 2 };
-  }, [cellStride, viewportHeight]);
+    const top = canvasRef.current?.getBoundingClientRect().top ?? 0;
+    return { start: Math.floor(-top / cellStride) - 2, end: Math.ceil((window.innerHeight - top) / cellStride) + 2 };
+  }, [cellStride]);
 
   // Redraw immediately when data/dimensions change (filter is animated below).
   useEffect(() => {
@@ -743,33 +678,34 @@ function ActivityCanvas({ allDays, cellMap, highlightPins, onPinSelect, activeFi
   }, [allDays, getCell, onDaySelect, scheduleHoverRedraw]);
 
   const selectedDateKey = selectedDay ? format(selectedDay, "yyyy-MM-dd") : null;
+  /** What the pinned hours and days sit on, to hide the cells passing under them. */
+  const surface = framed ? "bg-card" : "bg-background";
 
   return (
     <div className="animate-fade-slide-in" style={{ animationDelay: "40ms" }}>
       <div
-        ref={frameRef}
-        className="relative rounded-xl border border-border bg-card overflow-hidden"
+        className={cn("relative", framed && "overflow-hidden rounded-[18px] border border-border bg-card")}
         style={{ width: gridMetrics.viewportWidth, height: viewportHeight }}
       >
         <div
-          ref={scrollRef}
-          className="relative h-full overflow-x-hidden overflow-y-auto overscroll-x-none [touch-action:pan-y]"
+          className={cn("relative h-full [touch-action:pan-y]", framed && "overflow-x-hidden overflow-y-auto overscroll-x-none")}
           onMouseLeave={() => { setTooltip(null); hoveredRowRef.current = null; scheduleHoverRedraw(); }}
         >
           <table
-            className="border-separate border-spacing-0 text-[10px]"
+            className="table-fixed border-separate border-spacing-0 text-xs leading-none"
             style={{ width: gridMetrics.contentWidth, marginLeft: frameInset }}
           >
             <thead>
               <tr>
-                <th className="sticky top-0 z-30 bg-card" style={{ left: frameInset, width: labelColWidth, height: HEADER_HEIGHT }} />
+                <th className={cn("sticky top-0 z-30 p-0", surface)} style={{ left: frameInset, width: labelColWidth, height: HEADER_HEIGHT }} />
                 {HOURS.map((h) => (
                   <th
                     key={h}
-                    className="sticky top-0 z-20 bg-card text-center font-bold text-muted-foreground px-0"
+                    className={cn("sticky top-0 z-20 p-0 text-left font-medium text-muted-foreground tabular-nums", surface)}
                     style={{ width: cellStride, height: HEADER_HEIGHT }}
                   >
-                    {h % 6 === 0 ? String(h).padStart(2, "0") : ""}
+                    {/* Out of the flow: two digits are wider than an hour's column. */}
+                    {h % 6 === 0 ? <span className="absolute top-1 left-0">{h}</span> : null}
                   </th>
                 ))}
               </tr>
@@ -783,13 +719,14 @@ function ActivityCanvas({ allDays, cellMap, highlightPins, onPinSelect, activeFi
                   <tr key={dateKey} style={{ height: cellStride }}>
                     <td
                       className={cn(
-                        "sticky bg-card px-1 whitespace-nowrap",
-                        isFirstOfMonth ? "top-0 z-20 text-foreground font-bold" : "z-10 text-muted-foreground text-[9px]",
-                        isSelected && "text-foreground font-bold"
+                        "sticky py-0 pr-1.5 pl-0 text-right whitespace-nowrap tabular-nums",
+                        surface,
+                        isFirstOfMonth ? "z-20 font-bold text-foreground" : "z-10 text-muted-foreground",
+                        isSelected && "font-bold text-foreground"
                       )}
                       style={isFirstOfMonth ? { top: HEADER_HEIGHT, left: frameInset, width: labelColWidth } : { left: frameInset, width: labelColWidth }}
                     >
-                      {isFirstOfMonth ? MONTH_NAMES[getMonth(day)] : String(day.getDate())}
+                      {isFirstOfMonth ? MONTH_NAMES[getMonth(day)] : isSelected || day.getDate() % 5 === 0 ? day.getDate() : null}
                     </td>
                     <td colSpan={24} className="p-0 h-0" />
                   </tr>
@@ -805,6 +742,8 @@ function ActivityCanvas({ allDays, cellMap, highlightPins, onPinSelect, activeFi
           {/* Canvas overlaid on cell area */}
           <canvas
             ref={canvasRef}
+            role="img"
+            aria-label="Every hour of the year by activity"
             className="absolute cursor-pointer"
             style={{ top: HEADER_HEIGHT, left: frameInset + labelColWidth, width: gridWidth, height: gridHeight }}
             onMouseMove={handleMouseMove}
@@ -815,7 +754,7 @@ function ActivityCanvas({ allDays, cellMap, highlightPins, onPinSelect, activeFi
         {/* Tooltip */}
         {tooltip && (
           <div
-            className="absolute pointer-events-none px-2 py-1 rounded bg-popover border border-border text-[10px] text-foreground shadow-md whitespace-nowrap z-50"
+            className="absolute pointer-events-none rounded-lg border border-border bg-popover px-2 py-1 text-xs text-foreground shadow-md whitespace-nowrap z-50"
             style={{ left: frameInset + labelColWidth + tooltip.x, top: HEADER_HEIGHT + tooltip.y, transform: "translateX(-50%)" }}
           >
             {tooltip.text}

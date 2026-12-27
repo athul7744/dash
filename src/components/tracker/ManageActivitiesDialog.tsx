@@ -77,11 +77,11 @@ export function ManageActivitiesDialog({ children, open, onOpenChange, hideTrigg
 
   return (
     <ManageNamedColorItemsDialog
-      title="Manage Activities"
-      createLabel="Create New Activity"
-      emptyLabel="No activities created yet."
-      existingLabel="Existing Activities"
-      placeholder="Activity name..."
+      title="Activities"
+      createLabel="New activity"
+      emptyLabel="No activities yet."
+      existingLabel="Yours"
+      placeholder="Name"
       itemTypeLabel="activity"
       colors={ACTIVITY_COLORS}
       defaultColor="teal"
@@ -89,7 +89,6 @@ export function ManageActivitiesDialog({ children, open, onOpenChange, hideTrigg
       trigger={{
         icon: Timer,
         label: "Activities",
-        hoverClassName: "hover:text-teal-600 dark:hover:text-teal-400",
       }}
       open={open}
       onOpenChange={onOpenChange}

@@ -1,11 +1,13 @@
 "use client";
 
 import { forwardRef } from "react";
+import { X } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { format } from "date-fns";
 import { popoverPresence } from "@/lib/shared/motion";
 import { cn } from "@/lib/shared/utils";
 import { SpriteIcon } from "@/components/notes/SpriteIcon";
+import { Button } from "@/components/ui/button";
 import { TagColorMark } from "@/components/tags/TagColorMark";
 import { useAllTags } from "@/hooks/use-tags";
 import type { Highlight } from "@/lib/highlights/highlights";
@@ -43,31 +45,33 @@ export const DayPopover = forwardRef<HTMLDivElement, DayPopoverProps>(
         initial={reduce ? false : "initial"}
         animate={reduce ? {} : "animate"}
         exit={reduce ? {} : "exit"}
-        className="fixed z-50 w-[240px] rounded-lg border border-border bg-popover shadow-lg"
+        className="fixed z-50 w-[240px] rounded-[18px] border border-border bg-popover shadow-lg"
         style={{ top: position.y, left: position.x }}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-3 pt-2.5 pb-1.5">
-          <span className="text-sm font-semibold text-foreground">{format(day, "EEE, MMM d")}</span>
+        <div className="flex items-center justify-between py-1 pr-1 pl-4">
+          <span className="font-heading text-[17px] font-bold text-foreground">{format(day, "EEE d MMM")}</span>
           <button
+            type="button"
             onClick={onClose}
-            className="text-muted-foreground hover:text-foreground transition-colors text-xs"
+            aria-label="Close"
+            className="grid size-11 place-items-center rounded-full text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:size-9"
           >
-            ✕
+            <X className="size-4" aria-hidden />
           </button>
         </div>
 
         {/* Optional header content (e.g. rating) */}
-        {header && <div className="px-3 pb-2">{header}</div>}
+        {header && <div className="px-4 pb-2.5">{header}</div>}
 
         {/* Highlights marked on this day — why the cell wears a dot. */}
         {highlights && highlights.length > 0 ? (
-          <div className="space-y-1 px-3 pb-2">
+          <div className="space-y-1.5 px-4 pb-2.5">
             {highlights.map((event) => {
               // A waypoint's mark is its tag colours; untagged, it stays muted.
               const colors = tagColors(event.tagIds, allTags);
               return (
-                <div key={event.id} className="flex items-center gap-1.5 text-xs text-foreground">
+                <div key={event.id} className="flex items-center gap-2 text-sm text-foreground">
                   {event.emoji ? (
                     <SpriteIcon name={event.emoji} size={13} />
                   ) : colors.length > 0 ? (
@@ -84,11 +88,11 @@ export const DayPopover = forwardRef<HTMLDivElement, DayPopoverProps>(
 
         {/* Activity breakdown */}
         {totalHours > 0 && (
-          <div className={cn("px-3 space-y-1.5 pb-2", header && "border-t border-border pt-2")}>
-            <span className="text-[10px] text-muted-foreground">{totalHours}h logged</span>
+          <div className={cn("space-y-1.5 px-4 pb-3", header && "border-t border-border pt-2")}>
+            <span className="text-xs text-muted-foreground">{totalHours}h tracked</span>
             <div className="max-h-[120px] overflow-y-auto space-y-1.5">
               {activities.map((a) => (
-                <div key={a.name} className="flex items-center gap-2 text-xs">
+                <div key={a.name} className="flex items-center gap-2 text-sm">
                   <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: a.hex }} />
                   <span className="text-foreground flex-1 truncate">{a.name}</span>
                   <span className="text-muted-foreground font-medium">{a.count}h</span>
@@ -105,13 +109,10 @@ export const DayPopover = forwardRef<HTMLDivElement, DayPopoverProps>(
 
         {/* Edit button */}
         {onEditDay && (
-          <div className="border-t border-border px-3 py-2">
-            <button
-              onClick={onEditDay}
-              className="w-full text-xs font-medium py-1.5 rounded bg-accent text-foreground hover:bg-accent/80 transition-colors"
-            >
+          <div className="border-t border-border p-2">
+            <Button variant="secondary" onClick={onEditDay} className="w-full">
               Open day
-            </button>
+            </Button>
           </div>
         )}
       </motion.div>

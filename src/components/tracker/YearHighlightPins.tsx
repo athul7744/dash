@@ -45,6 +45,8 @@ const MIN_LANE_WIDTH = 96;
  */
 const LANES_FROM_COUNT = 4;
 const LANE_GAP = 6;
+/** The shell's own `max-w-[13rem]`, for the cards too narrow to allow it. */
+const MAX_BUBBLE_WIDTH = 208;
 /** Space a pin keeps below the one above it in its lane. */
 const PIN_GAP = 4;
 
@@ -236,7 +238,12 @@ export function YearHighlightPins({
         const position = placed.find((candidate) => candidate.id === pin.id);
         // A lane is narrower than a bubble's natural width, so the bubble is told
         // how much room it has and lets its label wrap inside that.
-        const bubbleStyle = position?.constrained ? { width: position.width } : undefined;
+        // A lone lane only caps it: a phone's month card is narrower than a long label.
+        const bubbleStyle = position?.constrained
+          ? { width: position.width }
+          : pin.laneArea
+            ? { maxWidth: Math.min(MAX_BUBBLE_WIDTH, pin.laneArea.width) }
+            : undefined;
 
         const bubble = (
           <>
@@ -247,7 +254,7 @@ export function YearHighlightPins({
                 nothing, and the bubble has room to grow downward. */}
             <span className="min-w-0 flex-1 line-clamp-2">{pin.label}</span>
             {pin.extra ? (
-              <span className="shrink-0 self-center rounded-sm bg-black/5 px-1 text-[10px] tabular-nums text-neutral-500 dark:bg-white/10 dark:text-neutral-300">
+              <span className="shrink-0 self-center rounded-sm bg-black/5 px-1 text-xs tabular-nums text-neutral-500 dark:bg-white/10 dark:text-neutral-300">
                 +{pin.extra}
               </span>
             ) : null}
@@ -270,7 +277,7 @@ export function YearHighlightPins({
         // left of it, so one anchored near the right edge would wrap early and
         // truncate its label. The width has to come from the label alone.
         const shell =
-          "relative flex w-max max-w-[13rem] items-start gap-1.5 rounded-lg border border-black/10 bg-white px-2.5 py-1.5 text-[12px] leading-4 font-medium text-neutral-900 shadow-[0_10px_24px_-12px_rgba(0,0,0,0.55)] dark:border-white/20 dark:bg-neutral-800 dark:text-neutral-50 dark:shadow-[0_10px_24px_-12px_rgba(0,0,0,0.9)]";
+          "relative flex w-max max-w-[13rem] items-start text-left gap-1.5 rounded-lg border border-black/10 bg-white px-2.5 py-1.5 text-[12px] leading-4 font-medium text-neutral-900 shadow-[0_10px_24px_-12px_rgba(0,0,0,0.55)] dark:border-white/20 dark:bg-neutral-800 dark:text-neutral-50 dark:shadow-[0_10px_24px_-12px_rgba(0,0,0,0.9)]";
 
         return (
           <div

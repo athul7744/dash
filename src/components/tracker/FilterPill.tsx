@@ -5,25 +5,25 @@ import { cn } from "@/lib/shared/utils";
 interface FilterPillProps {
   label: string;
   dotClass: string;
-  /** Hex color used for the tinted active background */
-  activeHex?: string;
+  /** The solid colour the pill fills with while it is on. */
+  fillClass: string;
   active: boolean;
   onClick: () => void;
 }
 
-export function FilterPill({ label, dotClass, activeHex, active, onClick }: FilterPillProps) {
+/** An activity or a mood as a pill: grey with its dot, then filled with its own colour once picked. */
+export function FilterPill({ label, dotClass, fillClass, active, onClick }: FilterPillProps) {
   return (
     <button
+      type="button"
       onClick={onClick}
+      aria-pressed={active}
       className={cn(
-        "flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all whitespace-nowrap",
-        active
-          ? "shadow-sm ring-1 ring-foreground/20 text-foreground"
-          : "bg-muted text-muted-foreground hover:bg-accent hover:text-foreground"
+        "relative flex h-10 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-semibold whitespace-nowrap outline-none transition-colors after:absolute after:-inset-y-0.5 after:inset-x-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground",
+        active ? fillClass : "bg-muted text-foreground/85 hover:bg-accent hover:text-foreground",
       )}
-      style={active && activeHex ? { backgroundColor: `color-mix(in srgb, ${activeHex} 25%, transparent)` } : undefined}
     >
-      <span className={cn("h-2.5 w-2.5 rounded-full shrink-0", dotClass)} />
+      <span className={cn("size-3 shrink-0 rounded-full", active ? "bg-white" : dotClass)} />
       {label}
     </button>
   );

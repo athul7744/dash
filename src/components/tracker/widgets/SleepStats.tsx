@@ -6,7 +6,7 @@ import { Moon } from "lucide-react";
 import { hourCellKey } from "@/lib/tracker/day-keys";
 import { cn } from "@/lib/shared/utils";
 import { WidgetProps } from "./types";
-import { WidgetHeader, HatchedEmpty } from "./shared";
+import { WidgetHeader, WidgetFigure, HatchedEmpty } from "./shared";
 
 export function SleepStats({ days, data, categoryMap }: WidgetProps) {
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
@@ -39,63 +39,46 @@ export function SleepStats({ days, data, categoryMap }: WidgetProps) {
 
   if (!stats) {
     return (
-      <div className="border border-border rounded-lg bg-muted/40 dark:bg-card/80 p-3">
+      <div className="flex h-full flex-col rounded-[18px] border border-border bg-card p-4">
         <WidgetHeader icon={Moon} title="Sleep" />
-        <div className="mt-1">
-          <HatchedEmpty id="hatch-sleep" label="No sleep data" className="h-[88px] rounded-sm" />
-        </div>
+        <HatchedEmpty label="No sleep tracked" className="min-h-28 flex-1" />
       </div>
     );
   }
 
   return (
-    <div className="border border-border rounded-lg bg-muted/40 dark:bg-card/80 p-3 h-full">
+    <div className="rounded-[18px] border border-border bg-card p-4 h-full">
       <WidgetHeader icon={Moon} title="Sleep" />
 
-      <div className="flex items-baseline gap-4 mb-2">
-        {selectedIdx !== null ? (
-          <>
-            <div>
-              <span className="text-2xl font-bold text-foreground tabular-nums">{stats.dailySleep[selectedIdx].hours}</span>
-              <span className="text-xs text-muted-foreground ml-1">h</span>
-            </div>
-            <div className="text-xs text-muted-foreground">
-              {stats.dailySleep[selectedIdx].day}
-            </div>
-          </>
-        ) : (
-          <>
-            <div>
-              <span className="text-2xl font-bold text-foreground tabular-nums">{stats.avg}</span>
-              <span className="text-xs text-muted-foreground ml-1">h avg</span>
-            </div>
-            <div className="text-xs text-muted-foreground">
-              {stats.min}–{stats.max}h range
-            </div>
-          </>
-        )}
-      </div>
+      {selectedIdx !== null && stats.dailySleep[selectedIdx] ? (
+        <WidgetFigure value={stats.dailySleep[selectedIdx].hours} unit="hours" detail={stats.dailySleep[selectedIdx].day} />
+      ) : (
+        <WidgetFigure value={stats.avg} unit="h average" detail={stats.min === stats.max ? `${stats.min}h every night` : `${stats.min} to ${stats.max}h a night`} />
+      )}
 
       {/* Mini bar chart for daily sleep */}
-      <div className="grid grid-cols-7 gap-1 h-12">
+      <div className="grid h-[76px] grid-cols-7 gap-[5px]">
         {stats.dailySleep.map((d, i) => {
-          const barHeight = d.hours > 0 ? Math.max((d.hours / 12) * 100, 8) : 0;
           const isSelected = selectedIdx === i;
           return (
-            <div
+            <button
+              type="button"
               key={d.day}
-              className={cn("flex flex-col items-center gap-0.5 h-full justify-end", d.hours > 0 && "cursor-pointer")}
-              onClick={() => d.hours > 0 && setSelectedIdx(isSelected ? null : i)}
+              disabled={d.hours === 0}
+              aria-label={`${d.day}: ${d.hours}h of sleep`}
+              aria-pressed={isSelected}
+              title={`${d.day}: ${d.hours}h`}
+              onClick={() => setSelectedIdx(isSelected ? null : i)}
+              className="flex h-full min-w-0 flex-col items-center justify-end gap-[5px] rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              {d.hours > 0 && (
-                <div
-                  className={cn("w-full rounded-sm transition-all duration-300 ease-in-out", isSelected ? "bg-indigo-400" : "bg-indigo-500/60", selectedIdx !== null && !isSelected && "opacity-40")}
-                  style={{ height: `${barHeight}%` }}
-                  title={`${d.day}: ${d.hours}h`}
+              <span className="flex w-full flex-1 items-end">
+                <span
+                  className={cn("w-full rounded-md bg-slate-500 transition-opacity", selectedIdx !== null && !isSelected && "opacity-40")}
+                  style={{ height: d.hours > 0 ? `${Math.min(100, Math.max((d.hours / 12) * 100, 8))}%` : 0 }}
                 />
-              )}
-              <span className={cn("text-[8px] transition-all duration-300 ease-in-out", isSelected ? "text-foreground font-medium" : "text-muted-foreground")}>{d.letter}</span>
-            </div>
+              </span>
+              <span className={cn("text-xs leading-none", isSelected ? "font-semibold text-foreground" : "text-muted-foreground")}>{d.letter}</span>
+            </button>
           );
         })}
       </div>

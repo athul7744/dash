@@ -288,4 +288,10 @@ describe("reporting what a card has to grow by", () => {
     });
     expect(spacers.at(-1)).toEqual({});
   });
+
+  it("never lets a lone pin grow past its month card", () => {
+    // Two months sit side by side on a phone, so a wide bubble would cover the next.
+    render([{ ...pin(), group: "2026-03", laneArea: { left: 0, width: 174 } }], "y");
+    expect(container.querySelector<HTMLElement>("[data-pin-id] > *")!.style.maxWidth).toBe("174px");
+  });
 });

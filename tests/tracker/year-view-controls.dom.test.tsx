@@ -56,6 +56,15 @@ describe("the year flag", () => {
     expect(open.querySelector("[aria-pressed='true']")?.getAttribute("aria-label")).toBe("Hide highlights");
   });
 
+  it("opens the insights from both sizes' buttons", () => {
+    const open = vi.fn();
+    render(<YearViewControls pinCount={1} pinsOpen={false} onTogglePins={() => {}} onOpenInsights={open} mounted />);
+    const buttons = [...document.querySelectorAll("button")].filter((b) => b.textContent?.trim() === "Insights");
+    expect(buttons).toHaveLength(2);
+    act(() => buttons.forEach((b) => b.click()));
+    expect(open).toHaveBeenCalledTimes(2);
+  });
+
   it("keeps the count on the mobile group's flag too, and drops the zero there", () => {
     const withCount = render(
       <YearViewControls pinCount={2} pinsOpen={false} onTogglePins={() => {}} onOpenInsights={() => {}} mounted />,

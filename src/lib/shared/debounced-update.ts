@@ -1,5 +1,6 @@
 import { db } from '@/lib/powersync/db';
 import { serializeNoteDocument } from '@/lib/notes/notes-content';
+import type { JsonValue } from '@/lib/shared/types';
 
 const DEBOUNCE_MS = 1000;
 type SQLValue = string | number | null;
@@ -18,10 +19,15 @@ function getPendingUpdateKey(table: string, id: string) {
   return `${table}:${id}`;
 }
 
+/** One key inside a JSON column. An `undefined` value removes it. */
+type JsonEdit = { path: string[]; value: JsonValue | undefined };
+
 interface PendingUpdate {
   id: string;
   table: string;
   fields: Record<string, SQLValue>;
+  /** Edits to single keys of JSON columns: by column, then by path. */
+  jsonEdits: Record<string, Map<string, JsonEdit>>;
   debounceMs: number;
   afterFlush?: AfterFlushCallback;
   timer: ReturnType<typeof setTimeout>;
@@ -118,31 +124,67 @@ export function debouncedUpdate(
   table = 'tasks',
   optionsOrDebounceMs: DebouncedUpdateOptions | number = DEBOUNCE_MS
 ) {
+  queueUpdate(id, table, optionsOrDebounceMs).fields[field] = value;
+}
+
+function queueUpdate(id: string, table: string, optionsOrDebounceMs: DebouncedUpdateOptions | number): PendingUpdate {
   const { afterFlush, debounceMs } = normalizeDebouncedUpdateOptions(optionsOrDebounceMs);
   const pendingKey = getPendingUpdateKey(table, id);
+  const timer = setTimeout(() => flushUpdate(id, table), debounceMs);
   const existing = pendingUpdates.get(pendingKey);
 
   if (existing) {
-    existing.fields[field] = value;
     existing.debounceMs = debounceMs;
     existing.afterFlush = afterFlush ?? existing.afterFlush;
     clearTimeout(existing.timer);
-    existing.timer = setTimeout(() => flushUpdate(id, table), debounceMs);
-  } else {
-    const fields: Record<string, SQLValue> = { [field]: value };
-    const timer = setTimeout(() => flushUpdate(id, table), debounceMs);
-    pendingUpdates.set(pendingKey, { id, table, fields, debounceMs, afterFlush, timer });
+    existing.timer = timer;
+    return existing;
   }
+  const pending: PendingUpdate = { id, table, fields: {}, jsonEdits: {}, debounceMs, afterFlush, timer };
+  pendingUpdates.set(pendingKey, pending);
+  return pending;
+}
+
+/**
+ * Change one key inside a JSON column, leaving its others alone. Edits to
+ * different keys collect, and are put into the row as it stands when they are
+ * saved, so neither a quick second edit nor one from another device is lost.
+ */
+export function debouncedJsonEdit(
+  id: string,
+  field: string,
+  path: string[],
+  value: JsonValue | undefined,
+  table: string,
+  optionsOrDebounceMs: DebouncedUpdateOptions | number = DEBOUNCE_MS
+) {
+  const { jsonEdits } = queueUpdate(id, table, optionsOrDebounceMs);
+  (jsonEdits[field] ??= new Map()).set(JSON.stringify(path), { path, value });
+}
+
+/** An edit still waiting to be saved, for a caller that builds on the current value. */
+export function pendingJsonEdit(id: string, field: string, path: string[], table: string): { value: JsonValue | undefined } | undefined {
+  return pendingUpdates.get(getPendingUpdateKey(table, id))?.jsonEdits[field]?.get(JSON.stringify(path));
+}
+
+function withJsonEdit(source: unknown, [key, ...rest]: string[], value: JsonValue | undefined): Record<string, unknown> {
+  // Nested objects are sometimes stored as a JSON string of their own.
+  const parsed = typeof source === 'string' ? parseJsonString(source) : source;
+  const next: Record<string, unknown> = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? { ...parsed } : {};
+  // An undefined value goes when this is made into JSON, which is the removal.
+  next[key] = rest.length > 0 ? withJsonEdit(next[key], rest, value) : value;
+  return next;
 }
 
 export function cancelUpdate(id: string, field: string, table?: string) {
   const entries = getPendingUpdateEntries(id, table);
 
   entries.forEach(([pendingKey, pending]) => {
-    if (!(field in pending.fields)) return;
+    if (!(field in pending.fields) && !(field in pending.jsonEdits)) return;
 
     delete pending.fields[field];
-    if (Object.keys(pending.fields).length > 0) return;
+    delete pending.jsonEdits[field];
+    if (Object.keys(pending.fields).length > 0 || Object.keys(pending.jsonEdits).length > 0) return;
 
     clearTimeout(pending.timer);
     pendingUpdates.delete(pendingKey);
@@ -157,33 +199,47 @@ export async function flushUpdate(id: string, table?: string): Promise<void> {
     clearTimeout(pending.timer);
     pendingUpdates.delete(pendingKey);
 
-    const keys = Object.keys(pending.fields);
-    if (keys.length === 0) return;
+    const { table, fields, jsonEdits } = pending;
+    const touch = TABLES_WITH_UPDATED_AT.has(table) ? [`updated_at = ${SQL_UTC_NOW_EXPRESSION}`] : [];
+    let wrote = false;
 
-    const currentRow = await db.getOptional<Record<string, SQLValue>>(
-      `SELECT ${keys.join(', ')} FROM ${pending.table} WHERE id = ? LIMIT 1`,
-      [pending.id]
-    );
+    // `finally`: when saving the fields fails, the JSON edits still have to be saved.
+    try {
+      const keys = Object.keys(fields);
+      const row = keys.length > 0
+        ? await db.getOptional<Record<string, SQLValue>>(`SELECT ${keys.join(', ')} FROM ${table} WHERE id = ? LIMIT 1`, [pending.id])
+        : null;
+      const changed = row ? keys.filter((field) => !areSQLValuesEqual(table, field, row[field], fields[field])) : keys;
+      if (changed.length > 0) {
+        await db.execute(
+          `UPDATE ${table} SET ${[...changed.map((field) => `${field} = ?`), ...touch].join(', ')} WHERE id = ?`,
+          [...changed.map((field) => fields[field]), pending.id]
+        );
+        wrote = true;
+      }
+    } finally {
+      const keys = Object.keys(jsonEdits);
+      // In a transaction: nothing can change the row between reading it and writing it back.
+      if (keys.length > 0) await db.writeTransaction(async (tx) => {
+        const row = await tx.getOptional<Record<string, SQLValue>>(`SELECT ${keys.join(', ')} FROM ${table} WHERE id = ? LIMIT 1`, [pending.id]);
+        if (!row) return;
 
-    const changedKeys = currentRow
-      ? keys.filter((field) => !areSQLValuesEqual(pending.table, field, currentRow[field], pending.fields[field]))
-      : keys;
+        const changed = keys.flatMap((field) => {
+          let next: unknown = row[field];
+          for (const { path, value } of jsonEdits[field].values()) next = withJsonEdit(next, path, value);
+          const serialized = JSON.stringify(next);
+          return areCanonicalJsonStringsEqual(String(row[field] ?? '{}'), serialized) ? [] : [{ field, serialized }];
+        });
+        if (changed.length === 0) return;
 
-    if (changedKeys.length === 0) return;
-
-    const setClauses = changedKeys.map((field) => `${field} = ?`);
-    const values = changedKeys.map((field) => pending.fields[field]);
-
-    if (TABLES_WITH_UPDATED_AT.has(pending.table)) {
-      setClauses.push(`updated_at = ${SQL_UTC_NOW_EXPRESSION}`);
+        await tx.execute(
+          `UPDATE ${table} SET ${[...changed.map(({ field }) => `${field} = ?`), ...touch].join(', ')} WHERE id = ?`,
+          [...changed.map(({ serialized }) => serialized), pending.id]
+        );
+        wrote = true;
+      });
     }
-
-    await db.execute(
-      `UPDATE ${pending.table} SET ${setClauses.join(', ')} WHERE id = ?`,
-      [...values, pending.id]
-    );
-
-    await pending.afterFlush?.();
+    if (wrote) await pending.afterFlush?.();
   }));
 }
 

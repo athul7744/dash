@@ -9,6 +9,7 @@ vi.mock("@/lib/powersync/db", () => ({
   db: {
     execute: debouncedExecuteMock,
     getOptional: debouncedGetOptionalMock,
+    writeTransaction: async (run: (tx: object) => Promise<unknown>) => run({ execute: debouncedExecuteMock, getOptional: debouncedGetOptionalMock }),
   },
 }));
 
@@ -38,6 +39,17 @@ describe("debouncedUpdate comparators", () => {
     await flushUpdate("page-1", "pages");
 
     expect(debouncedExecuteMock).not.toHaveBeenCalled();
+  });
+
+  it("still saves the JSON edits when saving the fields fails", async () => {
+    const { debouncedUpdate, debouncedJsonEdit, flushUpdate } = await import("@/lib/shared/debounced-update");
+    debouncedGetOptionalMock.mockResolvedValue({ title: "old", properties: "{}" });
+    debouncedExecuteMock.mockRejectedValueOnce(new Error("disk"));
+    debouncedUpdate("page-1", "title", "new", "pages", 1000);
+    debouncedJsonEdit("page-1", "properties", ["summary"], "kept", "pages", 1000);
+
+    await expect(flushUpdate("page-1", "pages")).rejects.toThrow("disk");
+    expect(debouncedExecuteMock.mock.calls[1]?.[1]).toEqual(['{"summary":"kept"}', "page-1"]);
   });
 
   it("writes pages.properties update when semantic JSON value changed", async () => {

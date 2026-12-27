@@ -3,6 +3,7 @@ import { defaultCache } from "@serwist/next/worker";
 import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
 import { ExpirationPlugin, Serwist, StaleWhileRevalidate } from "serwist";
 
+import { OFFLINE_SHELLS, offlineShellFor } from "@/lib/shared/offline-shells";
 import { refuseRedirectedPrecache } from "@/lib/shared/precache-guard";
 
 declare global {
@@ -29,31 +30,16 @@ const serwist = new Serwist({
   // navigationPreload disabled: navigations are served cache-first below, so a
   // parallel network preload would just be wasted work on every launch.
   /**
-   * A data page's URL is one of many — a note, a day — so caching each would
-   * grow with the vault and still miss the one you open next. Each falls back to
-   * its section's precached shell instead: those pages carry no server-rendered
-   * content (the notes route renders `null`, the day surface reads the date off
-   * the path), so the shell hydrates, the client router sees the real URL, and
-   * the right thing renders from local SQLite.
-   *
-   * Only reached when the strategy above could not produce a response, which
-   * offline means "never visited this URL".
+   * A data page never opened on this device is served its section's shell — see
+   * `offline-shells.ts`. Only reached when the strategy below could not produce a
+   * response, which offline means "never visited this URL".
    */
   fallbacks: {
-    entries: [
-      {
-        url: "/notes",
-        matcher: ({ request }) => request.mode === "navigate" && new URL(request.url).pathname.startsWith("/notes/"),
-      },
-      {
-        url: "/day",
-        matcher: ({ request }) => request.mode === "navigate" && new URL(request.url).pathname.startsWith("/day/"),
-      },
-      {
-        url: "/events/_",
-        matcher: ({ request }) => request.mode === "navigate" && /^\/events\/.+/.test(new URL(request.url).pathname),
-      },
-    ],
+    entries: OFFLINE_SHELLS.map((url) => ({
+      url,
+      matcher: ({ request }: { request: Request }) =>
+        request.mode === "navigate" && offlineShellFor(new URL(request.url).pathname) === url,
+    })),
   },
   runtimeCaching: [
     // Serve the app shell + RSC payloads cache-first for instant launch and

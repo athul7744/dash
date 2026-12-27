@@ -7,8 +7,9 @@ import { useCallback, useEffect, useRef } from "react";
  * reminder cards. Each card keeps its own local field state and reconciles
  * remote changes only while `focusedRef` is false (so a sync can't yank the
  * caret mid-edit); this hook owns the parts that were hand-rolled identically in
- * all three: the focus flag, the debounce timer, its unmount cleanup, and the
- * schedule/flush pair.
+ * all three: the focus flag, the debounce timer, and the schedule/flush pair. A
+ * card that goes away with a save still waiting (Escape closes its dialog without
+ * a blur) runs it then, so the last words typed are kept.
  *
  * `schedule(task)` debounces `task`; `flush(task)` marks the card unfocused,
  * cancels any pending save, and runs `task` now (call on blur). Pass the persist
@@ -18,26 +19,31 @@ export function useDebouncedSave(debounceMs = 600) {
   const focusedRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(
-    () => () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-    },
-    [],
-  );
+  const pendingRef = useRef<(() => void) | null>(null);
+
+  const settle = useCallback(() => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    const task = pendingRef.current;
+    pendingRef.current = null;
+    task?.();
+  }, []);
+
+  useEffect(() => settle, [settle]);
 
   const schedule = useCallback(
     (task: () => void) => {
       if (timerRef.current) clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(task, debounceMs);
+      pendingRef.current = task;
+      timerRef.current = setTimeout(settle, debounceMs);
     },
-    [debounceMs],
+    [debounceMs, settle],
   );
 
   const flush = useCallback((task: () => void) => {
     focusedRef.current = false;
-    if (timerRef.current) clearTimeout(timerRef.current);
-    task();
-  }, []);
+    pendingRef.current = task;
+    settle();
+  }, [settle]);
 
   return { focusedRef, schedule, flush };
 }

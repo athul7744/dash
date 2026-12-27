@@ -42,6 +42,9 @@ describe("refuseRedirectedPrecache", () => {
 });
 
 describe("the sign-in check's matcher", () => {
+  // Loaded here, not in the first case: it is slow when the machine is busy.
+  beforeAll(async () => { await import("@/proxy"); }, 20_000);
+
   // Next matches the pattern against the whole path; anchoring it here does the same.
   const gated = async (path: string) => {
     const { config } = await import("@/proxy");
@@ -51,6 +54,7 @@ describe("the sign-in check's matcher", () => {
   it.each([
     "/icon-tasks.svg",
     "/icon-tracker.svg",
+    "/icon-tags.svg",
     "/icon-bookmarks.svg",
     "/icon-192x192.png",
     "/icon.svg",
@@ -65,7 +69,7 @@ describe("the sign-in check's matcher", () => {
     expect(await gated(path)).toBe(false);
   });
 
-  it.each(["/", "/tasks", "/tracker/week", "/notes/some-page-id", "/day/2026-09-22", "/login", "/api/bookmark-metadata"])(
+  it.each(["/", "/tasks", "/tracker/week", "/notes/some-page-id", "/day/2026-09-22", "/tags", "/tags/some-tag-id", "/login", "/api/bookmark-metadata"])(
     "checks the session for %s",
     async (path) => {
       expect(await gated(path)).toBe(true);

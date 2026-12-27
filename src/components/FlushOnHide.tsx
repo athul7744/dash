@@ -7,12 +7,16 @@
  * for a note's body — so at any instant the newest keystrokes exist only in a
  * pending timer. Something has to land them when the app stops being visible.
  *
- * `beforeunload` is not that something. It fires when a *tab* is closed, which
+ * `beforeunload` alone is not that something. It fires when a *tab* is closed, which
  * is not how an installed app ends: a phone backgrounds it and the OS reclaims
  * it later, with no unload of any kind, and iOS standalone barely fires the
  * event at all. Anything relying on it loses whatever was mid-debounce, which
  * reads as "my offline edits vanished" — the loss happened on the way out, not
  * on the way back.
+ *
+ * A tab closed or reloaded on a desktop is the other case. The page is gone before
+ * SQLite answers, so there `beforeunload` starts the save and has the browser ask
+ * first. It asks only when something is unsaved.
  *
  * `visibilitychange → hidden` is the last event the platform guarantees, and
  * `pagehide` covers the back/forward cache. Both are idempotent here: flushing
@@ -23,7 +27,7 @@
 
 import { useEffect } from "react";
 
-import { flushAllBlockDocumentPersisters } from "@/lib/notes/editor/block-persister";
+import { flushAllBlockDocumentPersisters, hasUnsavedBlockEdits } from "@/lib/notes/editor/block-persister";
 import { flushAllUpdates, hasPendingWrites } from "@/lib/shared/debounced-update";
 
 export function FlushOnHide() {
@@ -39,11 +43,19 @@ export function FlushOnHide() {
       if (document.visibilityState === "hidden") flush();
     };
 
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!hasPendingWrites() && !hasUnsavedBlockEdits()) return;
+      flush();
+      event.preventDefault();
+    };
+
     document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("beforeunload", onBeforeUnload);
     window.addEventListener("pagehide", flush);
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", flush);
+      window.removeEventListener("beforeunload", onBeforeUnload);
       // Unmounting is the app going away in every sense that matters here.
       flush();
     };

@@ -40,6 +40,7 @@ export function AppUpdateWatcher() {
       offered.current = true;
       toast({
         message: "A new version is ready.",
+        kind: "update",
         actionLabel: "Reload",
         onAction: () => void applyUpdate(),
         // Longer than the usual toast: this one asks for a decision rather than

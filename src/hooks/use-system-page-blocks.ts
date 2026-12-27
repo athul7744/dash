@@ -64,7 +64,7 @@ export function useSystemPageBlocksPaged<T>(
   key: string,
   blockType: string,
   parse: (row: SystemPageBlockRow) => T,
-  opts: { limit: number; where?: string; whereArgs?: (string | number)[] },
+  opts: { limit: number; where?: string; whereArgs?: (string | number)[]; /** Last added first; otherwise in the order they were added. */ newestFirst?: boolean },
 ): { items: T[]; total: number; isLoading: boolean } {
   const userId = useCurrentUserId();
   const pageId = userId ? systemPageId(userId, kind, key) : null;
@@ -72,7 +72,7 @@ export function useSystemPageBlocksPaged<T>(
   const whereArgs = opts.whereArgs ?? [];
 
   const listQuery = pageId
-    ? `SELECT id, content, sort_rank FROM blocks WHERE page_id = ? AND type = ? AND deleted_at IS NULL${filter} ORDER BY sort_rank ASC LIMIT ?`
+    ? `SELECT id, content, sort_rank FROM blocks WHERE page_id = ? AND type = ? AND deleted_at IS NULL${filter} ORDER BY sort_rank ${opts.newestFirst ? "DESC" : "ASC"} LIMIT ?`
     : EMPTY_QUERY;
   const listArgs = pageId ? [pageId, blockType, ...whereArgs, opts.limit] : [];
   const { data, isLoading } = useCachedQuery<SystemPageBlockRow>(listQuery, listArgs);

@@ -1,112 +1,107 @@
 /**
  * Slash-command detection + application for the single-document editor.
  *
- * Unlike the legacy per-block editor (whose whole doc was one paragraph), here
- * the trigger is scoped to the current block's content node: a `/query` typed at
- * the start of a paragraph. Applying a command rewrites just that block's
- * content node (paragraph → heading/table/code/…), toggles a color, or converts
- * the block into a query block — never touching sibling or child blocks.
+ * A command starts with a "/" that opens a line or follows a space, and runs up
+ * to the caret. The rest of the line stays: a date goes in where it was typed, a
+ * heading or a checkbox changes the line it is in, and a block that holds no text
+ * (a table, a divider) opens below.
  */
 
-import type { Editor, JSONContent } from "@tiptap/core";
-import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
+import type { Editor } from "@tiptap/core";
+import { getText, getTextSerializersFromSchema } from "@tiptap/core";
+import { Selection, TextSelection } from "@tiptap/pm/state";
 
 import type { SlashCommand } from "@/components/notes/NoteBlockEditorSlash";
-import { encodeQueryConfig, QUERY_BLOCK_NODE_TYPE } from "@/lib/notes/query-block-content";
 import { BLOCK_NODE_TYPE } from "@/lib/notes/editor/block-document";
+import { createEmptyTextBlock, LINE_TYPES } from "@/lib/notes/editor/block-commands";
 
 export interface SlashContext {
-  /** Text after the leading "/". */
+  /** Text between the "/" and the caret. */
   query: string;
-  /** Document position just before the block's content node (the paragraph). */
-  contentPos: number;
-  /** nodeSize of that content node. */
-  contentSize: number;
-  /** Document position just before the enclosing block wrapper. */
+  /** The "/" and the caret. */
+  from: number;
+  to: number;
+  /** Position just before the line, and before the block that holds it. */
+  linePos: number;
   blockPos: number;
+  /** In a table cell or a quote, which can take a date but can't change kind. */
+  inlineOnly: boolean;
 }
 
-/**
- * If the cursor sits in a paragraph whose text is a single `/token` at the start
- * of its block, return the slash context; otherwise null.
- */
+/** The command being typed at the caret, or null. */
 export function getSlashContext(editor: Editor): SlashContext | null {
-  const { selection } = editor.state;
+  const { selection, schema } = editor.state;
   if (!selection.empty) return null;
 
-  const $from = selection.$from;
-  const parent = $from.parent;
-  if (parent.type.name !== "paragraph") return null;
+  const { $from } = selection;
+  const line = $from.parent;
+  if (!LINE_TYPES.has(line.type.name)) return null;
+  if (schema.marks.code?.isInSet($from.marks())) return null;
 
-  const text = parent.textContent;
-  // Single token, anchored at the block start (no spaces/newlines).
-  if (!text.startsWith("/") || /\s/.test(text)) return null;
-
-  // The paragraph must be a direct child of a `block` wrapper.
-  const contentDepth = $from.depth;
-  const blockDepth = contentDepth - 1;
-  if (blockDepth < 0 || $from.node(blockDepth).type.name !== BLOCK_NODE_TYPE) return null;
+  // A chip or a line break counts as a space before the "/".
+  const before = line.textBetween(0, $from.parentOffset, "", "\0");
+  const match = /(?:^|[\s\0])\/([^\s\0/]*)$/.exec(before);
+  if (!match) return null;
 
   return {
-    query: text.slice(1),
-    contentPos: $from.before(contentDepth),
-    contentSize: parent.nodeSize,
-    blockPos: $from.before(blockDepth),
+    query: match[1],
+    from: $from.pos - match[1].length - 1,
+    to: $from.pos,
+    linePos: $from.before(),
+    blockPos: $from.before($from.depth - 1),
+    inlineOnly: $from.node(-1).type.name !== BLOCK_NODE_TYPE,
   };
 }
 
-/** Apply a slash command against the block described by `ctx`. */
-export function applySlashCommand(editor: Editor, command: SlashCommand, ctx: SlashContext): boolean {
+/** Swap the slash text described by `ctx` for what `command` makes. */
+export function applySlashCommand(editor: Editor, command: SlashCommand, ctx: SlashContext): void {
   const { schema, view } = editor;
+  const { linePos, blockPos } = ctx;
+  const tr = editor.state.tr.delete(ctx.from, ctx.to);
+  const line = tr.doc.nodeAt(linePos)!;
+  const node = schema.nodeFromJSON(command.createContent().content![0]);
+  const blockType = command.blockType ?? "text";
 
-  // Color — keep the paragraph, drop the "/query" text, set the color attr.
-  if (command.section === "color") {
+  if (command.section === "dates" || command.custom === "link") {
+    tr.insert(ctx.from, node.content);
+    tr.setSelection(TextSelection.create(tr.doc, ctx.from + node.content.size));
+  } else if (command.section === "color") {
     const color = command.id === "color-none" ? null : command.id.replace(/^color-/, "");
-    const tr = editor.state.tr;
-    tr.delete(ctx.contentPos + 1, ctx.contentPos + ctx.contentSize - 1);
-    const node = tr.doc.nodeAt(ctx.contentPos);
-    if (node) tr.setNodeMarkup(ctx.contentPos, undefined, { ...node.attrs, color });
-    tr.setSelection(TextSelection.near(tr.doc.resolve(ctx.contentPos + 1)));
-    view.dispatch(tr.scrollIntoView());
-    view.focus();
-    return true;
+    tr.setNodeMarkup(linePos, undefined, { ...line.attrs, color });
+    tr.setSelection(TextSelection.create(tr.doc, ctx.from));
+  } else if (node.isTextblock && !node.type.spec.code && !command.custom) {
+    tr.setNodeMarkup(linePos, node.type, { ...node.attrs, color: line.attrs.color ?? null });
+    tr.setNodeAttribute(blockPos, "blockType", blockType);
+    tr.setSelection(TextSelection.create(tr.doc, ctx.from));
+  } else if (node.type.spec.code) {
+    const text = getText(line, { textSerializers: getTextSerializersFromSchema(schema) });
+    tr.replaceWith(linePos, linePos + line.nodeSize, node.type.create(node.attrs, text ? schema.text(text) : null));
+    tr.setNodeAttribute(blockPos, "blockType", blockType);
+    tr.setSelection(TextSelection.create(tr.doc, linePos + 1 + text.length));
+  } else if (node.type.name === "blockquote") {
+    tr.replaceWith(linePos, linePos + line.nodeSize, node.type.create(null, schema.nodes.paragraph.create(null, line.content)));
+    tr.setNodeAttribute(blockPos, "blockType", blockType);
+    tr.setSelection(TextSelection.create(tr.doc, ctx.from + 1));
+  } else {
+    // A block that holds none of the line's text: on the line if it is empty, else below it.
+    let at = blockPos;
+    if (line.content.size === 0) {
+      tr.replaceWith(linePos, linePos + line.nodeSize, node);
+      tr.setNodeAttribute(blockPos, "blockType", blockType);
+    } else {
+      const block = tr.doc.nodeAt(blockPos)!;
+      // Above the blocks nested under the line, as Enter does.
+      at = block.childCount > 1 ? linePos + line.nodeSize : blockPos + block.nodeSize;
+      tr.insert(at, schema.nodes[BLOCK_NODE_TYPE].create({ blockId: null, blockType }, node));
+    }
+    const end = at + tr.doc.nodeAt(at)!.nodeSize;
+    // Never the last thing in the note: there would be no line to go on from.
+    if (!command.custom && end === tr.doc.content.size) tr.insert(end, createEmptyTextBlock(schema));
+    // A divider or a query is done; a table, a formula or an empty line is there to fill in.
+    const done = node.type.name === "horizontalRule" || blockType === "query";
+    tr.setSelection(Selection.near(tr.doc.resolve(done ? end : at + 1), 1));
   }
 
-  // Task — replace the content node with a single taskLine and mark the block a
-  // task (each checkbox is its own block).
-  if (command.id === "task-list") {
-    const taskLine = schema.nodes.taskLine.create({ checked: false });
-    const tr = editor.state.tr;
-    tr.replaceWith(ctx.contentPos, ctx.contentPos + ctx.contentSize, taskLine);
-    tr.setNodeAttribute(ctx.blockPos, "blockType", "task");
-    tr.setSelection(TextSelection.near(tr.doc.resolve(ctx.contentPos + 1)));
-    view.dispatch(tr.scrollIntoView());
-    view.focus();
-    return true;
-  }
-
-  // Query — replace the content node with a queryBlock and mark the block type.
-  if (command.blockType === "query") {
-    const attrs = encodeQueryConfig({ filters: [], limit: 20 }).content[0].attrs;
-    const queryNode = schema.nodes[QUERY_BLOCK_NODE_TYPE].create(attrs);
-    const tr = editor.state.tr;
-    tr.replaceWith(ctx.contentPos, ctx.contentPos + ctx.contentSize, queryNode);
-    tr.setNodeAttribute(ctx.blockPos, "blockType", "query");
-    tr.setSelection(NodeSelection.create(tr.doc, ctx.contentPos));
-    view.dispatch(tr.scrollIntoView());
-    view.focus();
-    return true;
-  }
-
-  // Everything else — swap the paragraph for the command's content node(s).
-  const docJson = command.createContent() as JSONContent;
-  const nodesJson = Array.isArray(docJson.content) ? docJson.content : [];
-  if (nodesJson.length === 0) return false;
-  const pmNodes = nodesJson.map((node) => schema.nodeFromJSON(node));
-  const tr = editor.state.tr;
-  tr.replaceWith(ctx.contentPos, ctx.contentPos + ctx.contentSize, pmNodes);
-  tr.setSelection(Selection.near(tr.doc.resolve(ctx.contentPos + 1), 1));
   view.dispatch(tr.scrollIntoView());
   view.focus();
-  return true;
 }

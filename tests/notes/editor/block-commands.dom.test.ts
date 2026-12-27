@@ -3,7 +3,7 @@
 /** Native block structural commands, verified through a live editor. */
 
 import { LexoRank } from "lexorank";
-import { Editor } from "@tiptap/core";
+import { Editor, getSchema } from "@tiptap/core";
 import Text from "@tiptap/extension-text";
 import Paragraph from "@tiptap/extension-paragraph";
 import Heading from "@tiptap/extension-heading";
@@ -16,9 +16,12 @@ import { NodeSelection } from "@tiptap/pm/state";
 import { NotesDocument, BlockNode, asBlockContent } from "@/lib/notes/editor/block-schema";
 import { TaskLine } from "@/components/notes/editor/TaskLineNode";
 import { BlockIdPlugin } from "@/lib/notes/editor/block-id-plugin";
-import { splitBlock, indentBlock, outdentBlock, mergeBlockBackward, moveBlockUp, moveBlockDown, type BlockCommand } from "@/lib/notes/editor/block-commands";
+import { splitBlock, indentBlock, outdentBlock, mergeBlockBackward, mergeBlockForward, moveBlockUp, moveBlockDown, tabKey, typeBelowBlock, type BlockCommand } from "@/lib/notes/editor/block-commands";
 import { assembleDoc, decomposeDoc, type BlockDocumentRow } from "@/lib/notes/editor/block-document";
+import { buildNoteEditorExtensions } from "@/lib/notes/editor/extensions";
 import { serializeNoteDocument } from "@/lib/notes/notes-content";
+
+vi.mock("@/lib/powersync/db", () => ({ db: { execute: vi.fn(), writeTransaction: vi.fn() } }));
 
 const RANK_0 = LexoRank.middle().format();
 const RANK_1 = LexoRank.middle().genNext().format();
@@ -413,5 +416,120 @@ describe("block structural commands", () => {
     editor.commands.undo();
     expect(decomposeDoc(editor.getJSON()).find((b) => b.blockId === "b2")!.parentId).toBe(null);
     editor.destroy();
+  });
+});
+
+describe("keys on real notes", () => {
+  type Line = [type: string, text?: string, ...children: Line[]];
+  const line = (type: string, text = ""): object =>
+    type === "table"
+      ? { type, content: [{ type: "tableRow", content: [{ type: "tableCell", content: [line("paragraph", text)] }] }] }
+      : { type, ...(text ? { content: [{ type: "text", text }] } : {}) };
+  const block = ([type, text, ...children]: Line): object => ({
+    type: "block", attrs: { blockId: null, blockType: type === "taskLine" ? "task" : "text" }, content: [line(type, text), ...children.map(block)],
+  });
+  /** A note, with the caret where "|" stands (or a selection between two). */
+  const note = (...lines: Line[]) => {
+    const element = document.createElement("div");
+    document.body.appendChild(element);
+    const editor = new Editor({ element, extensions: buildNoteEditorExtensions(), content: { type: "doc", content: lines.map(block) } as never });
+    const at: number[] = [];
+    for (let i = 0; i < 2; i++) {
+      editor.state.doc.descendants((node, pos) => {
+        const index = node.isText && at.length === i ? node.text!.indexOf("|") : -1;
+        if (index >= 0) at.push(pos + index);
+      });
+      if (at.length > i) editor.view.dispatch(editor.state.tr.delete(at[i], at[i] + 1));
+    }
+    if (at.length) editor.commands.setTextSelection({ from: at[0], to: at[1] ?? at[0] });
+    return editor;
+  };
+  /** The note's lines in order, with "|" typed at the caret. */
+  const read = (editor: Editor) => {
+    if (editor.state.selection.empty) editor.view.dispatch(editor.state.tr.insertText("|"));
+    const out: string[] = [];
+    editor.state.doc.descendants((node) => {
+      if (!node.isTextblock && !(node.isAtom && node.isBlock)) return;
+      out.push(`${node.type.name === "paragraph" ? "" : `${node.type.name}:`}${node.textContent}`);
+    });
+    editor.destroy();
+    return out;
+  };
+
+  it("Delete at a line's end joins the next one, lifting what is under it", () => {
+    const joined = (...lines: Line[]) => {
+      const editor = note(...lines);
+      expect(run(editor, mergeBlockForward)).toBe(true);
+      return read(editor);
+    };
+    expect(joined(["paragraph", "ab|"], ["paragraph", "cd"])).toEqual(["ab|cd"]);
+    expect(joined(["paragraph", "ab|"], ["taskLine", "cd", ["paragraph", "k"]])).toEqual(["ab|cd", "k"]);
+    expect(joined(["paragraph", "ab|", ["paragraph", "k"]])).toEqual(["ab|k"]);
+    // An empty line goes, so the one below keeps its kind.
+    expect(joined(["paragraph", "|"], ["heading", "cd"])).toEqual(["heading:|cd"]);
+    // Mid-line it is an ordinary delete.
+    const editor = note(["paragraph", "a|b"], ["paragraph", "cd"]);
+    expect(run(editor, mergeBlockForward)).toBe(false);
+    editor.destroy();
+  });
+
+  it("Delete before a divider selects it rather than joining what is past it", () => {
+    const editor = note(["paragraph", "ab|"], ["horizontalRule"], ["paragraph", "cd"]);
+    run(editor, mergeBlockForward);
+    expect((editor.state.selection as NodeSelection).node?.type.name).toBe("horizontalRule");
+    editor.destroy();
+  });
+
+  it("Backspace keeps a line out of the table above, and a heading a heading under an empty line", () => {
+    const table = note(["table", "cell"], ["paragraph", "|ab"]);
+    run(table, mergeBlockBackward);
+    expect(read(table)).toEqual(["cell|", "ab"]);
+    const heading = note(["paragraph"], ["heading", "|ab"]);
+    run(heading, mergeBlockBackward);
+    expect(read(heading)).toEqual(["heading:|ab"]);
+    const first = note(["taskLine", "|ab"]);
+    run(first, mergeBlockBackward);
+    expect(first.state.doc.firstChild!.attrs.blockType).toBe("text");
+    expect(read(first)).toEqual(["|ab"]);
+  });
+
+  it("typing with a block selected goes on a new line under it", () => {
+    const editor = note(["horizontalRule"], ["paragraph", "ab"]);
+    editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, 1)));
+    expect(typeBelowBlock(editor.state, editor.view.dispatch.bind(editor.view), "Z")).toBe(true);
+    expect(read(editor)).toEqual(["horizontalRule:", "Z|", "ab"]);
+  });
+
+  it("Tab stays in the note, and nests every selected line", () => {
+    const first = note(["paragraph", "a|b"]);
+    expect(run(first, tabKey)).toBe(true);
+    expect(read(first)).toEqual(["a|b"]);
+    const code = note(["paragraph", "x"], ["codeBlock", "|a"]);
+    run(code, tabKey);
+    expect(read(code)).toEqual(["x", "codeBlock:  |a"]);
+    // The table's own key moves between cells.
+    const table = note(["paragraph", "x"], ["table", "a|b"]);
+    expect(run(table, tabKey)).toBe(false);
+    table.destroy();
+
+    const several = note(["paragraph", "x"], ["paragraph", "a|b"], ["paragraph", "c|d"]);
+    run(several, tabKey);
+    expect(several.state.doc.childCount).toBe(1);
+    expect(several.state.doc.textBetween(several.state.selection.from, several.state.selection.to, "/")).toBe("b/c");
+    run(several, outdentBlock);
+    expect(several.state.doc.childCount).toBe(3);
+    several.destroy();
+  });
+
+  it("Enter on a ``` line opens a code block", () => {
+    const editor = note(["paragraph", "```js|"]);
+    run(editor, splitBlock);
+    expect(editor.state.doc.firstChild!.firstChild!.attrs.language).toBe("js");
+    expect(read(editor)).toEqual(["codeBlock:|"]);
+  });
+
+  it("never selects a chip, which the next letter would replace", () => {
+    const { nodes } = getSchema(buildNoteEditorExtensions());
+    for (const name of ["dateToken", "entityRef", "mathInline"]) expect(NodeSelection.isSelectable(nodes[name].create()), name).toBe(false);
   });
 });

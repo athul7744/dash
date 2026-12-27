@@ -18,7 +18,7 @@
 import type { EditorState, Transaction } from "@tiptap/pm/state";
 import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
 import { canSplit } from "@tiptap/pm/transform";
-import type { Node as PMNode, ResolvedPos, Schema } from "@tiptap/pm/model";
+import type { Fragment, Node as PMNode, ResolvedPos, Schema } from "@tiptap/pm/model";
 
 import { BLOCK_NODE_TYPE } from "./block-document";
 
@@ -26,14 +26,15 @@ type Dispatch = (tr: Transaction) => void;
 export type BlockCommand = (state: EditorState, dispatch?: Dispatch) => boolean;
 
 /** A fresh empty text block (`block > paragraph`) with an unstamped id. */
-function createEmptyTextBlock(schema: Schema): PMNode {
+export function createEmptyTextBlock(schema: Schema): PMNode {
   return schema.nodes[BLOCK_NODE_TYPE].create(
     { blockId: null, blockType: "text" },
     schema.nodes.paragraph.create(),
   );
 }
 
-const LINE_TYPES = new Set(["paragraph", "heading", "taskLine"]);
+/** The nodes that are a block's own line of text. */
+export const LINE_TYPES = new Set(["paragraph", "heading", "taskLine"]);
 // Content nodes that hold multiple inner lines (quote paragraphs). Their
 // block-level enter/backspace exits need explicit handling because native lift
 // commands misbehave inside the `block` wrapper. Task items are their OWN blocks
@@ -234,6 +235,18 @@ export const splitBlock: BlockCommand = (state, dispatch) => {
   const line = $from.parent;
   if (!LINE_TYPES.has(line.type.name)) return false;
 
+  // Enter on "```js" opens a code block. Its own shortcut never sees the key.
+  const fence = line.type.name === "paragraph" && $from.pos === $from.end() ? /^```([a-z]*)$/.exec(line.textContent) : null;
+  if (fence && schema.nodes.codeBlock) {
+    if (dispatch) {
+      const linePos = $from.before();
+      const tr = state.tr.replaceWith(linePos, linePos + line.nodeSize, schema.nodes.codeBlock.create({ language: fence[1] || null }));
+      tr.setSelection(TextSelection.create(tr.doc, linePos + 1));
+      dispatch(tr.scrollIntoView());
+    }
+    return true;
+  }
+
   const block = $from.node(blockDepth);
   const paragraph = schema.nodes.paragraph;
   const blockType = schema.nodes[BLOCK_NODE_TYPE];
@@ -291,60 +304,65 @@ export const splitBlock: BlockCommand = (state, dispatch) => {
   return true;
 };
 
-/** Tab: nest the current block under its previous sibling block. */
+/**
+ * The sibling blocks the selection covers, and what they sit in. One block for a
+ * caret; for a selection from a line into its own children, the block of that line.
+ */
+function selectedBlocks({ $from, $to }: Selection) {
+  let depth = $from.sharedDepth($to.pos);
+  while (depth >= 0 && $from.node(depth).maybeChild($from.index(depth))?.type.name !== BLOCK_NODE_TYPE) depth -= 1;
+  if (depth < 0) return null;
+  const parent = $from.node(depth);
+  const first = $from.index(depth);
+  const last = Math.max(first, $to.indexAfter(depth) - 1);
+  const start = $from.posAtIndex(first, depth);
+  const end = $from.posAtIndex(last + 1, depth);
+  return { parent, depth, first, start, end, content: parent.content.cut(start - $from.start(depth), end - $from.start(depth)) };
+}
+
+/** Move blocks to `target` (a position outside them), and the selection with them. */
+function moveBlocks(state: EditorState, dispatch: Dispatch, start: number, end: number, content: Fragment, target: number): void {
+  const { selection } = state;
+  const tr = state.tr.delete(start, end);
+  const insertAt = tr.mapping.map(target);
+  tr.insert(insertAt, content);
+  const shift = insertAt - start;
+  tr.setSelection(
+    selection.empty || !(selection instanceof TextSelection)
+      ? Selection.near(tr.doc.resolve(selection.from + shift))
+      : TextSelection.create(tr.doc, selection.anchor + shift, selection.head + shift),
+  );
+  dispatch(tr.scrollIntoView());
+}
+
+/** Nest the selected blocks under the block above them. */
 export const indentBlock: BlockCommand = (state, dispatch) => {
-  const { $from } = state.selection;
-  const blockDepth = blockDepthAt($from);
-  if (blockDepth === null) return false;
-
-  const parentDepth = blockDepth - 1;
-  const parent = $from.node(parentDepth);
-  const index = $from.index(parentDepth);
-  if (index === 0) return false;
-
-  const prev = parent.child(index - 1);
-  if (prev.type.name !== BLOCK_NODE_TYPE) return false; // nothing block-shaped to nest under
-
-  const blockStart = $from.before(blockDepth);
-  const blockEnd = $from.after(blockDepth);
-  const blockNode = $from.node(blockDepth);
-  const prevStart = $from.posAtIndex(index - 1, parentDepth);
-  const insertInside = prevStart + prev.nodeSize - 1; // just inside prev's closing token
-
-  if (dispatch) {
-    const cursorOffset = $from.pos - blockStart;
-    const tr = state.tr.delete(blockStart, blockEnd);
-    const insertAt = tr.mapping.map(insertInside);
-    tr.insert(insertAt, blockNode);
-    // Cursor was `cursorOffset` into the block; the block now starts at insertAt.
-    tr.setSelection(Selection.near(tr.doc.resolve(insertAt + cursorOffset)));
-    dispatch(tr.scrollIntoView());
-  }
+  const blocks = selectedBlocks(state.selection);
+  if (!blocks || blocks.first === 0) return false;
+  if (blocks.parent.child(blocks.first - 1).type.name !== BLOCK_NODE_TYPE) return false; // nothing block-shaped to nest under
+  // Just inside the closing token of the block above.
+  if (dispatch) moveBlocks(state, dispatch, blocks.start, blocks.end, blocks.content, blocks.start - 1);
   return true;
 };
 
-/** Shift-Tab: lift a nested block to sit right after its parent block. */
+/** Shift-Tab: lift the selected nested blocks to sit right after their parent. */
 export const outdentBlock: BlockCommand = (state, dispatch) => {
-  const { $from } = state.selection;
-  const blockDepth = blockDepthAt($from);
-  if (blockDepth === null) return false;
+  const blocks = selectedBlocks(state.selection);
+  if (!blocks || blocks.parent.type.name !== BLOCK_NODE_TYPE) return false; // not nested
+  if (dispatch) moveBlocks(state, dispatch, blocks.start, blocks.end, blocks.content, state.selection.$from.after(blocks.depth));
+  return true;
+};
 
-  const parentDepth = blockDepth - 1;
-  if ($from.node(parentDepth).type.name !== BLOCK_NODE_TYPE) return false; // not nested
-
-  const blockStart = $from.before(blockDepth);
-  const blockEnd = $from.after(blockDepth);
-  const blockNode = $from.node(blockDepth);
-  const parentAfter = $from.after(parentDepth); // position just after the parent block
-
-  if (dispatch) {
-    const cursorOffset = $from.pos - blockStart;
-    const tr = state.tr.delete(blockStart, blockEnd);
-    const insertAt = tr.mapping.map(parentAfter);
-    tr.insert(insertAt, blockNode);
-    tr.setSelection(Selection.near(tr.doc.resolve(insertAt + cursorOffset)));
-    dispatch(tr.scrollIntoView());
-  }
+/**
+ * Tab: the next cell in a table (left to the table's own key), two spaces in code,
+ * and nesting everywhere else. A line with nothing to nest under keeps the caret,
+ * where the browser would carry it out of the note.
+ */
+export const tabKey: BlockCommand = (state, dispatch) => {
+  const { $from, empty } = state.selection;
+  for (let depth = $from.depth; depth > 0; depth -= 1) if ($from.node(depth).type.spec.tableRole) return false;
+  if ($from.parent.type.spec.code && empty) dispatch?.(state.tr.insertText("  ").scrollIntoView());
+  else indentBlock(state, dispatch);
   return true;
 };
 
@@ -432,11 +450,12 @@ function deleteEmptyBlock(state: EditorState, dispatch: Dispatch | undefined, bl
 }
 
 /**
- * Merge the current line into the previous block's deepest last line. Any child
- * blocks are lifted into the current block's old position (not orphaned).
+ * Merge the line at `$from` into the previous block's deepest last line. Any child
+ * blocks are lifted into the current block's old position (not orphaned). An empty
+ * line above is removed instead, so a heading or a checkbox stays one.
  */
-function mergeIntoPrevious(state: EditorState, dispatch: Dispatch | undefined, blockDepth: number): boolean {
-  const { $from } = state.selection;
+function mergeIntoPrevious(state: EditorState, dispatch: Dispatch | undefined, $from: ResolvedPos): boolean {
+  const blockDepth = $from.depth - 1;
   const block = $from.node(blockDepth);
   const blockStart = $from.before(blockDepth);
   const blockEnd = $from.after(blockDepth);
@@ -445,6 +464,19 @@ function mergeIntoPrevious(state: EditorState, dispatch: Dispatch | undefined, b
 
   const $target = previousLinePos(state.doc, blockStart);
   if (!$target || !LINE_TYPES.has($target.parent.type.name)) return false;
+  const holder = $target.node(-1);
+  // A table cell holds paragraphs too, but the line above it isn't its own.
+  if (holder.type.name !== BLOCK_NODE_TYPE && holder.type.name !== "blockquote") return false;
+
+  if ($target.parent.type.name === "paragraph" && $target.parent.content.size === 0 && holder.type.name === BLOCK_NODE_TYPE && holder.childCount === 1) {
+    if (dispatch) {
+      const tr = state.tr.delete($target.before(-1), $target.after(-1));
+      tr.setSelection(TextSelection.create(tr.doc, tr.mapping.map(lineStart)));
+      dispatch(tr.scrollIntoView());
+    }
+    return true;
+  }
+
   const targetEnd = $target.pos; // sits before blockStart, so edits after it won't move it
 
   if (dispatch) {
@@ -475,16 +507,28 @@ function moveToPrevious(state: EditorState, dispatch: Dispatch | undefined, bloc
   return true;
 }
 
+/** Turn the caret's heading or checkbox into a plain paragraph, caret at its start. */
+function resetToParagraph(state: EditorState, dispatch: Dispatch | undefined, blockDepth: number): void {
+  if (!dispatch) return;
+  const { $from } = state.selection;
+  const pos = $from.before();
+  const tr = state.tr.setNodeMarkup(pos, state.schema.nodes.paragraph, { color: $from.parent.attrs.color ?? null });
+  tr.setNodeAttribute($from.before(blockDepth), "blockType", "text");
+  tr.setSelection(TextSelection.near(tr.doc.resolve(pos + 1)));
+  dispatch(tr.scrollIntoView());
+}
+
 /**
  * Backspace at the start of a block's line:
  *  - empty heading → reset to a plain paragraph;
  *  - empty plain paragraph → delete it (outdent if it's a nested first child);
  *  - non-empty first child → outdent;
- *  - non-empty with a previous sibling → merge into the previous block's line.
+ *  - non-empty with a previous sibling → merge into the previous block's line;
+ *  - non-empty heading or checkbox with nothing above → a plain paragraph.
  * Returns false everywhere else so default backspace (char delete) applies.
  */
 export const mergeBlockBackward: BlockCommand = (state, dispatch) => {
-  const { selection, schema } = state;
+  const { selection } = state;
   if (!selection.empty) return false;
   const { $from } = selection;
 
@@ -512,13 +556,7 @@ export const mergeBlockBackward: BlockCommand = (state, dispatch) => {
     // Empty heading or checkbox → reset to a plain paragraph (task also clears
     // its block type).
     if (line.type.name === "heading" || line.type.name === "taskLine") {
-      if (dispatch) {
-        const pos = $from.before();
-        const tr = state.tr.setNodeMarkup(pos, schema.nodes.paragraph, { color: line.attrs.color ?? null });
-        if (line.type.name === "taskLine") tr.setNodeAttribute($from.before(blockDepth), "blockType", "text");
-        tr.setSelection(TextSelection.near(tr.doc.resolve(pos + 1)));
-        dispatch(tr.scrollIntoView());
-      }
+      resetToParagraph(state, dispatch, blockDepth);
       return true;
     }
     if (isFirstChildBlock) return outdentBlock(state, dispatch);
@@ -532,7 +570,52 @@ export const mergeBlockBackward: BlockCommand = (state, dispatch) => {
   if (hasPrevBlock) {
     // Merge into the previous text line; if the block above isn't text
     // (code/table/atom), move onto it rather than fuse the wrappers.
-    return mergeIntoPrevious(state, dispatch, blockDepth) || moveToPrevious(state, dispatch, blockDepth);
+    return mergeIntoPrevious(state, dispatch, $from) || moveToPrevious(state, dispatch, blockDepth);
+  }
+  if (line.type.name !== "paragraph") {
+    resetToParagraph(state, dispatch, blockDepth);
+    return true;
   }
   return false;
 };
+
+/**
+ * Delete at the end of a block's line: join the next line onto it, as Backspace
+ * at the start of that one would. An empty line goes instead, and a block that
+ * isn't text is moved onto rather than joined.
+ */
+export const mergeBlockForward: BlockCommand = (state, dispatch) => {
+  const { $from, empty } = state.selection;
+  const blockDepth = blockDepthAt($from);
+  if (!empty || blockDepth === null || $from.depth !== blockDepth + 1) return false;
+  if (!LINE_TYPES.has($from.parent.type.name) || $from.pos !== $from.end()) return false;
+
+  const next = Selection.findFrom(state.doc.resolve($from.after()), 1);
+  if (!next) return false;
+
+  if ($from.parent.content.size === 0 && $from.node(blockDepth).childCount === 1) {
+    if (dispatch) {
+      const blockStart = $from.before(blockDepth);
+      const tr = state.tr.delete(blockStart, $from.after(blockDepth));
+      tr.setSelection(Selection.near(tr.doc.resolve(blockStart), 1));
+      dispatch(tr.scrollIntoView());
+    }
+    return true;
+  }
+
+  const { $from: $next } = next;
+  const nextIsLine = LINE_TYPES.has($next.parent.type.name) && $next.node(-1).type.name === BLOCK_NODE_TYPE;
+  if (nextIsLine && mergeIntoPrevious(state, dispatch, $next)) return true;
+  dispatch?.(state.tr.setSelection(next).scrollIntoView());
+  return true;
+};
+
+/**
+ * Typing with a whole block selected (a divider, an image, a query) writes on a
+ * new line under it. By default the first letter would take the block's place.
+ */
+export function typeBelowBlock(state: EditorState, dispatch: Dispatch, text: string): boolean {
+  const { selection } = state;
+  if (!(selection instanceof NodeSelection) || !selection.node.isBlock || !selection.node.isAtom) return false;
+  return splitBlock(state, (tr) => dispatch(tr.insertText(text)));
+}

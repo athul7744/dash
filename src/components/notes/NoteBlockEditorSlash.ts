@@ -20,7 +20,7 @@ export type SlashCommand = {
   blockType?: string;
   /** Marks a command handled specially by the menu UI (e.g. opening a picker)
    *  instead of inserting `createContent` directly. */
-  custom?: "date-picker" | "image-picker" | "link-embed";
+  custom?: "date-picker" | "image-picker" | "link-embed" | "link";
 };
 
 function createParagraphNode(text: string): JSONContent {
@@ -37,21 +37,10 @@ export function emptyDocument(): JSONContent {
   };
 }
 
-export function emptyTaskListDocument(): JSONContent {
+function emptyTaskDocument(): JSONContent {
   return {
     type: "doc",
-    content: [
-      {
-        type: "taskList",
-        content: [
-          {
-            type: "taskItem",
-            attrs: { checked: false },
-            content: [{ type: "paragraph" }],
-          },
-        ],
-      },
-    ],
+    content: [{ type: "taskLine", attrs: { checked: false } }],
   };
 }
 
@@ -76,17 +65,10 @@ function emptyCodeBlockDocument(): JSONContent {
   };
 }
 
-export function emptyHorizontalRuleDocument(): JSONContent {
+function emptyHorizontalRuleDocument(): JSONContent {
   return {
     type: "doc",
     content: [{ type: "horizontalRule" }],
-  };
-}
-
-export function createScaffoldDocument(text: string): JSONContent {
-  return {
-    type: "doc",
-    content: [{ type: "paragraph", content: text.length > 0 ? [{ type: "text", text }] : [] }],
   };
 }
 
@@ -212,7 +194,8 @@ export const slashCommands: SlashCommand[] = [
     shortcut: "/todo",
     icon: ListTodo,
     keywords: ["task", "todo", "checklist", "checkbox"],
-    createContent: () => emptyTaskListDocument(),
+    blockType: "task",
+    createContent: () => emptyTaskDocument(),
   },
   {
     id: "code-block",
@@ -248,11 +231,13 @@ export const slashCommands: SlashCommand[] = [
     id: "link",
     section: "media",
     title: "Link",
-    description: "Insert a markdown link scaffold.",
+    description: "Link to a web address in the text.",
     shortcut: "/link",
     icon: Link2,
     keywords: ["link", "url", "anchor"],
-    createContent: () => createScaffoldDocument("[label](https://example.com)"),
+    custom: "link",
+    // The prompt puts the linked address in the line; nothing to insert here.
+    createContent: () => emptyDocument(),
   },
   {
     id: "link-embed",
@@ -499,7 +484,7 @@ export const colorSlashCommands: SlashCommand[] = [
   },
 ];
 
-/** Which slash commands a menu offers. "dates" is the journal (date actions only). */
+/** Which slash commands a menu offers. "dates" is date actions only: the journal, table cells and quotes. */
 export type SlashScope = "all" | "dates";
 
 export function getFilteredSlashCommands(slashQuery: string | null, scope: SlashScope = "all") {

@@ -129,7 +129,7 @@ export const CodeBlockWithToolbar = CodeBlockLowlight.extend({
         if (typeof pos !== "number") return;
         editor.chain().focus().command(({ tr }) => {
           tr.setNodeMarkup(pos, undefined, {
-            ...node.attrs,
+            ...tr.doc.nodeAt(pos)?.attrs,
             language: lang || null,
           });
           return true;

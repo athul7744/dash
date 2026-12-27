@@ -18,9 +18,9 @@
  * insert and `BlockNormalize` guarantees the one-content-node-per-block shape.
  */
 
-import type { JSONContent } from "@tiptap/core";
+import { getText, getTextSerializersFromSchema, type JSONContent } from "@tiptap/core";
 import { Fragment, Slice } from "@tiptap/pm/model";
-import { TextSelection } from "@tiptap/pm/state";
+import { Selection, TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 
 import { getLinkHost, normalizeUrl } from "@/lib/tasks/tasks";
@@ -41,6 +41,7 @@ import type {
   Table,
 } from "mdast";
 
+import { LINE_TYPES, splitBlock } from "@/lib/notes/editor/block-commands";
 import { BLOCK_NODE_TYPE, DEFAULT_BLOCK_TYPE, TASK_BLOCK_TYPE } from "@/lib/notes/editor/block-document";
 
 const MAX_HEADING_LEVEL = 5; // schema offers levels 1..5; h6 clamps to 5.
@@ -77,8 +78,9 @@ export function insertMarkdown(view: EditorView, markdown: string, at?: number):
 }
 
 /**
- * Insert node JSON at the selection as a closed slice, which splits the current
- * block when the nodes are block-level. Returns false when a node fails schema
+ * Insert node JSON at the selection. Blocks go in beside the line the caret is on,
+ * which splits around them; a closed slice alone would nest them under it. An empty
+ * line gives way to them. Returns false when a node fails schema
  * validation, so a caller handling a paste can fall back to native behavior.
  */
 export function insertBlockNodes(view: EditorView, json: JSONContent[], at?: number): boolean {
@@ -88,12 +90,44 @@ export function insertBlockNodes(view: EditorView, json: JSONContent[], at?: num
     const nodes = json.map((node) => schema.nodeFromJSON(node));
     const slice = new Slice(Fragment.fromArray(nodes), 0, 0);
     let tr = view.state.tr;
-    tr = at === undefined ? tr.replaceSelection(slice) : tr.replaceRange(at, at, slice);
+    const { $from, empty } = view.state.selection;
+    const onLine = empty && $from.depth > 1 && $from.node(-1).type.name === BLOCK_NODE_TYPE && LINE_TYPES.has($from.parent.type.name);
+    if (at === undefined && onLine && nodes.every((node) => node.type.name === BLOCK_NODE_TYPE)) {
+      const block = $from.node(-1);
+      let gap = $from.before(-1);
+      let end = gap;
+      if (block.childCount === 1 && $from.parent.content.size === 0) {
+        end = $from.after(-1);
+      } else if ($from.parentOffset > 0) {
+        if ($from.pos < $from.end()) splitBlock(view.state, (split) => (tr = split));
+        // Under the line, above anything already nested there.
+        gap = tr.mapping.map(block.childCount > 1 ? $from.after() : $from.after(-1), -1);
+        end = gap;
+      }
+      tr.replaceWith(gap, end, slice.content);
+      tr.setSelection(Selection.near(tr.doc.resolve(gap + slice.size), -1));
+    } else {
+      tr = at === undefined ? tr.replaceSelection(slice) : tr.replaceRange(at, at, slice);
+    }
     view.dispatch(tr.scrollIntoView());
     return true;
   } catch {
     return false;
   }
+}
+
+/**
+ * The plain text of a copied selection, for pasting into other apps: one line per
+ * line of the note. The default puts a blank line at every nested wrapper as well.
+ */
+export function copiedText(slice: Slice): string {
+  const lines: string[] = [];
+  slice.content.descendants((node) => {
+    if (!node.isTextblock) return true;
+    lines.push(getText(node, { textSerializers: getTextSerializersFromSchema(node.type.schema) }));
+    return false;
+  });
+  return lines.join("\n");
 }
 
 /** A single plain paragraph block → insert its inline content into the line. */

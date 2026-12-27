@@ -32,7 +32,7 @@ import { TaskLine } from "@/components/notes/editor/TaskLineNode";
 import { NotesDocument, BlockNode, asBlockContent, BLOCK_CONTENT_GROUP } from "@/lib/notes/editor/block-schema";
 import { BlockIdPlugin } from "@/lib/notes/editor/block-id-plugin";
 import { BlockNormalize } from "@/lib/notes/editor/block-normalize";
-import { insertMarkdown, pasteUrlAsLink } from "@/lib/notes/editor/markdown-paste";
+import { copiedText, insertMarkdown, pasteUrlAsLink } from "@/lib/notes/editor/markdown-paste";
 import { assembleDoc, decomposeDoc, type BlockDocumentRow } from "@/lib/notes/editor/block-document";
 import { serializeNoteDocument } from "@/lib/notes/notes-content";
 
@@ -117,6 +117,30 @@ function pasteAtEnd(editor: Editor, markdown: string): boolean {
 }
 
 describe("markdown paste (live schema)", () => {
+  it("puts pasted lines beside the one the caret is on, never under it", () => {
+    const pasted = (caret: number, text = "ab") => {
+      const editor = makeEditor([row("b1", text), { ...row("b2", "z"), sort_rank: "b" }]);
+      editor.commands.setTextSelection(caret);
+      insertMarkdown(editor.view, "- x\n- y");
+      editor.view.dispatch(editor.state.tr.insertText("|"));
+      const lines: string[] = [];
+      editor.state.doc.forEach((block) => lines.push(block.textContent));
+      editor.destroy();
+      return lines;
+    };
+    expect(pasted(4)).toEqual(["ab", "x", "y|", "z"]);
+    expect(pasted(3)).toEqual(["a", "x", "y|", "b", "z"]);
+    expect(pasted(2)).toEqual(["x", "y|", "ab", "z"]);
+    expect(pasted(2, "")).toEqual(["x", "y|", "z"]);
+  });
+
+  it("copies one line of text for each line of the note", () => {
+    const editor = makeEditor([row("b1", "one"), { ...row("b2", "two"), sort_rank: "b" }, { ...row("b3", "under"), parent_block_id: "b2" }]);
+    editor.commands.selectAll();
+    expect(copiedText(editor.state.selection.content())).toBe("one\ntwo\nunder");
+    editor.destroy();
+  });
+
   it("inserts a mixed markdown document as well-formed blocks", () => {
     const editor = makeEditor([row("b1", "Start")]);
     const markdown = [

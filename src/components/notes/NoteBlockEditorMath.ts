@@ -33,6 +33,8 @@ export const MathInline = Node.create({
   group: "inline",
   inline: true,
   atom: true,
+  // The caret steps over it. A selected formula would be replaced by the next letter typed.
+  selectable: false,
 
   addAttributes() {
     return {
@@ -312,6 +314,15 @@ export const MathBlock = Node.create({
           currentLatex = (updatedNode.attrs.latex as string) || "";
           if (!isEditing) renderPreview();
           return true;
+        },
+        // An empty one opens for typing as the caret reaches it. After a frame, since
+        // whoever moved the caret focuses the editor straight afterwards.
+        selectNode() {
+          dom.classList.add("ProseMirror-selectednode");
+          if (!currentLatex) requestAnimationFrame(startEditing);
+        },
+        deselectNode() {
+          dom.classList.remove("ProseMirror-selectednode");
         },
         stopEvent(event) {
           return dom.contains(event.target as HTMLElement);

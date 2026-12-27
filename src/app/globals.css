@@ -571,9 +571,12 @@ body[data-display-font="bricolage"] {
   outline-offset: 2px;
   border-radius: 3px;
 }
-.ProseMirror-selectednode .entity-ref-chip > span,
-.entity-ref-chip-wrap.ProseMirror-selectednode .entity-ref-chip > span {
-  text-decoration-style: solid;
+
+/* A whole block the caret is on: a divider, an image, a query, a formula. */
+.note-block-content > .ProseMirror-selectednode {
+  border-radius: 0.5rem;
+  outline: 2px solid color-mix(in oklab, var(--color-ring) 70%, transparent);
+  outline-offset: 3px;
 }
 
 /* Links in the editor: look like links (they don't open on click — the

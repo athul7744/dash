@@ -30,8 +30,8 @@ import { assembleDoc, type BlockDocumentRow } from "@/lib/notes/editor/block-doc
 import { BlockDocumentPersister } from "@/lib/notes/editor/block-persister";
 import type { Extensions } from "@tiptap/core";
 import { STAMP_META } from "@/lib/notes/editor/block-id-plugin";
-import { splitBlock, indentBlock, outdentBlock, mergeBlockBackward } from "@/lib/notes/editor/block-commands";
-import { insertMarkdown, clipboardMarkdown, pasteUrlAsLink } from "@/lib/notes/editor/markdown-paste";
+import { splitBlock, tabKey, outdentBlock, mergeBlockBackward, mergeBlockForward, typeBelowBlock } from "@/lib/notes/editor/block-commands";
+import { insertMarkdown, clipboardMarkdown, copiedText, insertBlockNodes, pasteUrlAsLink } from "@/lib/notes/editor/markdown-paste";
 import { clipboardImageFiles, imageFilesFrom, insertImageFiles } from "@/lib/notes/editor/image-insert";
 import { markdownFilesFrom } from "@/lib/notes/import/pick-markdown-files";
 import { normalizeLogseqMarkdown } from "@/lib/notes/import/logseq-normalize";
@@ -146,13 +146,16 @@ export function useSingleBlockEditor({
         if (event.ctrlKey || event.metaKey || event.altKey) return false;
         const dispatch = view.dispatch.bind(view);
         if (event.key === "Enter" && !event.shiftKey) return splitBlock(view.state, dispatch);
-        if (event.key === "Tab") return (event.shiftKey ? outdentBlock : indentBlock)(view.state, dispatch);
+        if (event.key === "Tab") return (event.shiftKey ? outdentBlock : tabKey)(view.state, dispatch);
         if (event.key === "Backspace" && !event.shiftKey) return mergeBlockBackward(view.state, dispatch);
+        if (event.key === "Delete" && !event.shiftKey) return mergeBlockForward(view.state, dispatch);
         return false;
       },
+      handleTextInput: (view, _from, _to, text) => typeBelowBlock(view.state, view.dispatch.bind(view), text),
+      clipboardTextSerializer: copiedText,
       // Parse pasted raw markdown text into blocks. Rich HTML and non-markdown
       // text fall through to native paste (return false).
-      handlePaste(view, event) {
+      handlePaste(view, event, slice) {
         // A clipboard holding only image files (a screenshot, a copied file)
         // becomes image blocks. Anything with text alongside keeps text handling.
         const images = clipboardImageFiles(event.clipboardData);
@@ -161,6 +164,8 @@ export function useSingleBlockEditor({
           void insertImageFiles(view, images, { onError: (message) => toast({ kind: "failed", message }) });
           return true;
         }
+        // In code, "- x" and "# y" are code. The native paste keeps them as they are.
+        if (view.state.selection.$from.parent.type.spec.code) return false;
         const markdown = clipboardMarkdown(event.clipboardData);
         if (markdown) {
           const inserted = insertMarkdown(view, markdown);
@@ -173,7 +178,9 @@ export function useSingleBlockEditor({
           event.preventDefault();
           return true;
         }
-        return false;
+        // Whole blocks copied from a note.
+        const blocks = slice.openStart === 0 && slice.content.firstChild?.type.name === "block";
+        return blocks && insertBlockNodes(view, slice.content.toJSON());
       },
       // Dropped image files land where they were dropped. An internal node drag
       // (`moved`) and anything that isn't an image file are ProseMirror's job.

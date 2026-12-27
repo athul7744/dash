@@ -23,6 +23,13 @@ export function filterSlashCommands<T extends SlashCommandSearchable>(
   const normalizedQuery = query.trim().toLowerCase();
   if (!normalizedQuery) return commands;
 
+  // A word that starts with what was typed beats one that only contains it, or
+  // "/tom" would offer "custom" before "tomorrow".
+  const starting = commands.filter(({ title, shortcut, keywords }) =>
+    ` ${[title, shortcut.slice(1), ...keywords].join(" ").toLowerCase()}`.includes(` ${normalizedQuery}`),
+  );
+  if (starting.length > 0) return starting;
+
   return commands.filter((command) => {
     const haystack = [command.title, command.description, command.shortcut, ...command.keywords]
       .join(" ")

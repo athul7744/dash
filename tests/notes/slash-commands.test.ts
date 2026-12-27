@@ -66,6 +66,16 @@ describe("filterSlashCommands", () => {
     expect(results.map((c) => c.id)).toEqual(["color-blue"]);
   });
 
+  it("offers a word that starts with the query over one that contains it", () => {
+    const dates = [
+      cmd({ id: "pick", title: "Pick a date…", shortcut: "/date", keywords: ["custom"] }),
+      cmd({ id: "tomorrow", title: "Tomorrow", shortcut: "/tomorrow" }),
+    ];
+    expect(filterSlashCommands(dates, "tom").map((c) => c.id)).toEqual(["tomorrow"]);
+    // Nothing starts with it, so any match will do.
+    expect(filterSlashCommands(dates, "usto").map((c) => c.id)).toEqual(["pick"]);
+  });
+
   it("is case-insensitive", () => {
     const lower = filterSlashCommands(commands, "heading");
     const upper = filterSlashCommands(commands, "HEADING");

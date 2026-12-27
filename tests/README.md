@@ -43,7 +43,7 @@ This folder holds the project's Vitest suites and lightweight test helpers.
   Runs jsdom-backed integration coverage for the (store-free) NotePageShell: with mocked data hooks it mounts the editor with the outline beside it and the foot under it, counts each thing that links here once, holds the foot back until the text is there, shows the skeleton only while loading, says when the page isn't on this device, and runs the phone's tools at the note's end until the caret has been in the text.
 
 - `tests/notes/slash-commands.test.ts`
-  Covers slash command filtering, grouping, and query matching logic used by the editor's slash-command palette.
+  Covers slash command filtering, grouping, and query matching (a word that starts with the query first) used by the editor's slash-command palette.
 
 - `tests/notes/date-tokens.test.ts`
   Covers date token formatting and relative date resolution for inline date slash commands, plus the label → date → day-key round trip a date chip needs to open the right day (it stores only what it displays), and `parseDayQuery` — the shared recognition behind the ⌘K and `[[` date entries: a missing year meaning this year, the relative words, and the refusals ("12", "meeting notes") that stop `new Date` inventing a date out of prose.
@@ -144,9 +144,9 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 - `block-id-plugin.test.ts` — stable block-id assignment + duplicate-id dedup on split/paste.
 - `block-diff.test.ts` — churn-minimal rank/write diff (net-zero when nothing changed).
 - `block-persister.test.ts` / `block-persister.dom.test.ts` — hydrate/flush/decompose + remote reconcile.
-- `block-commands.dom.test.ts` — native Enter/Backspace/indent/outdent/move across every block type (paragraph, heading, task, quote, code, divider, multi-item), incl. undo.
+- `block-commands.dom.test.ts` — native Enter/Backspace/Delete/Tab/indent/outdent/move across every block type (paragraph, heading, task, quote, code, divider, multi-item), incl. undo, typing under a selected block, and chips never being selectable.
 - `block-normalize.dom.test.ts` — the one-content-node-per-block invariant (splits accidental "frankenblocks").
-- `slash-single.dom.test.ts` — slash detection + apply (heading/quote/color/query/task conversions).
+- `slash-single.dom.test.ts` — slash detection (a line's start or after a space, never in a path or code) + apply: conversions that keep the line's words, dates inside it, and tables and dividers below it.
 - `task-shortcut.dom.test.ts` — the `[]`/`[x]` markdown checkbox input rule converts a paragraph into a task block.
 - `markdown-block-shortcuts.dom.test.ts` — the divider (`---`), image (`![]()`), and block-color (`!blue`/`!none`) input rules, driven through a live editor.
 - `paste.dom.test.ts` — external multi-paragraph paste becomes well-formed blocks; copied blocks get fresh ids.

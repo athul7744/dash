@@ -74,7 +74,8 @@ export const EntityRefNode = Node.create({
   group: "inline",
   inline: true,
   atom: true,
-  selectable: true,
+  // The caret steps over it. A selected chip would be replaced by the next letter typed.
+  selectable: false,
   draggable: false,
 
   addAttributes() {

@@ -2,7 +2,7 @@ import { Extension } from "@tiptap/core";
 
 /**
  * Block color attribute — adds an optional `color` attribute to paragraph,
- * heading, blockquote, and taskList nodes. The color value is one of the
+ * heading, blockquote, taskLine, and codeBlock nodes. The color value is one of the
  * BLOCK_COLORS keys or null (no color).
  */
 
@@ -25,7 +25,7 @@ export const BlockColor = Extension.create({
   addGlobalAttributes() {
     return [
       {
-        types: ["paragraph", "heading", "blockquote", "taskList", "codeBlock"],
+        types: ["paragraph", "heading", "blockquote", "taskLine", "codeBlock"],
         attributes: {
           color: {
             default: null,

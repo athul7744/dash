@@ -392,7 +392,7 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNe
         className={cn(
           "relative flex touch-pan-y flex-col overflow-hidden rounded-[18px] border",
           "transition-[background-color,border-color] duration-500 ease-out",
-          isTrashed ? "border-rose-200/60 bg-rose-50/40 dark:border-rose-800/30 dark:bg-rose-950/15" : "border-border bg-card",
+          isTrashed ? "border-rose-200/60 bg-rose-50/40 dark:border-rose-800/30 dark:bg-rose-950/15" : isNew ? "border-app/35 bg-app-tint" : "border-border bg-card",
         )}
       >
       <div className={cn("flex py-2.5 pr-3.5", isNew || isTrashed ? "pl-4" : "pl-1.5")}>
@@ -409,7 +409,7 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNe
               maxLength={250}
               excludeId={task.id}
               ariaLabel="Task title"
-              placeholder="Task title…"
+              placeholder={isNew ? "What needs doing?" : "Task title…"}
               onChange={(v) => {
                 if (isTrashed) return;
                 setTitle(v);
@@ -418,7 +418,8 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNe
               onBlur={() => { if (!isNew && !isTrashed) handleUpdate("title", title); }}
               onCommit={() => { if (isNew) void handleSaveNew(); }}
               className={cn(
-                "block min-w-0 flex-1 bg-transparent text-[17px] leading-[1.35] font-semibold",
+                "block min-w-0 flex-1 bg-transparent",
+                isNew ? "font-heading text-[22px] leading-[1.25] font-bold tracking-tight" : "text-[17px] leading-[1.35] font-semibold",
                 isDone || isTrashed ? "text-muted-foreground line-through" : "text-card-foreground",
               )}
             />
@@ -615,10 +616,10 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNe
 
       {/* Save/Cancel for Drafts */}
       {isNew && (
-        <div className="flex items-center justify-end gap-2 border-t border-border p-2.5">
+        <div className="flex items-center justify-end gap-2 border-t border-app/20 p-2.5">
           {saveError ? <p role="alert" className="mr-auto pl-1.5 text-sm text-destructive">{saveError}</p> : null}
           <Button variant="ghost" onClick={onNewCancel} disabled={isSaving}>Cancel</Button>
-          <Button onClick={handleSaveNew} disabled={!title.trim() || isSaving}>
+          <Button onClick={handleSaveNew} disabled={!title.trim() || isSaving} className="font-heading font-bold">
             {isSaving ? "Saving…" : "Save task"}
           </Button>
         </div>

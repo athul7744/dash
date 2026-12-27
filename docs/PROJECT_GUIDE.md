@@ -104,7 +104,8 @@ Every screen uses the same parts, so start from these before writing new chrome.
 - **Colors that mean something stay put.** Filters keep their own colors (a tag its tag color, Overdue red), red is for late and delete, green for done, and hatching (`.hatch`) for no data, except in Dash's ring, where empty hours are plain grey.
 - **Surfaces:** cards are `bg-card` with `border-border` and an 18px radius, sheets and dialogs 28px. Fields use `bg-field`.
 - **Nothing appears on hover.** A row's controls show at all times, so a gap never stands where a button might be.
-- **Add opens a dialog.** Quotes and Bookmarks use `NewItemDialog` (`src/components/capture/`), Events `NewEventDialog`; nothing is written until it is saved. Tasks opens one draft at the top of the list and returns to it if pressed again. Notes asks for a title and can start without one.
+- **Add opens a dialog.** Quotes and Bookmarks use `NewItemDialog` (`src/components/capture/`), Events `NewEventDialog`; nothing is written until it is saved. Tasks opens one draft, tinted, at the top of the list and returns to it if pressed again. Notes asks for a title and can start without one.
+- **Add forms share one shape.** `FormHead` (`src/components/shell/`) is the top: a small title over the field you write in, on the item's color with its icon behind (a tag, activity or mood uses the color being picked). Under it come icon rows on hairlines and one wide button, from the classes in `src/components/ui/form-rows.ts`; `FormTagsRow` is the tags row. A dialog closes with its ✕, so it has no Cancel.
 - **Size:** anything pressed is at least 44px on a phone, by its box or an `after:` hit area. No text is under 12px.
 - **Floating things** take their height from the tokens: `--app-bar-top` (the phone bar's top edge), `--main-button-bottom`, `--toast-lift`, and `--keyboard-inset`.
 - **Moving color** (`Drift`) belongs to the dashboard, search, and the two hero panels. It stands still under reduced motion, or with Moving background off in Settings (`src/lib/shared/drift.ts`, `src/hooks/use-drift.ts`; stored as `background-drift` and put on `<body data-drift>` before first paint).
@@ -681,7 +682,7 @@ One `tags` table serves tasks, notes, bookmarks, events and highlights, so a ren
 Two entry points:
 
 - **PWA share target** — `src/app/share/page.tsx`. The manifest (`public/manifest.json`) declares a GET `share_target` at `/share`; on an installed Android PWA a shared link/text lands here, in `CaptureTriage mode="page"`. (iOS Safari doesn't support Web Share Target.)
-- **In-app quick capture** — `src/components/capture/QuickCapture.tsx`, opened from the dashboard's Capture button or ⌘/Ctrl+I (`CaptureProvider`; the shortcut is ignored while you type in a field). One field, filled from the clipboard unless you have typed, over a row of type pills (`CaptureTypes`: Task, Note, Quote, Link). The type is guessed from the text until you pick one. Save, or ⌘/Ctrl+Enter, stores it in one step. "Add details" opens `CaptureTriage` with the same text and type.
+- **In-app quick capture** — `src/components/capture/QuickCapture.tsx`, opened from the dashboard's Capture button or ⌘/Ctrl+I (`CaptureProvider`; the shortcut is ignored while you type in a field). One field, filled from the clipboard unless you have typed, over a row of type pills (`CaptureTypes`: Task, Note, Quote, Link), in the color of the app the text will go to. The type is guessed from the text until you pick one. Save, or ⌘/Ctrl+Enter, stores it in one step. "Add details" opens `CaptureTriage` with the same text and type.
 
 `src/components/capture/CaptureTriage.tsx` is the full form. It:
 
@@ -725,7 +726,7 @@ Full-text search over every app is backed by **SQLite FTS5**, run in the same br
 
 ## Quotes App Structure
 
-Route: `src/app/quotes/page.tsx`. Quotes are `type:"quote"` blocks on one hidden system page (`kind:"quote"`, key `"library"`) — no schema change; `content` is `{ text, author, link, favorite }`. `src/lib/quotes/quotes.ts` is the CRUD layer (`updateQuote` takes a partial patch), `src/hooks/use-quotes.ts` the live query, `QuoteCard` the editable card (masonry list, newest first; it picks its surface from the id and its text size from the length), and `DashboardQuote` the favorites-weighted daily "quote of the day" (dashboard section + `variant="hero"` in the `HeroPanel` atop `/quotes`; its height and `Drift` colors are in `src/components/quotes/hero.ts`, shared with the skeleton). The optional source `link` renders as a `TaskLink` chip at the end of the attribution line (reused from Tasks), links out from the daily quote's `Attribution`, is searchable via the quote's aux (url + host), and is prefilled from a captured URL.
+Route: `src/app/quotes/page.tsx`. Quotes are `type:"quote"` blocks on one hidden system page (`kind:"quote"`, key `"library"`) — no schema change; `content` is `{ text, author, link, favorite }`. `src/lib/quotes/quotes.ts` is the CRUD layer (`updateQuote` takes a partial patch), `src/hooks/use-quotes.ts` the live query, `QuoteCard` the editable card (masonry list, newest first; it picks its surface from the id, and `look.ts` its text size from the length), and `DashboardQuote` the favorites-weighted daily "quote of the day" (dashboard section + `variant="hero"` in the `HeroPanel` atop `/quotes`; its height and `Drift` colors are in `src/components/quotes/hero.ts`, shared with the skeleton). The optional source `link` renders as a `TaskLink` chip at the end of the attribution line (reused from Tasks), links out from the daily quote's `Attribution`, is searchable via the quote's aux (url + host), and is prefilled from a captured URL.
 
 ## Bookmarks App Structure
 
@@ -770,6 +771,8 @@ Components (`src/components/events/`):
 - `EventLogNow` — the way to log. It always opens Compose, so nothing is logged by accident: a popover on a desktop card, a dialog elsewhere. `variant` is `icon` (on other apps' cards), `tint` (the "Log" pill on an event card) or `main` (the page's filled button). `EventComposeDialog` is the same form for a menu item
 - `ActionInput` — typeahead/dedup/fuzzy over the vocabulary, rendered as a positioned `div`, not a popover, so it can nest inside the Compose popover
 - `OccurrenceLog` — a thing's log by month; each entry can be edited, or deleted with an Undo that puts it back under the same id
+- `NewEventDialog` — a name, how it repeats, the usual place, a link and tags; it opens the new event's page
+- `ScheduleFields` — the repeat line and its choices, in `NewEventDialog` and `EventScheduleDialog`
 - `EventScheduleDialog` — how it repeats, the lead time, the task it makes, and a pause switch; removing the schedule can be undone
 
 **Logging from other apps:** "Log an event" is in a note's page menu (`NoteBars.tsx`) and on the bookmark and quote cards — each passes its own `{subjectKind, subjectId}`. The corresponding deletes wire `deleteSubjectOccurrences` into `bookmarks.ts`, `quotes.ts`, `trash.ts`, and `TaskCard`'s permanent-delete branch.

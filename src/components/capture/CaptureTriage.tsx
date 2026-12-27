@@ -2,18 +2,19 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Link2, Loader2 } from "lucide-react";
+import { AlignLeft, Link2, Loader2, Type } from "lucide-react";
 
 import { Favicon } from "@/components/tasks/Favicon";
 import { PlainTagPills } from "@/components/tags/TagPill";
-import { TagSelector } from "@/components/tags/TagSelector";
+import { FormTagsRow } from "@/components/tags/FormTagsRow";
 import { TaskMetadataEditor } from "@/components/tasks/TaskMetadataEditor";
 import { CaptureSaved } from "@/components/capture/CaptureSaved";
 import { CAPTURE_APP, CaptureTypes } from "@/components/capture/CaptureTypes";
+import { quoteTextClass } from "@/components/quotes/look";
+import { FormHead } from "@/components/shell/FormHead";
 import { useToast } from "@/components/toast/ToastProvider";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { FORM_HEADLINE, FORM_ICON, FORM_INPUT, FORM_ROW, FORM_SUBMIT } from "@/components/ui/form-rows";
 import { fetchBookmarkMetadata } from "@/lib/bookmarks/fetch-metadata";
 import {
   buildCaptureInput,
@@ -31,6 +32,7 @@ import {
 import { getCurrentUserId } from "@/lib/shared/auth";
 import { type IncomingSharePayload } from "@/lib/shared/share";
 import { getApp } from "@/lib/shared/apps";
+import { cn } from "@/lib/shared/utils";
 import { getLinkHost } from "@/lib/tasks/tasks";
 
 const META_DEBOUNCE_MS = 450;
@@ -40,6 +42,7 @@ export function CaptureTriage({
   mode,
   initialTarget,
   fixed = false,
+  heading,
   onSaved,
   onClose,
 }: {
@@ -49,6 +52,8 @@ export function CaptureTriage({
   mode: "page" | "modal";
   /** Adding one known thing: no choice of type, and its main field takes the caret. */
   fixed?: boolean;
+  /** The dialog's title, set in the head. */
+  heading?: React.ReactNode;
   /** Called on save, instead of showing where it went. */
   onSaved?: (result: CaptureResult) => void;
   onClose?: () => void;
@@ -161,122 +166,154 @@ export function CaptureTriage({
     textEditedRef.current = false;
   };
 
-  if (saved) return <CaptureSaved result={saved} onOpen={mode === "modal" ? onClose : undefined} onAnother={captureAnother} onDone={handleDone} />;
+  if (saved) {
+    return (
+      <>
+        {heading}
+        <CaptureSaved result={saved} onOpen={mode === "modal" ? onClose : undefined} onAnother={captureAnother} onDone={handleDone} />
+      </>
+    );
+  }
 
-  const urlField = (placeholder: string, takesFocus = false) => (
-    <div className="flex h-10 items-center gap-2.5 rounded-full border border-input bg-field px-4 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 max-sm:h-[52px] max-sm:px-5">
-      <span className="shrink-0 text-muted-foreground">
-        {url.trim() ? <Favicon url={url} /> : <Link2 className="size-4" aria-hidden />}
-      </span>
-      <input
-        type="url"
-        inputMode="url"
-        autoFocus={takesFocus}
-        value={url}
-        onChange={(e) => setUrl(e.target.value)}
-        aria-label="Link"
-        placeholder={placeholder}
-        className="h-full w-full min-w-0 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground md:text-sm"
-      />
-      {classification.platform ? (
-        <span className="shrink-0 rounded-full bg-accent px-2.5 py-1 text-xs font-medium text-muted-foreground">
-          {PLATFORM_LABELS[classification.platform]}
-        </span>
-      ) : null}
+  const app = getApp(CAPTURE_APP[target]);
+
+  const linkIcon = metaLoading ? (
+    <Loader2 role="status" aria-label="Fetching details" className="size-[18px] animate-spin" />
+  ) : url.trim() ? (
+    <Favicon url={url} />
+  ) : (
+    <Link2 className="size-[18px]" aria-hidden />
+  );
+  const linkField = {
+    type: "url",
+    inputMode: "url",
+    value: url,
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => setUrl(e.target.value),
+    "aria-label": "Link",
+  } as const;
+  const platform = classification.platform ? (
+    <span className="shrink-0 rounded-full bg-app/15 px-2.5 py-1 text-xs font-medium text-app">{PLATFORM_LABELS[classification.platform]}</span>
+  ) : null;
+
+  const linkRow = (placeholder: string) => (
+    <div className={FORM_ROW}>
+      <span className="grid size-[18px] shrink-0 place-items-center text-muted-foreground">{linkIcon}</span>
+      <input {...linkField} placeholder={placeholder} className={FORM_INPUT} />
+      {platform}
     </div>
   );
 
   return (
     // A tag that opened its page from here would lose what hasn't been saved.
     <PlainTagPills value>
-      <div className="flex flex-col gap-4">
-        {fixed ? null : <CaptureTypes value={target} onChange={changeTarget} />}
-
-        {metaLoading ? (
-          <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
-            <Loader2 className="size-3.5 animate-spin" aria-hidden />
-            Fetching details…
-          </p>
-        ) : null}
-
-        {/* Target-specific fields (all bound to the shared title/text/url) */}
-        {target === "bookmark" ? (
-          <div className="flex flex-col gap-3">
-            {urlField("https://example.com", fixed)}
-            <Input
+      <form
+        data-app={app.id}
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          void handleSave();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+            e.preventDefault();
+            void handleSave();
+          }
+        }}
+      >
+        <FormHead mark={target === "quote" ? "“" : app.icon} title={heading} inset={mode === "page"}>
+          {target === "bookmark" ? (
+            <div className="flex items-center gap-3.5">
+              <span className="grid size-12 shrink-0 place-items-center rounded-[14px] bg-app/20 text-app">{linkIcon}</span>
+              <input {...linkField} autoFocus={fixed} placeholder="Paste a link" className={cn(FORM_HEADLINE, "text-[22px]")} />
+              {platform}
+            </div>
+          ) : target === "quote" ? (
+            <>
+              <textarea
+                autoFocus={fixed}
+                value={text}
+                onChange={(e) => onTextChange(e.target.value)}
+                rows={2}
+                aria-label="Quote"
+                placeholder="Write a quote…"
+                className={cn("field-sizing-content max-h-[40dvh] min-h-[76px] w-full resize-none bg-transparent text-foreground outline-none placeholder:text-foreground/55", quoteTextClass(text))}
+              />
+              <input
+                value={author}
+                onChange={(e) => setAuthor(e.target.value)}
+                aria-label="Author"
+                placeholder="Author or source"
+                className="h-11 w-full min-w-0 bg-transparent font-serif text-base text-foreground/80 italic outline-none placeholder:text-foreground/55 sm:h-9"
+              />
+            </>
+          ) : target === "task" ? (
+            <textarea
               value={title}
               onChange={(e) => onTitleChange(e.target.value)}
-              aria-label="Title" placeholder="Title (auto-fetched if left blank)"
+              rows={1}
+              aria-label="Task"
+              placeholder="What needs doing?"
+              className={cn(FORM_HEADLINE, "field-sizing-content max-h-[40dvh] resize-none text-2xl")}
             />
-            <Textarea
-              value={text}
-              onChange={(e) => onTextChange(e.target.value)}
-              rows={2}
-              aria-label="Note" placeholder="Note (optional)"
-              className="resize-none"
-            />
-            <TagSelector selectedTagIds={tags} onSelectedTagIdsChange={setTags} density="default" triggerLabel="Tag" />
-          </div>
-        ) : target === "quote" ? (
-          <div className="flex flex-col gap-3">
-            <Textarea
-              autoFocus={fixed}
-              value={text}
-              onChange={(e) => onTextChange(e.target.value)}
-              rows={4}
-              aria-label="Quote" placeholder="Quote"
-              className="resize-none font-serif text-lg md:text-lg"
-            />
-            <Input value={author} onChange={(e) => setAuthor(e.target.value)} aria-label="Author" placeholder="Author" />
-            {urlField("Source link (optional)")}
-          </div>
-        ) : target === "task" ? (
-          <div className="flex flex-col gap-3">
-            <Textarea
-              value={title}
-              onChange={(e) => onTitleChange(e.target.value)}
-              rows={3}
-              aria-label="Task" placeholder="Task"
-              className="resize-none"
-            />
-            {urlField("Link (optional)")}
-            <TaskMetadataEditor
-              dueDate={dueDate}
-              onDueDateChange={setDueDate}
-              selectedTagIds={tags}
-              onSelectedTagIdsChange={setTags}
-              density="default"
-              dueDateFormat="MMM d, yyyy"
-            />
-          </div>
-        ) : (
-          <div className="flex flex-col gap-3">
-            <Input value={title} onChange={(e) => onTitleChange(e.target.value)} aria-label="Note title" placeholder="Note title" />
-            <Textarea
-              value={text}
-              onChange={(e) => onTextChange(e.target.value)}
-              rows={5}
-              aria-label="Note text" placeholder="Write something…"
-              className="resize-none"
-            />
-            {urlField("Link (optional)")}
+          ) : (
+            <input value={title} onChange={(e) => onTitleChange(e.target.value)} aria-label="Note title" placeholder="Note title" className={FORM_HEADLINE} />
+          )}
+        </FormHead>
+
+        {fixed ? null : (
+          <div className="pt-4 pb-1">
+            <CaptureTypes value={target} onChange={changeTarget} />
           </div>
         )}
 
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button variant="ghost" onClick={handleDone} className="max-sm:h-11">
+        <div className="py-2">
+          {target === "bookmark" ? (
+            <div className={FORM_ROW}>
+              <Type className={FORM_ICON} aria-hidden />
+              <input value={title} onChange={(e) => onTitleChange(e.target.value)} aria-label="Title" placeholder="Title, or leave it to the page" className={FORM_INPUT} />
+            </div>
+          ) : null}
+          {target === "bookmark" || target === "note" ? (
+            <div className={cn(FORM_ROW, "items-start py-3.5 sm:py-3")}>
+              <AlignLeft className={cn(FORM_ICON, "mt-[3px]")} aria-hidden />
+              <textarea
+                value={text}
+                onChange={(e) => onTextChange(e.target.value)}
+                rows={target === "note" ? 4 : 2}
+                aria-label={target === "note" ? "Note text" : "Note"}
+                placeholder={target === "note" ? "Write something…" : "Why you kept it (optional)"}
+                className="field-sizing-content max-h-[40dvh] min-w-0 flex-1 resize-none bg-transparent font-serif text-base leading-6 text-foreground outline-none placeholder:text-muted-foreground"
+              />
+            </div>
+          ) : null}
+          {target === "bookmark" ? null : linkRow(target === "quote" ? "Where it's from (optional)" : "Link (optional)")}
+          {target === "task" ? (
+            <div className={FORM_ROW}>
+              <TaskMetadataEditor
+                dueDate={dueDate}
+                onDueDateChange={setDueDate}
+                selectedTagIds={tags}
+                onSelectedTagIdsChange={setTags}
+                density="default"
+                dueDateFormat="MMM d, yyyy"
+                showTags={false}
+                className="mt-0 -ml-2"
+              />
+            </div>
+          ) : null}
+          {target === "bookmark" || target === "task" ? <FormTagsRow tagIds={tags} onChange={setTags} /> : null}
+        </div>
+
+        <Button type="submit" disabled={!canSave || saving} className={FORM_SUBMIT}>
+          {saving ? "Saving…" : fixed ? "Save" : `Save to ${app.name}`}
+        </Button>
+        {/* A dialog has its own way out. */}
+        {mode === "page" ? (
+          <Button type="button" variant="ghost" onClick={handleDone} className="mt-2 w-full text-muted-foreground max-sm:h-11">
             Cancel
           </Button>
-          <Button
-            data-app={getApp(CAPTURE_APP[target]).id}
-            onClick={handleSave}
-            disabled={!canSave || saving}
-            className="max-sm:h-[52px] max-sm:font-heading max-sm:text-[17px] max-sm:font-bold"
-          >
-            {saving ? "Saving…" : fixed ? "Save" : `Save to ${getApp(CAPTURE_APP[target]).name}`}
-          </Button>
-        </div>
-      </div>
+        ) : null}
+      </form>
     </PlainTagPills>
   );
 }

@@ -2,14 +2,15 @@
 
 import { useState } from "react";
 import { format } from "date-fns";
-import { AlignLeft, CalendarDays, ChevronDown, Smile, Tags } from "lucide-react";
+import { AlignLeft, CalendarDays, ChevronDown, Flag, Smile } from "lucide-react";
 
 import { Calendar } from "@/components/ui/calendar";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { SelectedTagPills } from "@/components/tags/SelectedTagPills";
-import { TagSelector } from "@/components/tags/TagSelector";
+import { FormHead } from "@/components/shell/FormHead";
+import { FormTagsRow } from "@/components/tags/FormTagsRow";
+import { FORM_HEADLINE, FORM_ICON, FORM_ROW, FORM_SUBMIT, FORM_TITLE } from "@/components/ui/form-rows";
 import { IconPicker } from "@/components/notes/IconPicker";
 import { SpriteIcon } from "@/components/notes/SpriteIcon";
 import { useToast } from "@/components/toast/ToastProvider";
@@ -24,8 +25,6 @@ import { useDerivedState } from "@/hooks/use-derived-state";
 import { localDayFromKey } from "@/lib/tracker/day-keys";
 import { cn } from "@/lib/shared/utils";
 
-const ROW = "flex min-h-13 items-center gap-3 border-t border-border text-base sm:min-h-11 sm:text-sm";
-const ICON = "size-[18px] shrink-0 text-muted-foreground";
 const TRIGGER =
   "inline-flex h-11 min-w-0 items-center gap-1.5 rounded-full border border-input bg-field px-4 text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:px-3";
 
@@ -46,7 +45,7 @@ interface HighlightDialogProps {
  * rather than offering a colour of its own, capped at `MAX_HIGHLIGHT_TAGS`.
  *
  * It wears the year's accent wherever it opens, since that is where highlights
- * gather, and shares the schedule dialog's hairline rows.
+ * gather, and is laid out like every other add form.
  */
 export function HighlightDialog({ open, onOpenChange, date, event = null }: HighlightDialogProps) {
   const { toast } = useToast();
@@ -86,10 +85,8 @@ export function HighlightDialog({ open, onOpenChange, date, event = null }: High
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent data-app="year" className="gap-3 sm:max-w-md">
-        <DialogTitle>{editing ? "Edit highlight" : "Mark a highlight"}</DialogTitle>
-
-        <div className="min-w-0">
+      <DialogContent data-app="year" className="gap-0 sm:max-w-md">
+        <FormHead mark={Flag} title={<DialogTitle className={FORM_TITLE}>{editing ? "Edit highlight" : "Mark a highlight"}</DialogTitle>}>
           <input
             autoFocus
             value={title}
@@ -101,14 +98,16 @@ export function HighlightDialog({ open, onOpenChange, date, event = null }: High
                 void save();
               }
             }}
-            placeholder="Something worth remembering"
+            placeholder="Worth remembering…"
             aria-label="What happened"
-            className="h-14 w-full min-w-0 bg-transparent font-serif text-xl text-foreground outline-none placeholder:text-muted-foreground"
+            className={FORM_HEADLINE}
           />
+        </FormHead>
 
+        <div className="min-w-0 py-2">
           {/* Day */}
-          <div className={ROW}>
-            <CalendarDays className={ICON} />
+          <div className={FORM_ROW}>
+            <CalendarDays className={FORM_ICON} />
             <span className="shrink-0">Day</span>
             <Popover>
               <PopoverTrigger className={cn(TRIGGER, "ml-auto")} aria-label={`Day: ${format(day, "PPP")}`}>
@@ -129,8 +128,8 @@ export function HighlightDialog({ open, onOpenChange, date, event = null }: High
           </div>
 
           {/* Icon */}
-          <div className={ROW}>
-            <Smile className={ICON} />
+          <div className={FORM_ROW}>
+            <Smile className={FORM_ICON} />
             <span className="shrink-0">Icon</span>
             <div className="ml-auto flex items-center gap-1">
               <Popover>
@@ -159,30 +158,11 @@ export function HighlightDialog({ open, onOpenChange, date, event = null }: High
             </div>
           </div>
 
-          {/* Tags — the event's only classification, and where its colours come
-              from: the pills below wear each tag's own colour. */}
-          <div className={cn(ROW, "flex-wrap justify-between gap-y-1 py-1.5")}>
-            <span className="flex items-center gap-3">
-              <Tags className={ICON} />
-              Tags
-            </span>
-            <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
-              <SelectedTagPills tagIds={tagIds} linked={false} className="justify-end" />
-              <TagSelector
-                selectedTagIds={tagIds}
-                onSelectedTagIdsChange={(next) => setDraft((d) => ({ ...d, tagIds: next }))}
-                triggerLabel="Add"
-                triggerProps={{ "aria-label": "Add a tag to this highlight" }}
-                popoverWidthClassName="w-[220px]"
-                showSelectedTags={false}
-                maxSelected={MAX_HIGHLIGHT_TAGS}
-                align="end"
-              />
-            </div>
-          </div>
+          {/* Its only classification, and where its colours come from. */}
+          <FormTagsRow tagIds={tagIds} onChange={(next) => setDraft((d) => ({ ...d, tagIds: next }))} maxSelected={MAX_HIGHLIGHT_TAGS} />
 
-          <div className={cn(ROW, "items-start py-3")}>
-            <AlignLeft className={cn(ICON, "mt-[3px]")} />
+          <div className={cn(FORM_ROW, "items-start py-3")}>
+            <AlignLeft className={cn(FORM_ICON, "mt-[3px]")} />
             <span className="shrink-0 leading-6">Note</span>
             <textarea
               value={note}
@@ -196,14 +176,9 @@ export function HighlightDialog({ open, onOpenChange, date, event = null }: High
           </div>
         </div>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isSaving}>
-            Cancel
-          </Button>
-          <Button onClick={() => void save()} disabled={!canSave}>
-            {isSaving ? "Saving…" : editing ? "Save" : "Add highlight"}
-          </Button>
-        </DialogFooter>
+        <Button onClick={() => void save()} disabled={!canSave} className={FORM_SUBMIT}>
+          {isSaving ? "Saving…" : editing ? "Save" : "Add highlight"}
+        </Button>
       </DialogContent>
     </Dialog>
   );

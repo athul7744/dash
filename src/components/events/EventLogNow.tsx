@@ -2,13 +2,15 @@
 
 import { useId, useState } from "react";
 import { format, isToday, isYesterday, subDays } from "date-fns";
-import { Check, ChevronDown, Clock, MapPin, Plus, StickyNote } from "lucide-react";
+import { Check, ChevronDown, Clock, MapPin, Plus, StickyNote, Timer } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { FORM_ICON, FORM_INPUT, FORM_ROW, FORM_SUBMIT, FORM_TITLE, PILL, PILL_OFF, PILL_ON } from "@/components/ui/form-rows";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ActionInput } from "@/components/events/ActionInput";
+import { FormHead } from "@/components/shell/FormHead";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { logOccurrence, updateOccurrence, type Occurrence } from "@/lib/events/events";
 import type { RefKind } from "@/lib/links/tokens";
@@ -97,10 +99,10 @@ export function EventLogNow({ subjectId, subjectKind = "event", defaultPlace = "
         }}
       >
         <PopoverTrigger {...trigger} />
-        <PopoverContent data-app="events" align="end" className="w-80 gap-0 p-4">
-          <h2 className="app-dot font-heading text-xl leading-tight font-bold tracking-tight">New entry</h2>
+        <PopoverContent data-app="events" align="end" className="w-[352px] gap-0 rounded-[28px] p-6">
           <ComposeForm
             key={seq}
+            title={<h2 className={cn("app-dot font-heading leading-[1.1] font-bold tracking-tight", FORM_TITLE)}>New entry</h2>}
             submitLabel="Log"
             initial={{ place: defaultPlace }}
             placeSuggestions={placeSuggestions}
@@ -143,10 +145,10 @@ export function EventComposeDialog({
 }: Omit<LogProps, "variant" | "label" | "inCard"> & { open: boolean; onOpenChange: (open: boolean) => void }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent data-app="events" className="gap-1">
-        <DialogTitle>New entry</DialogTitle>
+      <DialogContent data-app="events" className="gap-0">
         {open ? (
           <ComposeForm
+            title={<DialogTitle className={FORM_TITLE}>New entry</DialogTitle>}
             submitLabel="Log"
             initial={{ place: defaultPlace }}
             placeSuggestions={placeSuggestions}
@@ -175,10 +177,10 @@ export function EventEditDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent data-app="events" className="gap-1">
-        <DialogTitle>Edit entry</DialogTitle>
+      <DialogContent data-app="events" className="gap-0">
         {open && occurrence ? (
           <ComposeForm
+            title={<DialogTitle className={FORM_TITLE}>Edit entry</DialogTitle>}
             submitLabel="Save"
             submitIcon={Check}
             initial={{
@@ -204,14 +206,6 @@ export function EventEditDialog({
   );
 }
 
-/** One line of the form: an icon, then its control, under a hairline. */
-const ROW = "flex min-h-13 items-center gap-3 border-t border-border sm:min-h-11";
-const ROW_ICON = "size-[18px] shrink-0 text-muted-foreground";
-const ROW_INPUT = "h-13 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground sm:h-11 sm:text-sm";
-/** A choice among a few, on the sheet itself. */
-export const PILL = "inline-flex h-11 shrink-0 items-center rounded-full px-4 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:px-3";
-export const PILL_ON = "bg-app text-on-app";
-export const PILL_OFF = "bg-muted text-muted-foreground hover:text-foreground";
 const TIME_INPUT = "h-11 w-9 bg-transparent text-center text-base tabular-nums outline-none focus:rounded-lg focus:bg-accent sm:h-8 sm:w-7 sm:text-sm";
 
 /** `none` is an entry with no date, until one is picked. */
@@ -219,6 +213,7 @@ type Rel = "now" | "morning" | "yesterday" | "lastweek" | "none" | null;
 
 /** Compose: action-first, date + time editable, place/note optional. Shared by add + edit. */
 function ComposeForm({
+  title,
   initial,
   placeSuggestions,
   submitLabel,
@@ -226,6 +221,7 @@ function ComposeForm({
   onSubmit,
   onDone,
 }: {
+  title: React.ReactNode;
   initial?: { action?: string; at?: Date | null; place?: string; note?: string };
   placeSuggestions: string[];
   submitLabel: string;
@@ -330,14 +326,15 @@ function ComposeForm({
 
   return (
     <div>
-      <div className="py-3">
-        <ActionInput value={action} onChange={setAction} variant="plain" placeholder="What happened?" autoFocus />
-      </div>
+      <FormHead mark={Timer} title={title}>
+        <ActionInput value={action} onChange={setAction} placeholder="What happened?" autoFocus />
+      </FormHead>
 
+      <div className="py-2">
       {/* When: a calm summary line that expands to calendar + time + quick chips. */}
-      <button type="button" onClick={() => setWhenOpen((v) => !v)} aria-expanded={whenOpen} className={cn(ROW, "w-full text-left")}>
-        <Clock className={ROW_ICON} />
-        <span className="flex-1 text-base sm:text-sm">
+      <button type="button" onClick={() => setWhenOpen((v) => !v)} aria-expanded={whenOpen} className={cn(FORM_ROW, "w-full text-left")}>
+        <Clock className={FORM_ICON} />
+        <span className="flex-1">
           {rel === "none" ? "No date" : (
             <>
               {dayLabel}
@@ -418,15 +415,15 @@ function ComposeForm({
         </div>
       ) : null}
 
-      <div className={ROW}>
-        <MapPin className={ROW_ICON} />
+      <div className={FORM_ROW}>
+        <MapPin className={FORM_ICON} />
         <input
           value={place}
           onChange={(e) => setPlace(e.target.value)}
           list={placeListId}
           placeholder="Where? (optional)"
           aria-label="Place"
-          className={ROW_INPUT}
+          className={FORM_INPUT}
         />
         <datalist id={placeListId}>
           {placeSuggestions.map((p) => (
@@ -435,18 +432,20 @@ function ComposeForm({
         </datalist>
       </div>
 
-      <div className={ROW}>
-        <StickyNote className={ROW_ICON} />
+      <div className={FORM_ROW}>
+        <StickyNote className={FORM_ICON} />
         <input
           value={note}
           onChange={(e) => setNote(e.target.value)}
           placeholder="Note (optional)"
           aria-label="Note"
-          className={ROW_INPUT}
+          className={FORM_INPUT}
         />
       </div>
 
-      <Button onClick={submit} className="mt-4 w-full max-sm:h-[52px] max-sm:text-base sm:h-10">
+      </div>
+
+      <Button onClick={submit} className={FORM_SUBMIT}>
         <SubmitIcon /> {submitLabel}
       </Button>
     </div>

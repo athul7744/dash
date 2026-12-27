@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 
+import { FORM_HEADLINE } from "@/components/ui/form-rows";
 import { useActionVocabulary } from "@/hooks/use-events";
 import { caseKey, rankActionMatches } from "@/lib/events/actions";
 import { cn } from "@/lib/shared/utils";
@@ -17,18 +18,13 @@ import { cn } from "@/lib/shared/utils";
 export function ActionInput({
   value,
   onChange,
-  placeholder = "What happened? (optional)",
+  placeholder,
   autoFocus,
-  variant = "field",
-  className,
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
   autoFocus?: boolean;
-  /** "field" = bordered inline input; "plain" = borderless, prominent (Compose). */
-  variant?: "field" | "plain";
-  className?: string;
 }) {
   const vocab = useActionVocabulary();
   const [open, setOpen] = useState(false);
@@ -62,12 +58,7 @@ export function ActionInput({
         placeholder={placeholder}
         aria-label="What happened"
         autoFocus={autoFocus}
-        className={cn(
-          variant === "plain"
-            ? "h-11 w-full bg-transparent font-serif text-xl text-foreground outline-none placeholder:text-muted-foreground"
-            : "h-10 w-full rounded-full border border-input bg-field px-4 text-base outline-none focus:border-app max-sm:h-[52px] md:text-sm",
-          className,
-        )}
+        className={FORM_HEADLINE}
         onChange={(e) => {
           onChange(e.target.value);
           setOpen(true);

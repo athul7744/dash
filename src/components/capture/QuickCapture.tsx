@@ -5,11 +5,13 @@ import { SlidersHorizontal } from "lucide-react";
 
 import { CaptureSaved } from "@/components/capture/CaptureSaved";
 import { CaptureTriage } from "@/components/capture/CaptureTriage";
-import { CaptureTypes } from "@/components/capture/CaptureTypes";
+import { CAPTURE_APP, CaptureTypes } from "@/components/capture/CaptureTypes";
+import { FormHead } from "@/components/shell/FormHead";
 import { useToast } from "@/components/toast/ToastProvider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/textarea";
+import { FORM_SUBMIT, FORM_TITLE } from "@/components/ui/form-rows";
+import { getApp } from "@/lib/shared/apps";
 import { getCurrentUserId } from "@/lib/shared/auth";
 import { canSaveCapture, captureFields, classifyShare, fitCaptureFields, type CaptureTarget } from "@/lib/shared/capture";
 import { buildCaptureInput, saveCapture, type CaptureResult } from "@/lib/shared/capture-actions";
@@ -82,48 +84,52 @@ export function QuickCapture({ open, onOpenChange }: { open: boolean; onOpenChan
   };
 
   const close = () => onOpenChange(false);
+  const app = getApp(CAPTURE_APP[target]);
+  const heading = <DialogTitle className={FORM_TITLE}>Capture</DialogTitle>;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[480px]">
-        <DialogTitle>Capture</DialogTitle>
+      <DialogContent data-app={saved || detailed ? undefined : app.id} className="gap-0 sm:max-w-md">
         <DialogDescription className="sr-only">Save a link or text to Dash.</DialogDescription>
 
         {saved ? (
-          <CaptureSaved result={saved} onOpen={close} onAnother={reset} onDone={close} />
+          <>
+            {heading}
+            <CaptureSaved result={saved} onOpen={close} onAnother={reset} onDone={close} />
+          </>
         ) : detailed ? (
-          <CaptureTriage payload={payload} mode="modal" initialTarget={target} onClose={close} />
+          <CaptureTriage payload={payload} mode="modal" initialTarget={target} heading={heading} onClose={close} />
         ) : (
-          <div className="flex flex-col gap-4">
-            <Textarea
-              autoFocus
-              aria-label="Text or link"
-              value={seed}
-              onChange={(e) => setSeed(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                  e.preventDefault();
-                  void save();
-                }
-              }}
-              rows={1}
-              placeholder="Paste a link or type anything"
-              className="max-h-[40dvh] min-h-[54px] resize-none rounded-[27px] px-5 py-3.5 text-[17px] leading-6 md:text-[17px]"
-            />
-            <CaptureTypes value={target} onChange={setPicked} />
-            <Button onClick={save} disabled={!canSave || saving} className="h-[52px] font-heading text-[17px] font-bold max-sm:h-[52px] max-sm:text-[17px]">
+          <>
+            {/* It takes the color of the app the text will go to, as you type. */}
+            <FormHead mark={target === "quote" ? "“" : app.icon} title={heading}>
+              <textarea
+                autoFocus
+                aria-label="Text or link"
+                value={seed}
+                onChange={(e) => setSeed(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                    e.preventDefault();
+                    void save();
+                  }
+                }}
+                rows={3}
+                placeholder="Paste a link or type anything"
+                className="field-sizing-content max-h-[40dvh] min-h-[84px] w-full resize-none bg-transparent font-serif text-[21px] leading-7 text-foreground outline-none placeholder:text-foreground/55"
+              />
+            </FormHead>
+            <div className="py-4">
+              <CaptureTypes value={target} onChange={setPicked} />
+            </div>
+            <Button onClick={save} disabled={!canSave || saving} className={FORM_SUBMIT}>
               {saving ? "Saving…" : "Save"}
             </Button>
-            <div className="-my-1 flex items-center justify-between">
-              <Button variant="ghost" onClick={() => setDetailed(true)} disabled={!seed.trim()} className="text-muted-foreground">
-                <SlidersHorizontal aria-hidden />
-                Add details
-              </Button>
-              <Button variant="ghost" onClick={close} className="text-muted-foreground">
-                Cancel
-              </Button>
-            </div>
-          </div>
+            <Button variant="ghost" onClick={() => setDetailed(true)} disabled={!seed.trim()} className="mt-2 text-muted-foreground max-sm:h-11">
+              <SlidersHorizontal aria-hidden />
+              Add details
+            </Button>
+          </>
         )}
       </DialogContent>
     </Dialog>

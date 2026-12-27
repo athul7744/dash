@@ -117,13 +117,33 @@ describe("the events page", () => {
     show(<EventsPage />);
     fireEvent.click(screen.getAllByRole("button", { name: "New event" })[0]);
     const dialog = within(screen.getByRole("dialog", { name: "New event" }));
-    expect((dialog.getByRole("button", { name: "Create" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((dialog.getByRole("button", { name: "Create event" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(dialog.getByRole("textbox", { name: "Event name" }), { target: { value: "Haircut" } });
     expect(h.createEvent).not.toHaveBeenCalled();
-    fireEvent.click(dialog.getByRole("button", { name: "Create" }));
-    const [[{ id, title }]] = h.createEvent.mock.calls as unknown as [[{ id: string; title: string }]];
+    fireEvent.click(dialog.getByRole("button", { name: "Create event" }));
+    const [[{ id, title, schedule }]] = h.createEvent.mock.calls as unknown as [[{ id: string; title: string; schedule: unknown }]];
     expect(title).toBe("Haircut");
+    expect(schedule).toBeNull();
     expect(h.push).toHaveBeenCalledWith(`/events/${id}`);
+  });
+
+  it("makes an event with how it repeats, its place and its link", () => {
+    show(<EventsPage />);
+    fireEvent.click(screen.getAllByRole("button", { name: "New event" })[0]);
+    const dialog = within(screen.getByRole("dialog", { name: "New event" }));
+    fireEvent.change(dialog.getByRole("textbox", { name: "Event name" }), { target: { value: "Haircut" } });
+    fireEvent.click(dialog.getByRole("button", { name: /^Repeat/ }));
+    fireEvent.click(dialog.getByRole("button", { name: "Weekly" }));
+    // Its name, not its number.
+    expect(dialog.getByRole("combobox", { name: "Weekday" }).textContent).toMatch(/day/);
+    fireEvent.click(dialog.getByRole("button", { name: "Never" }));
+    expect(dialog.getByRole("button", { name: /^Repeat/ }).textContent).toContain("Never");
+    fireEvent.click(dialog.getByRole("button", { name: "Interval" }));
+    fireEvent.change(dialog.getByRole("spinbutton", { name: "Interval in days" }), { target: { value: "30" } });
+    fireEvent.change(dialog.getByLabelText("Usual place"), { target: { value: "Main Street" } });
+    fireEvent.change(dialog.getByRole("textbox", { name: "Link" }), { target: { value: "salon.example" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Create event" }));
+    expect(h.createEvent).toHaveBeenCalledWith(expect.objectContaining({ schedule: { freq: "interval", days: 30 }, defaultPlace: "Main Street", link: "https://salon.example" }));
   });
 
   it("narrows to what is overdue, and back", () => {

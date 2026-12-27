@@ -276,7 +276,7 @@ This folder holds the project's Vitest suites and lightweight test helpers.
   Covers `src/lib/events/recall.ts`: `describeGap` choosing days, weeks, months or years, `dueStatus` putting late ahead of any date, and `countByMonth` across a year's end, keeping things apart and using each entry's own local month.
 
 - `tests/events/events-ui.dom.test.tsx`
-  Covers the Events screens: the filters and timeline, a card logging onto the thing its event tracks, making a task, pausing, the detail page for an event and for another app's item, Undo on a deleted entry, a new event made only once it is named, the year's heatmap, Undo on a removed schedule, and an entry with no date staying without one until one is picked.
+  Covers the Events screens: the filters and timeline, a card logging onto the thing its event tracks, making a task, pausing, the detail page for an event and for another app's item, Undo on a deleted entry, a new event made only once it is named, with how it repeats, its place and its link, the year's heatmap, Undo on a removed schedule, and an entry with no date staying without one until one is picked.
 
 ## Current Search Suites
 

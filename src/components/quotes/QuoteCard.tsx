@@ -7,10 +7,10 @@ import { EventLogNow } from "@/components/events/EventLogNow";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { LinkedFrom } from "@/components/links/LinkedFrom";
 import { RefField } from "@/components/links/RefField";
+import { quoteTextClass } from "@/components/quotes/look";
 import { TaskLink } from "@/components/tasks/TaskLink";
 import { useDebouncedSave } from "@/hooks/use-debounced-save";
 import { reconcileEntityRefs } from "@/lib/links/links";
-import { stripRefs } from "@/lib/links/tokens";
 import { toggleFavorite, updateQuote, type Quote } from "@/lib/quotes/quotes";
 import { useTrashAction } from "@/hooks/use-trash-action";
 import { cn } from "@/lib/shared/utils";
@@ -45,7 +45,6 @@ export function QuoteCard({ quote }: { quote: Quote }) {
   let sum = 0;
   for (const char of quote.id) sum = (sum * 31 + char.charCodeAt(0)) >>> 0;
   const surface = SURFACES[sum % SURFACES.length];
-  const length = stripRefs(text).length;
   const { focusedRef, schedule, flush } = useDebouncedSave();
   const trash = useTrashAction();
 
@@ -88,13 +87,7 @@ export function QuoteCard({ quote }: { quote: Quote }) {
           scheduleSave(v, author);
         }}
         onBlur={flushSave}
-        className={cn(
-          "relative block w-full bg-transparent pr-3 text-foreground",
-          // A short line is set large and a long passage small, so each fills its card.
-          length <= 70 ? "font-heading text-[29px] leading-[1.18] font-bold tracking-tight"
-            : length <= 160 ? "font-serif text-[22px] leading-[1.38]"
-              : "font-serif text-[17px] leading-[1.55]",
-        )}
+        className={cn("relative block w-full bg-transparent pr-3 text-foreground", quoteTextClass(text))}
       />
 
       <div className="relative mt-3 flex items-center">

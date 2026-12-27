@@ -29,9 +29,10 @@ import {
   SelectTrigger,
 } from "@/components/ui/select";
 import { cn } from "@/lib/shared/utils";
-import { Input } from "@/components/ui/input";
+import { FORM_HEADLINE, FORM_TITLE } from "@/components/ui/form-rows";
 import { HEADER_ACTION } from "@/components/ui/tool-button";
 import { ColorSwatches } from "@/components/ui/color-swatches";
+import { FormHead } from "@/components/shell/FormHead";
 import { SectionLabel } from "@/components/shell/SectionLabel";
 
 type ManagedColorItem = {
@@ -492,28 +493,25 @@ export function ManageNamedColorItemsDialog<TItem extends ManagedColorItem>({
           <span className="max-xl:hidden">{trigger.label}</span>
         </DialogTrigger>
       ))}
-      <DialogContent className="grid max-h-[88dvh] grid-rows-[auto_auto_minmax(0,1fr)] gap-5 sm:max-h-[80vh] sm:max-w-md">
-        <DialogTitle>{title}</DialogTitle>
-
+      <DialogContent className="grid max-h-[88dvh] grid-rows-[auto_minmax(0,1fr)] gap-5 sm:max-h-[80vh] sm:max-w-md">
         <form onSubmit={handleAdd} className="min-w-0">
-          <label htmlFor={`${itemTypeLabel}Name`} className="mb-2 block text-sm font-medium">
-            {createLabel}
-          </label>
-          <div className="flex gap-2">
-            <Input
-              autoFocus
-              id={`${itemTypeLabel}Name`}
-              value={newName}
-              onChange={(event) => setNewName(event.target.value)}
-              placeholder={placeholder}
-              maxLength={30}
-              className="min-w-0 flex-1"
-            />
-            <Button type="submit" disabled={!newName.trim()}>
-              <Plus aria-hidden />
-              Add
-            </Button>
-          </div>
+          <FormHead mark={TriggerIcon} tint={getDotClass(newColor)} title={<DialogTitle className={FORM_TITLE}>{title}</DialogTitle>}>
+            <div className="flex items-center gap-3">
+              <input
+                autoFocus
+                value={newName}
+                onChange={(event) => setNewName(event.target.value)}
+                aria-label={createLabel}
+                placeholder={placeholder}
+                maxLength={30}
+                className={FORM_HEADLINE}
+              />
+              <Button type="submit" disabled={!newName.trim()} className="font-heading font-bold max-sm:h-11">
+                <Plus aria-hidden />
+                Add
+              </Button>
+            </div>
+          </FormHead>
 
           <ColorSwatches
             size="lg"

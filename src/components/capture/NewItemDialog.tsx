@@ -1,7 +1,9 @@
 "use client";
 
 import { CaptureTriage } from "@/components/capture/CaptureTriage";
+import { CAPTURE_APP } from "@/components/capture/CaptureTypes";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { FORM_TITLE } from "@/components/ui/form-rows";
 import { useToast } from "@/components/toast/ToastProvider";
 
 const EMPTY = { title: "", text: "", url: "" };
@@ -19,13 +21,13 @@ export function NewItemDialog({ target, open, onOpenChange }: { target: keyof ty
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[480px]">
-        <DialogTitle>{words.title}</DialogTitle>
+      <DialogContent data-app={CAPTURE_APP[target]} className="gap-0 sm:max-w-md">
         <CaptureTriage
           payload={EMPTY}
           mode="modal"
           initialTarget={target}
           fixed
+          heading={<DialogTitle className={FORM_TITLE}>{words.title}</DialogTitle>}
           onClose={close}
           onSaved={() => {
             close();

@@ -122,7 +122,7 @@ describe("the quotes page", () => {
     expect(save.disabled).toBe(true);
     expect(h.createQuote).not.toHaveBeenCalled();
 
-    fireEvent.change(dialog.getByPlaceholderText("Quote"), { target: { value: "Stay" } });
+    fireEvent.change(dialog.getByRole("textbox", { name: "Quote" }), { target: { value: "Stay" } });
     await act(async () => { fireEvent.click(save); });
     expect(h.createQuote).toHaveBeenCalledWith(expect.objectContaining({ text: "Stay" }));
     expect(screen.getByText("Quote added")).toBeTruthy();
@@ -186,7 +186,7 @@ describe("the bookmarks page", () => {
     show(<BookmarksPage />);
     fireEvent.click(screen.getByRole("button", { name: "New bookmark" }));
     const dialog = within(screen.getByRole("dialog", { name: "New bookmark" }));
-    fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Close" }));
     expect(h.createBookmark).not.toHaveBeenCalled();
   });
 

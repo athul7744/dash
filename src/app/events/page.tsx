@@ -409,7 +409,7 @@ export default function EventsPage() {
         )}
       </div>
 
-      <NewEventDialog open={adding} onOpenChange={setAdding} />
+      <NewEventDialog open={adding} onOpenChange={setAdding} placeSuggestions={placeSuggestions} />
     </>
   );
 }

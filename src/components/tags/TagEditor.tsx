@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { Tag } from "lucide-react";
 
-import { TagPill } from "@/components/tags/TagPill";
+import { FormHead } from "@/components/shell/FormHead";
 import { useToast } from "@/components/toast/ToastProvider";
 import { Button } from "@/components/ui/button";
 import { ColorSwatches } from "@/components/ui/color-swatches";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { FORM_HEADLINE, FORM_TITLE } from "@/components/ui/form-rows";
 import { useAllTags, type TagRow } from "@/hooks/use-tags";
 import { haptic } from "@/lib/shared/haptics";
 import { deleteTag, recolorTag, renameTag, restoreDeletedTag, TAG_NAME_MAX } from "@/lib/tags/manage-tags";
@@ -133,10 +134,7 @@ function Editor({
       onOpenChange={(next) => { if (!next) close(); }}
       onOpenChangeComplete={(next) => { if (!next) onClosed(); }}
     >
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{tag ? "Edit tag" : "New tag"}</DialogTitle>
-        </DialogHeader>
+      <DialogContent data-app="tags" className="sm:max-w-md">
         <form
           className="flex flex-col gap-4"
           onSubmit={(event) => {
@@ -145,22 +143,20 @@ function Editor({
             else void add();
           }}
         >
-          <div>
-            <div className="flex items-center gap-3">
-              <Input
-                aria-label="Name"
-                aria-describedby={twin ? "tag-twin" : undefined}
-                placeholder="Name"
-                value={name}
-                maxLength={TAG_NAME_MAX}
-                onChange={(event) => setName(event.target.value)}
-                onBlur={commitName}
-                className="flex-1"
-              />
-              {trimmed ? <TagPill tag={{ id: tag?.id ?? "new", name: trimmed, color }} size="md" className="max-w-[45%] shrink" /> : null}
-            </div>
-            {twin ? <p id="tag-twin" className="mt-2 px-1 text-[13px] text-muted-foreground">You already have a tag with this name.</p> : null}
-          </div>
+          <FormHead mark={Tag} tint={getTagDotClass(color)} title={<DialogTitle className={FORM_TITLE}>{tag ? "Edit tag" : "New tag"}</DialogTitle>}>
+            <input
+              autoFocus={!tag}
+              aria-label="Name"
+              aria-describedby={twin ? "tag-twin" : undefined}
+              placeholder="Name it"
+              value={name}
+              maxLength={TAG_NAME_MAX}
+              onChange={(event) => setName(event.target.value)}
+              onBlur={commitName}
+              className={FORM_HEADLINE}
+            />
+          {twin ? <p id="tag-twin" className="text-[13px] text-foreground/75">You already have a tag with this name.</p> : null}
+          </FormHead>
           <ColorSwatches
             size="lg"
             className="-mx-1.5"

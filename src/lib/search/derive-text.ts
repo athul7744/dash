@@ -3,7 +3,8 @@
  * task, or a bookmark/quote/event block) into a flat `{ kind, id, title, body,
  * aux }` document the FTS5 table stores. No DB access here — callers pass the
  * rows in — so every branch is unit-testable and reuses the same parsers the
- * rest of the app already trusts.
+ * rest of the app already trusts. A link reads as its label everywhere: a body is
+ * shown as a result's excerpt, where its `[[…|kind:id]]` code would be noise.
  */
 
 import { extractNoteText } from "@/lib/notes/notes-content";
@@ -39,7 +40,7 @@ export function deriveNotePage(page: { id: string; title: string | null }, block
     kind: "note",
     id: page.id,
     title: (page.title ?? "").trim() || "Untitled note",
-    body: join(blockContents.map((c) => extractNoteText(c))),
+    body: join(blockContents.map((c) => stripRefs(extractNoteText(c)))),
     aux: tagNames,
   };
 }
@@ -53,7 +54,7 @@ export function deriveBlockEntity(kind: BlockEntityKind, row: { id: string; cont
         kind,
         id: row.id,
         title: b.title || host || b.url || "Untitled bookmark",
-        body: b.note,
+        body: stripRefs(b.note),
         aux: join([b.url, host, tagNames]),
       };
     }
@@ -63,7 +64,7 @@ export function deriveBlockEntity(kind: BlockEntityKind, row: { id: string; cont
         kind,
         id: row.id,
         title: stripRefs(q.text ?? "") || "Untitled quote",
-        body: q.text,
+        body: stripRefs(q.text),
         aux: join([q.author, q.link, getLinkHost(q.link) ?? ""]),
       };
     }

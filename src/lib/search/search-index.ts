@@ -26,8 +26,9 @@ import {
   type SearchDoc,
 } from "./derive-text";
 
-// v2: split occurrence blocks out of the main index into occurrence_index.
-const SCHEMA_VERSION = 2;
+// Raise it when `derive-text.ts` or the tables change: a stored index with another
+// number is cleared and rebuilt on the next open.
+const SCHEMA_VERSION = 3;
 const RECONCILE_DEBOUNCE_MS = 750;
 const NOTE_BATCH = 100;
 // Keep the "building" state on screen at least this long so a fast build still

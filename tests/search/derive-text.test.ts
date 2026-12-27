@@ -40,6 +40,14 @@ describe("deriveNotePage", () => {
     expect(doc.body).toContain("second block");
   });
 
+  it("reads a link as its label, so a result never shows the link's code", () => {
+    const linked = { type: "entityRef", attrs: { label: "Reading list", kind: "note", id: "0b3b550d-1111-4111-8111-000000000001" } };
+    const doc = deriveNotePage({ id: "p1", title: "Lisbon" }, [
+      JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Books are on the" }, linked] }] }),
+    ]);
+    expect(doc.body).toBe("Books are on the Reading list");
+  });
+
   it("falls back to Untitled note and empty body", () => {
     const doc = deriveNotePage({ id: "p2", title: "  " }, []);
     expect(doc.title).toBe("Untitled note");
@@ -58,6 +66,13 @@ describe("deriveBlockEntity", () => {
     expect(doc.body).toBe("read later");
     expect(doc.aux).toContain("news.example.com");
     expect(doc.aux).toContain("reading");
+  });
+
+  it.each([
+    ["bookmark", { url: "https://a.example", title: "A", note: "Read before [[Lisbon|note:abc]]" }, "Read before Lisbon"],
+    ["quote", { text: "As [[Ann|note:abc]] says" }, "As Ann says"],
+  ] as const)("%s: a link in the body reads as its label", (kind, content, body) => {
+    expect(deriveBlockEntity(kind, { id: "x", content: JSON.stringify(content) }).body).toBe(body);
   });
 
   it("quote: text becomes title + body, author is aux", () => {

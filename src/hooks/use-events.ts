@@ -11,6 +11,7 @@ import { materializeDueEvents } from "@/lib/events/materialize";
 import { buildActionVocabulary, type VocabEntry } from "@/lib/events/actions";
 import { parseBookmarkContent } from "@/lib/bookmarks/bookmarks";
 import { parseQuoteContent } from "@/lib/quotes/quotes";
+import { countByMonth, recallSince } from "@/lib/events/recall";
 import { stripRefs, type RefKind } from "@/lib/links/tokens";
 import {
   parseEventContent,
@@ -153,6 +154,25 @@ export function useThingAggregates(): Map<string, ThingAggregate> {
   }, [data]);
 }
 
+/**
+ * Per-thing counts for each of the last twelve months, oldest first — the bars on
+ * a card. Only a year of dates leaves SQLite; the months are cut in JS, which
+ * knows what the local time was on each of them.
+ */
+export function useThingMonths(): Map<string, number[]> {
+  const userId = useCurrentUserId();
+  const pageId = userId ? systemPageId(userId, "event", EVENTS_KEY) : null;
+  const since = recallSince(new Date());
+  const { data = [] } = useCachedQuery<{ thing: string | null; at: string | null }>(
+    pageId
+      ? `SELECT ${OCCURRENCE_SUBJECT_SQL} AS thing, json_extract(content, '$.at') AS at
+         FROM blocks WHERE page_id = ? AND type = ? AND deleted_at IS NULL AND json_extract(content, '$.at') >= ?`
+      : "SELECT NULL AS thing, NULL AS at WHERE 1 = 0",
+    pageId ? [pageId, OCCURRENCE_BLOCK_TYPE, since] : [],
+  );
+  return useMemo(() => countByMonth(data, new Date()), [data]);
+}
+
 /** Distinct occurrence places (non-empty), for the log form's place typeahead —
  * a small SQL result, not the whole occurrence log parsed in JS. */
 export function usePlaceSuggestions(): string[] {
@@ -231,7 +251,7 @@ export function useSubjectLabels(subjects: { id: string; kind: RefKind }[]): Map
 
   return useMemo(() => {
     const map = new Map<string, string>();
-    for (const n of notes) if (n.id) map.set(n.id, (n.title ?? "").trim() || "Untitled page");
+    for (const n of notes) if (n.id) map.set(n.id, (n.title ?? "").trim() || "Untitled note");
     for (const t of tasks) if (t.id) map.set(t.id, stripRefs(t.title ?? "") || "Untitled task");
     const kindById = new Map(blockEntries);
     for (const b of blocks) {

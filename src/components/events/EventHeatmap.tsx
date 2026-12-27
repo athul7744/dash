@@ -1,98 +1,99 @@
 "use client";
 
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { addDays, eachWeekOfInterval, format, startOfWeek, subWeeks } from "date-fns";
-
-import { refKindAccentVar } from "@/lib/links/tokens";
+import { addDays, format, startOfWeek, subWeeks } from "date-fns";
 
 const CELL = 11;
-const GAP = 2.5;
-const STRIDE = CELL + GAP;
+const STRIDE = 13;
 const WEEKS = 53;
-const ACCENT = refKindAccentVar("event");
+const WIDTH = WEEKS * STRIDE - (STRIDE - CELL);
+const HEIGHT = 7 * STRIDE - (STRIDE - CELL);
 
 /** Intensity → fill opacity for a day's occurrence count. */
 function levelOpacity(count: number): number {
-  if (count <= 0) return 0;
-  if (count === 1) return 0.35;
-  if (count === 2) return 0.6;
-  return 0.9;
+  return count === 1 ? 0.7 : count === 2 ? 0.85 : 1;
 }
 
 /**
- * A compact one-year contribution heatmap for a single thing: weekday rows ×
- * week columns, each cell tinted by how many times it happened that day. SVG
- * (≈371 cells — cheap), theme-aware via the event accent + a muted empty cell.
+ * The last year of one thing, as a card: weekday rows × week columns, each cell
+ * tinted by how many times it happened that day. It scales with its column on a
+ * desktop; a phone is too narrow for that, so there it scrolls sideways, starting
+ * at this week. The month names sit outside the SVG to keep their size.
  */
-export function EventHeatmap({ dates }: { dates: string[] }) {
-  const { weeks, monthMarks } = useMemo(() => {
+export function EventHeatmap({ dates, className }: { dates: string[]; className?: string }) {
+  const { cells, marks, total } = useMemo(() => {
     const counts = new Map<string, number>();
     for (const iso of dates) {
       if (!iso) continue;
       const key = format(new Date(iso), "yyyy-MM-dd");
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
-    const end = startOfWeek(new Date(), { weekStartsOn: 0 });
-    const start = subWeeks(end, WEEKS - 1);
-    const weekStarts = eachWeekOfInterval({ start, end }, { weekStartsOn: 0 });
-    const weeks = weekStarts.map((ws) =>
-      Array.from({ length: 7 }, (_, d) => {
-        const day = addDays(ws, d);
+    const today = new Date();
+    const start = subWeeks(startOfWeek(today, { weekStartsOn: 0 }), WEEKS - 1);
+    const cells: { key: string; col: number; row: number; count: number; day: Date }[] = [];
+    const marks: { col: number; label: string }[] = [];
+    let total = 0;
+    for (let col = 0; col < WEEKS; col++) {
+      for (let row = 0; row < 7; row++) {
+        const day = addDays(start, col * 7 + row);
+        // Days still to come are left out, so the last column shows where today is.
+        if (day > today) break;
         const key = format(day, "yyyy-MM-dd");
-        return { key, count: counts.get(key) ?? 0, day };
-      }),
-    );
-    // A month label at each column where the month first appears (row 0).
-    const monthMarks: { col: number; label: string }[] = [];
-    let lastMonth = -1;
-    weeks.forEach((w, col) => {
-      const m = w[0].day.getMonth();
-      if (m !== lastMonth) {
-        monthMarks.push({ col, label: format(w[0].day, "MMM") });
-        lastMonth = m;
+        const count = counts.get(key) ?? 0;
+        total += count;
+        cells.push({ key, col, row, count, day });
+        // A month is named over the first week that starts in it, and the last
+        // few weeks belong to "Now".
+        if (row === 0 && day.getDate() <= 7 && col < WEEKS - 4) marks.push({ col, label: format(day, "MMM") });
       }
-    });
-    return { weeks, monthMarks };
+    }
+    return { cells, marks, total };
   }, [dates]);
 
-  const width = weeks.length * STRIDE;
-  const height = 7 * STRIDE + 14;
-
-  // The grid can be wider than its column; scroll to the most recent week so
-  // today (the rightmost column) is visible instead of the oldest week.
-  const scrollerRef = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const el = scrollerRef.current;
+    const el = scroller.current;
     if (el) el.scrollLeft = el.scrollWidth;
-  }, [width]);
+  }, []);
 
   return (
-    <div ref={scrollerRef} className="mt-3 overflow-x-auto">
-      <svg width={width} height={height} className="block" role="img" aria-label="Occurrence heatmap">
-        {monthMarks.map((m) => (
-          <text key={`${m.col}-${m.label}`} x={m.col * STRIDE} y={9} fontSize={8} className="fill-muted-foreground">
-            {m.label}
-          </text>
-        ))}
-        <g transform="translate(0,14)">
-          {weeks.map((week, col) =>
-            week.map((cell, row) => (
-              <rect
-                key={cell.key}
-                x={col * STRIDE}
-                y={row * STRIDE}
-                width={CELL}
-                height={CELL}
-                rx={2}
-                fill={cell.count > 0 ? ACCENT : "var(--muted)"}
-                fillOpacity={cell.count > 0 ? levelOpacity(cell.count) : 0.5}
-              >
-                <title>{`${format(cell.day, "PP")} · ${cell.count} time${cell.count === 1 ? "" : "s"}`}</title>
-              </rect>
-            )),
-          )}
-        </g>
-      </svg>
-    </div>
+    <section className={className}>
+      <div className="rounded-[18px] border border-border bg-card p-4">
+        <div className="mb-3.5 flex items-baseline justify-between gap-3">
+          <h2 className="font-heading text-[17px] leading-none font-bold">A year of this</h2>
+          <span className="text-[13px] text-muted-foreground">
+            {total} {total === 1 ? "time" : "times"}
+          </span>
+        </div>
+        <div ref={scroller} className="overflow-x-auto overscroll-x-contain">
+          <div className="max-sm:w-[687px]">
+            <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} width="100%" className="block" role="img" aria-label={`Happened ${total} ${total === 1 ? "time" : "times"} in the last year`}>
+              {cells.map(({ key, col, row, count, day }) => (
+                <rect
+                  key={key}
+                  x={col * STRIDE}
+                  y={row * STRIDE}
+                  width={CELL}
+                  height={CELL}
+                  rx={2.5}
+                  fill={count > 0 ? "var(--app-accent)" : "var(--accent)"}
+                  fillOpacity={count > 0 ? levelOpacity(count) : 1}
+                >
+                  <title>{`${format(day, "PP")} · ${count} time${count === 1 ? "" : "s"}`}</title>
+                </rect>
+              ))}
+            </svg>
+            <div aria-hidden className="relative mt-2 h-4 text-xs text-muted-foreground">
+              {marks.map((m) => (
+                <span key={m.col} className="absolute" style={{ left: `${((m.col * STRIDE) / WIDTH) * 100}%` }}>
+                  {m.label}
+                </span>
+              ))}
+              <span className="absolute right-0">Now</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }

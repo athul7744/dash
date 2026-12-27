@@ -1,32 +1,36 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
-import { v4 as uuidv4 } from "uuid";
 import Link from "next/link";
-import { format, parseISO } from "date-fns";
-import { CalendarClock, Loader2, MapPin, Plus, Search } from "lucide-react";
+import { format, isThisYear, isToday, isYesterday, parseISO } from "date-fns";
+import { MapPin, Plus, Search } from "lucide-react";
 
 import { AppHeader } from "@/components/AppHeader";
 import { CollectionHeading } from "@/components/CollectionHeading";
+import { EmptyState } from "@/components/shell/EmptyState";
+import { LoadMoreSentinel } from "@/components/shell/LoadMoreSentinel";
 import { TagFilterButton } from "@/components/tags/TagFilterButton";
-import { MobileBottomFabs } from "@/components/MobileBottomFabs";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { EventCard } from "@/components/events/EventCard";
+import { NewEventDialog } from "@/components/events/NewEventDialog";
 import { SubjectCard } from "@/components/events/SubjectCard";
 import { EventsLoadingSkeleton } from "@/components/skeletons/EventsLoadingSkeleton";
-import { useEvents, useEventMaterializer, useOccurrences, useSubjectLabels, useThingAggregates, useAllOccurrenceSubjects, usePlaceSuggestions } from "@/hooks/use-events";
+import { useEvents, useEventMaterializer, useOccurrences, useSubjectLabels, useThingAggregates, useThingMonths, useAllOccurrenceSubjects, usePlaceSuggestions } from "@/hooks/use-events";
 import { useNewItemParam } from "@/hooks/use-new-item-param";
-import { useInfiniteScroll } from "@/hooks/use-infinite-scroll";
 import { useEntityTags } from "@/hooks/use-entity-tags";
 import { useSearchIndexReady } from "@/hooks/use-search-index";
 import { searchOccurrences } from "@/lib/search/occurrences";
 import { markLike, toHighlightSegments } from "@/lib/search/match-query";
 import { dispatchOpenEntity } from "@/components/links/EntityRefNode";
-import { statsFromAggregate, createEvent } from "@/lib/events/events";
-import { getApp, HEADER_ACTION_BASE } from "@/lib/shared/apps";
-import { refKindAccentVar, type RefKind } from "@/lib/links/tokens";
+import { statsFromAggregate } from "@/lib/events/events";
+import { RECALL_MONTHS } from "@/lib/events/recall";
+import { getApp } from "@/lib/shared/apps";
+import type { RefKind } from "@/lib/links/tokens";
 import { formatRelativeTime, cn } from "@/lib/shared/utils";
 import { localDateKey } from "@/lib/tracker/day-keys";
+
+const NO_MONTHS: readonly number[] = Array<number>(RECALL_MONTHS).fill(0);
 
 type TimelineRow = { id: string; thingId: string; subjectKind: RefKind; at: string; action: string; title: string; place: string; note: string };
 
@@ -36,7 +40,7 @@ function HL({ text, className }: { text: string; className?: string }) {
     <span className={className}>
       {toHighlightSegments(text).map((seg, i) =>
         seg.hit ? (
-          <mark key={i} className="rounded-[3px] bg-violet-500/15 px-0.5 text-violet-700 dark:text-violet-300">
+          <mark key={i} className="rounded-[3px] bg-app/15 px-0.5 text-app">
             {seg.text}
           </mark>
         ) : (
@@ -56,12 +60,21 @@ const TABS: Array<{ value: Tab; label: string }> = [
   { value: "timeline", label: "Timeline" },
 ];
 const HEADING: Record<Exclude<Tab, "timeline">, string> = { all: "All events", scheduled: "Scheduled", overdue: "Overdue" };
+const EMPTY: Record<Exclude<Tab, "timeline">, string> = { all: "No events with these tags.", scheduled: "Nothing is scheduled.", overdue: "Nothing is overdue." };
 const PAGE_SIZE = 24;
 
+/** "Today", "Sat, 19 December", and the year once it is not this one. */
+function dayLabel(dayKey: string): string {
+  const day = parseISO(dayKey);
+  if (isToday(day)) return "Today";
+  if (isYesterday(day)) return "Yesterday";
+  return format(day, isThisYear(day) ? "EEE, d MMMM" : "EEE, d MMMM yyyy");
+}
+
 export default function EventsPage() {
-  const router = useRouter();
   const { events, isLoading } = useEvents();
   const aggregates = useThingAggregates();
+  const months = useThingMonths();
   useEventMaterializer();
 
   const [tab, setTab] = useState<Tab>("all");
@@ -73,13 +86,8 @@ export default function EventsPage() {
   // cards derive everything from the SQL aggregate, so don't load 500 rows here.
   const { occurrences } = useOccurrences({ limit: 500, enabled: tab === "timeline" });
 
-  // Navigate to the new event first (with a pre-generated id), then write it, so
-  // the list never flashes an empty card before the editor opens.
-  const addEvent = () => {
-    const id = uuidv4();
-    router.push(`/events/${id}`);
-    void createEvent({ id });
-  };
+  const [adding, setAdding] = useState(false);
+  const addEvent = () => setAdding(true);
   useNewItemParam(addEvent, !isLoading);
 
   // Distinct places from SQL (+ each event's default place) — no occurrence rows in JS.
@@ -153,7 +161,6 @@ export default function EventsPage() {
 
   const visibleCards = useMemo(() => filteredCards.slice(0, loadedCount), [filteredCards, loadedCount]);
   const hasMoreCards = visibleCards.length < filteredCards.length;
-  const cardsSentinelRef = useInfiniteScroll(() => setLoadedCount((n) => n + PAGE_SIZE), hasMoreCards);
 
   // Subject labels: only the visible cards on browse; all subjects (for name
   // search) on the timeline tab — so browse never resolves every subject's label.
@@ -233,178 +240,176 @@ export default function EventsPage() {
 
   if (isLoading) return <EventsLoadingSkeleton />;
 
+  // Something logged on a note or a bookmark is on this page too, so it is only
+  // empty when neither exists.
+  const isEmpty = events.length === 0 && aggregates.size === 0;
+
   return (
     <>
-      <AppHeader
-        app={eventsApp}
-        actions={
-          <button type="button" onClick={addEvent} className={cn(HEADER_ACTION_BASE, eventsApp.accent.hoverText)}>
-            <Plus className="h-4 w-4" />
-            New event
-          </button>
-        }
-      />
-
-      <div className="skeleton-settle-in mx-auto max-w-7xl px-[var(--app-gutter-x)] py-8 pb-40">
-        {events.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-4 py-24 text-center">
-            <div className="rounded-2xl bg-violet-500/10 p-3 dark:bg-violet-500/20">
-              <CalendarClock className="h-6 w-6 text-violet-600 dark:text-violet-400" />
-            </div>
-            <div className="space-y-1">
-              <p className="font-serif text-lg text-foreground">No events yet</p>
-              <p className="max-w-xs text-sm text-muted-foreground">
-                Track recurring things — when they happened, how often, and what&apos;s due. Log an occurrence any
-                time, and add a schedule when you want a reminder.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={addEvent}
-              className="inline-flex items-center gap-1.5 rounded-full bg-violet-600 px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 dark:bg-violet-500"
-            >
-              <Plus className="h-4 w-4" />
-              New event
-            </button>
-          </div>
-        ) : (
-          <>
+      <AppHeader app={eventsApp} mainAction={{ label: "New event", onClick: addEvent }}>
+        {isEmpty ? null : (
+          <div className="flex items-center gap-2">
             {/* One segmented control: thing filters + the timeline view. */}
-            <div className="mt-2 flex items-center justify-center sm:mt-4">
-              <div className="inline-flex gap-1 rounded-full border border-border/60 bg-card/50 p-1">
-                {TABS.map((t) => (
-                  <button
-                    key={t.value}
-                    type="button"
-                    onClick={() => setTab(t.value)}
-                    className={cn(
-                      "rounded-full px-3.5 py-1 text-xs font-medium transition-colors",
-                      tab === t.value ? "bg-violet-500/15 text-violet-700 dark:text-violet-300" : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-
-                {/* Inside the control, after a divider: tagging is another way to
-                    narrow the same list, not a separate toolbar. Hidden on the
-                    timeline, which lists occurrences rather than cards. */}
-                {tab !== "timeline" ? (
-                  <>
-                    <span aria-hidden className="mx-0.5 w-px shrink-0 self-stretch bg-border" />
-                    <TagFilterButton
-                      selectedTagIds={filterTagIds}
-                      onChange={setFilterTagIds}
-                      summary="tag"
-                      variant="inline"
-                      tagColor
-                    />
-                  </>
-                ) : null}
-              </div>
+            <div role="group" aria-label="Show" className="flex h-12 min-w-0 items-center rounded-full border border-border bg-popover p-1 max-sm:flex-1 sm:h-11">
+              {TABS.map((t) => (
+                <button
+                  key={t.value}
+                  type="button"
+                  aria-pressed={tab === t.value}
+                  onClick={() => setTab(t.value)}
+                  className={cn(
+                    // The pill is the control's inner height; the hit area is the whole control's.
+                    "relative h-full rounded-full px-2.5 font-heading text-[15px] leading-none font-semibold outline-none transition-colors after:absolute after:inset-x-0 after:-inset-y-1 focus-visible:ring-2 focus-visible:ring-ring max-sm:flex-auto sm:px-4",
+                    tab !== t.value
+                      ? "text-muted-foreground hover:text-foreground"
+                      : t.value === "overdue"
+                        ? "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300"
+                        : "bg-app text-on-app",
+                  )}
+                >
+                  {t.label}
+                </button>
+              ))}
             </div>
 
+            {/* Hidden on the timeline, which lists occurrences rather than cards. A
+                phone has no room for the tag's name, so there its colour stands in. */}
             {tab !== "timeline" ? (
+              <TagFilterButton
+                selectedTagIds={filterTagIds}
+                onChange={setFilterTagIds}
+                summary="tag"
+                tagColor
+                className="ml-auto max-sm:size-11 max-sm:px-0 max-sm:[&>span]:hidden"
+              />
+            ) : null}
+          </div>
+        )}
+      </AppHeader>
+
+      <div className="skeleton-settle-in mx-auto max-w-7xl px-[var(--app-gutter-x)] pt-5 pb-[calc(var(--mobile-bottom-fab-clearance)+1rem)] sm:pt-7 sm:pb-16">
+        {isEmpty ? (
+          <EmptyState
+            className="min-h-72"
+            action={
               <>
-                <CollectionHeading label={HEADING[tab]} count={filteredCards.length} className="mt-6 mb-6" />
-
-                {filteredCards.length === 0 ? (
-                  <p className="py-16 text-center text-sm text-muted-foreground">
-                    No {tab === "overdue" ? "overdue events" : tab === "scheduled" ? "scheduled events" : "events"} match.
-                  </p>
-                ) : null}
-
-                {/* content-visibility keeps off-screen cards from costing layout/paint. */}
-                <div className="columns-1 gap-5 md:columns-2 lg:columns-3">
-                  {visibleCards.map((c) => (
-                    <div key={c.key} className="mb-5 break-inside-avoid [content-visibility:auto] [contain-intrinsic-size:auto_220px]">
-                      {c.type === "event" ? (
-                        <EventCard event={c.event} aggregate={c.agg} placeSuggestions={placeSuggestions} tagIds={cardTags.get(c.event.id) ?? []} />
-                      ) : (
-                        <SubjectCard subjectId={c.subjectId} subjectKind={c.subjectKind} label={subjectLabels.get(c.subjectId) ?? ""} aggregate={c.agg} placeSuggestions={placeSuggestions} />
-                      )}
-                    </div>
-                  ))}
-                </div>
-
-                {hasMoreCards ? (
-                  <div ref={cardsSentinelRef} className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Loading more…
-                  </div>
-                ) : null}
+                <p className="max-w-sm bg-background px-3 py-1 text-sm text-muted-foreground">
+                  Track recurring things: when they happened, how often, and what&apos;s due. Log one any time, and add a
+                  schedule when you want a reminder.
+                </p>
+                <Button size="lg" onClick={addEvent}>
+                  <Plus />
+                  New event
+                </Button>
               </>
-            ) : (
-              <div className="mx-auto mt-6 max-w-2xl">
-                <div className="relative mb-6">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <input
-                    value={timelineQuery}
-                    onChange={(e) => setTimelineQuery(e.target.value)}
-                    placeholder="Filter by name, place, or note…"
-                    className="w-full rounded-xl border border-border bg-background py-2 pl-9 pr-3 text-sm outline-none placeholder:text-muted-foreground/70 focus-visible:border-primary/60"
-                  />
+            }
+          >
+            No events yet.
+          </EmptyState>
+        ) : tab !== "timeline" ? (
+          <>
+            <CollectionHeading label={HEADING[tab]} count={filteredCards.length} className="mb-3 sm:mb-4" />
+
+            {filteredCards.length === 0 ? (
+              <EmptyState
+                action={
+                  filterTagIds.length > 0 ? (
+                    <Button variant="outline" onClick={() => setFilterTagIds([])}>
+                      Clear tag filter
+                    </Button>
+                  ) : undefined
+                }
+              >
+                {filterTagIds.length > 0 ? EMPTY.all : EMPTY[tab]}
+              </EmptyState>
+            ) : null}
+
+            {/* content-visibility keeps off-screen cards from costing layout/paint. */}
+            <div className="columns-1 gap-[18px] md:columns-2 lg:columns-3">
+              {visibleCards.map((c) => (
+                <div key={c.key} className="mb-3 break-inside-avoid [content-visibility:auto] [contain-intrinsic-size:auto_160px] sm:mb-[18px]">
+                  {c.type === "event" ? (
+                    <EventCard event={c.event} aggregate={c.agg} months={months.get(c.event.subjectId ?? c.event.id) ?? NO_MONTHS} placeSuggestions={placeSuggestions} tagIds={cardTags.get(c.event.id) ?? []} />
+                  ) : (
+                    <SubjectCard subjectId={c.subjectId} subjectKind={c.subjectKind} label={subjectLabels.get(c.subjectId) ?? ""} aggregate={c.agg} months={months.get(c.subjectId) ?? NO_MONTHS} placeSuggestions={placeSuggestions} />
+                  )}
                 </div>
-                {timeline.length === 0 ? (
-                  <p className="py-12 text-center text-sm text-muted-foreground">No occurrences.</p>
-                ) : (
-                  <div className="space-y-6">
-                    {timeline.map(([dayKey, rows]) => (
-                      <div key={dayKey || "undated"}>
-                        <h3 className="mb-2 text-xs font-semibold text-muted-foreground">
-                          {dayKey ? (
-                            <Link href={`/day/${dayKey}`} className="transition-colors hover:text-foreground">
-                              {format(parseISO(dayKey), "PP")}
-                            </Link>
-                          ) : (
-                            "—"
-                          )}
-                        </h3>
-                        <ul className="space-y-1.5">
-                          {rows.map((o) => {
-                            const SubjectIcon = getApp(`${o.subjectKind}s`).icon;
-                            return (
-                            <li key={o.id} className="flex items-center gap-2 text-sm">
-                              {o.action ? <HL text={o.action} className="shrink-0 font-medium text-foreground" /> : null}
+              ))}
+            </div>
+
+            {hasMoreCards ? (
+              <LoadMoreSentinel loaded={visibleCards.length} busy={false} onLoadMore={() => setLoadedCount((n) => n + PAGE_SIZE)} />
+            ) : null}
+          </>
+        ) : (
+          <div className="mx-auto max-w-2xl">
+            <div className="relative mb-6">
+              <Search className="pointer-events-none absolute top-1/2 left-4 size-[18px] -translate-y-1/2 text-muted-foreground" aria-hidden />
+              <Input
+                type="search"
+                value={timelineQuery}
+                onChange={(e) => setTimelineQuery(e.target.value)}
+                placeholder="Filter by name, place, or note"
+                aria-label="Filter the timeline"
+                className="pl-11 max-sm:pl-11"
+              />
+            </div>
+            {timeline.length === 0 ? (
+              <EmptyState>{timelineQuery.trim() ? "Nothing matches that." : "Nothing logged yet."}</EmptyState>
+            ) : (
+              <ol>
+                {timeline.map(([dayKey, rows]) => (
+                  // The rail runs on past each day to meet the next one's dot.
+                  <li key={dayKey || "undated"} className="relative pb-6 pl-[26px] last:pb-0">
+                    <span aria-hidden className="absolute top-1.5 -bottom-1.5 left-[5px] w-0.5 bg-app-tint" />
+                    <span aria-hidden className="absolute top-1 left-0 size-3 rounded-full bg-app" />
+                    <h3 className="font-serif text-[15px] leading-tight font-semibold text-muted-foreground">
+                      {dayKey ? (
+                        <Link href={`/day/${dayKey}`} className="relative transition-colors after:absolute after:inset-x-0 after:-inset-y-3 hover:text-foreground">
+                          {dayLabel(dayKey)}
+                        </Link>
+                      ) : (
+                        "No date"
+                      )}
+                    </h3>
+                    <ul>
+                      {rows.map((o) => {
+                        const app = getApp(`${o.subjectKind}s`);
+                        return (
+                          <li key={o.id} className="mt-2.5 text-base">
+                            <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+                              {o.action ? <HL text={o.action} className="font-semibold text-foreground" /> : null}
                               <button
                                 type="button"
+                                data-app={app.id}
                                 onClick={() => dispatchOpenEntity(o.subjectKind, o.thingId)}
-                                className="inline-flex min-w-0 max-w-full items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
+                                className="relative inline-flex max-w-full min-w-0 items-center gap-1.5 text-left text-app after:absolute after:inset-x-0 after:-inset-y-2 hover:underline hover:underline-offset-4"
                               >
-                                <SubjectIcon className="h-3 w-3 shrink-0" style={{ color: refKindAccentVar(o.subjectKind) }} />
+                                <app.icon className="size-3.5 shrink-0" aria-hidden />
                                 <HL text={o.title} className="min-w-0 truncate" />
                               </button>
-                              {o.at ? <span className="shrink-0 text-xs text-muted-foreground/70">{formatRelativeTime(new Date(o.at))}</span> : null}
+                              {o.at ? <span className="text-[13px] text-muted-foreground">{formatRelativeTime(new Date(o.at))}</span> : null}
                               {o.place ? (
-                                <span className="inline-flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground">
-                                  <MapPin className="h-3 w-3" />
+                                <span className="inline-flex items-center gap-0.5 text-[13px] text-muted-foreground">
+                                  <MapPin className="size-3.5" aria-hidden />
                                   <HL text={o.place} />
                                 </span>
                               ) : null}
-                              {o.note ? <HL text={o.note} className="min-w-0 flex-1 truncate text-xs italic text-muted-foreground" /> : null}
-                            </li>
-                            );
-                          })}
-                        </ul>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+                            </div>
+                            {o.note ? <HL text={o.note} className="block font-serif text-[15px] text-muted-foreground italic" /> : null}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </li>
+                ))}
+              </ol>
             )}
-          </>
+          </div>
         )}
       </div>
 
-      <MobileBottomFabs
-        app={eventsApp}
-        centerContent={
-          <button type="button" onClick={addEvent} className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground">
-            <Plus className="h-4 w-4 text-violet-600 dark:text-violet-400" />
-            New event
-          </button>
-        }
-      />
+      <NewEventDialog open={adding} onOpenChange={setAdding} />
     </>
   );
 }

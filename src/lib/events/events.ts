@@ -275,6 +275,16 @@ export async function markLogged(id: string, key: string): Promise<void> {
   await writeEventContent(id, { ...current, lastLoggedKey: key });
 }
 
+/** Put the scheduler's own fields back, for an Undo of what it did since. */
+export async function restoreScheduleSlot(
+  id: string,
+  slot: Partial<Pick<EventContent, "lastTaskId" | "lastMaterializedKey" | "lastLoggedKey" | "active">>,
+): Promise<void> {
+  const current = await readEventContent(id);
+  if (!current) return;
+  await writeEventContent(id, { ...current, ...slot });
+}
+
 /**
  * Point the complete→log slot at a manually generated task (see
  * `generateTaskForEvent`). Unlike `markMaterialized` it never deactivates a
@@ -297,7 +307,8 @@ export async function deleteEvent(id: string): Promise<void> {
 // ─── Occurrences ─────────────────────────────────────────────────────────────
 
 export interface LogOccurrenceInput {
-  at?: string | Date;
+  /** When it happened: now if left out, no date at all if null. */
+  at?: string | Date | null;
   action?: string;
   place?: string;
   note?: string;
@@ -315,10 +326,12 @@ export async function logOccurrence(thingId: string, input: LogOccurrenceInput =
   const userId = await getCurrentUserId();
   const id = input.id ?? uuidv4();
   const nowIso = new Date().toISOString();
-  const at = input.at ? (input.at instanceof Date ? input.at.toISOString() : input.at) : nowIso;
+  const at = input.at instanceof Date ? input.at.toISOString() : input.at;
   const sortRank = await nextSortRank(pageId, OCCURRENCE_BLOCK_TYPE);
-  const content: OccurrenceContent = {
-    at,
+  const content: Omit<OccurrenceContent, "at"> & { at?: string } = {
+    // Left out when there is no date: SQLite's MIN skips a missing one, but would
+    // take an empty string for the first time the thing happened.
+    at: at === null ? undefined : at || nowIso,
     action: input.action?.trim() ?? "",
     place: input.place?.trim() ?? "",
     note: input.note?.trim() ?? "",
@@ -409,16 +422,6 @@ export function statsFromAggregate(
   now: Date = new Date(),
 ): ThingStats {
   return computeThingStats({ count: agg?.count ?? 0, firstAt: agg?.firstAt ?? null, lastAt: agg?.lastAt ?? null, cadenceDays }, now);
-}
-
-/** Compact human duration for a day count (cadence / gaps). Pure. */
-export function formatDays(days: number): string {
-  const rounded = Math.round(days);
-  if (rounded < 1) return "1d";
-  if (rounded < 14) return `${rounded}d`;
-  if (rounded < 60) return `${Math.round(days / 7)}w`;
-  if (rounded < 365) return `${Math.round(days / 30)}mo`;
-  return `${(days / 365).toFixed(1)}y`;
 }
 
 // ─── internals ───────────────────────────────────────────────────────────────

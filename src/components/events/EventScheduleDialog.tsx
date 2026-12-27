@@ -4,10 +4,14 @@ import { useState } from "react";
 import { format } from "date-fns";
 import { Bell, CalendarClock, CalendarOff, Calendar as CalendarIcon, ChevronDown, Flag, Link2, Power, Type } from "lucide-react";
 
+import { PILL, PILL_OFF, PILL_ON } from "@/components/events/EventLogNow";
+import { SectionLabel } from "@/components/shell/SectionLabel";
+import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/toast/ToastProvider";
 import { toggleActive, updateEvent, type EventItem, type EventPriority } from "@/lib/events/events";
 import type { EventSchedule } from "@/lib/events/schedule";
@@ -18,10 +22,12 @@ const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Frida
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const days31 = Array.from({ length: 31 }, (_, i) => i + 1);
 
-const ROW = "flex items-center gap-2.5 border-t border-border py-2.5 text-[13.5px]";
-const ICON = "h-[15px] w-[15px] shrink-0 text-muted-foreground/70";
-const MINI = "h-8 w-auto gap-1.5 rounded-lg border-border bg-transparent px-2.5 text-[13px]";
-const FIELD = "min-w-0 flex-1 bg-transparent text-[13.5px] text-foreground outline-none placeholder:text-muted-foreground/60";
+const ROW = "flex min-h-13 items-center gap-3 border-t border-border text-base sm:min-h-11 sm:text-sm";
+const ICON = "size-[18px] shrink-0 text-muted-foreground";
+const MINI = "gap-1.5 bg-field";
+const FIELD = "h-13 min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground sm:h-11";
+const NUMBER = "h-11 w-16 rounded-full border border-input bg-field text-center text-base tabular-nums text-foreground outline-none focus:border-app sm:h-8 sm:w-14 sm:text-sm";
+const PARAM = "flex flex-wrap items-center gap-2 pb-3 text-base text-muted-foreground sm:text-sm";
 
 type FreqValue = EventSchedule["freq"];
 const FREQS: Array<{ value: FreqValue; label: string }> = [
@@ -52,7 +58,7 @@ function freqSummary(s: EventSchedule | null): string {
 /**
  * The schedule builder for one event. Two calm sections — **Repeat** (frequency
  * + its parameter) and **Task** (what the generated task looks like: name, link,
- * lead time, priority, pause) — hairline-divided rows, one violet accent. Writes
+ * lead time, priority, pause) — hairline-divided rows. Writes
  * are immediate; removing a schedule raises an undo toast.
  */
 export function EventScheduleDialog({
@@ -116,75 +122,53 @@ export function EventScheduleDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={false} className="w-[22rem] max-w-[calc(100%-2rem)] gap-0 p-0">
-        <DialogTitle className="sr-only">Schedule</DialogTitle>
+      <DialogContent data-app="events" className="gap-3 sm:max-w-md">
+        <DialogTitle>Schedule</DialogTitle>
 
-        <div className="px-4 pb-1 pt-4">
-          <div className="text-xs font-semibold text-muted-foreground/70">Schedule</div>
-
+        <div>
           {/* Repeat: a calm summary line that expands to pills + one parameter. */}
-          <div>
-            <button
-              type="button"
-              onClick={() => setFreqOpen((v) => !v)}
-              aria-expanded={freqOpen}
-              className={cn(ROW, "w-full text-left")}
-            >
-              <CalendarClock className={ICON} />
-              <span className="min-w-0 flex-1">
-                Repeat <span className="text-muted-foreground">· {freqSummary(s)}</span>
-              </span>
-              <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground/70 transition-transform", freqOpen && "rotate-180")} />
-            </button>
+          <button type="button" onClick={() => setFreqOpen((v) => !v)} aria-expanded={freqOpen} className={cn(ROW, "w-full border-t-0 text-left")}>
+            <CalendarClock className={ICON} />
+            <span className="min-w-0 flex-1">
+              Repeat <span className="text-muted-foreground">· {freqSummary(s)}</span>
+            </span>
+            <ChevronDown className={cn("size-[18px] shrink-0 text-muted-foreground transition-transform", freqOpen && "rotate-180")} />
+          </button>
 
-            {freqOpen ? (
-              <div className="pb-1">
-                <div className="flex flex-wrap gap-1.5 pb-3 pt-0.5">
-                  {FREQS.map((f) => {
-                    const on = s?.freq === f.value;
-                    return (
-                      <button
-                        key={f.value}
-                        type="button"
-                        onClick={() => changeFreq(f.value)}
-                        aria-pressed={on}
-                        className={cn(
-                          "rounded-full border px-2.5 py-1 text-xs transition-colors",
-                          on
-                            ? "border-violet-500/35 bg-violet-500/15 text-violet-600 dark:text-violet-400"
-                            : "border-border text-muted-foreground hover:border-muted-foreground/30 hover:text-foreground",
-                        )}
-                      >
-                        {f.label}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {s ? <ParamControl schedule={s} onSave={save} /> : null}
-
-                {s ? (
-                  <div className="border-t border-border pt-2">
-                    <button
-                      type="button"
-                      onClick={removeSchedule}
-                      className="inline-flex items-center gap-1.5 text-xs text-muted-foreground/80 transition-colors hover:text-foreground"
-                    >
-                      <CalendarOff className="h-3.5 w-3.5" />
-                      Log only — records occurrences, no tasks
+          {freqOpen ? (
+            <div>
+              <div className="flex flex-wrap gap-1.5 pt-0.5 pb-3">
+                {FREQS.map((f) => {
+                  const on = s?.freq === f.value;
+                  return (
+                    <button key={f.value} type="button" onClick={() => changeFreq(f.value)} aria-pressed={on} className={cn(PILL, on ? PILL_ON : PILL_OFF)}>
+                      {f.label}
                     </button>
-                  </div>
-                ) : null}
+                  );
+                })}
               </div>
-            ) : null}
-          </div>
+
+              {s ? <ParamControl schedule={s} onSave={save} /> : null}
+
+              {s ? (
+                <button
+                  type="button"
+                  onClick={removeSchedule}
+                  className={cn(ROW, "w-full text-left text-muted-foreground transition-colors hover:text-foreground")}
+                >
+                  <CalendarOff className={ICON} />
+                  Remove schedule, keep the log
+                </button>
+              ) : null}
+            </div>
+          ) : null}
 
           {/* Task: what the generated task looks like — only once a schedule exists. */}
           {s ? (
             <>
-              <div className="mt-2 border-t border-border pt-3 text-xs font-semibold text-muted-foreground/70">Task</div>
+              <SectionLabel className="border-t border-border pt-4 pb-2">Task</SectionLabel>
 
-              <div className={ROW}>
+              <div className={cn(ROW, "border-t-0")}>
                 <Type className={ICON} />
                 <span className="shrink-0">Name</span>
                 <input
@@ -218,39 +202,36 @@ export function EventScheduleDialog({
                 />
               </div>
 
-              <div className={ROW}>
+              <label className={ROW}>
                 <Bell className={ICON} />
-                <span className="flex items-center gap-1.5">
-                  Create a task
-                  <input
-                    type="number"
-                    min={0}
-                    max={60}
-                    value={daysBefore}
-                    onChange={(e) => {
-                      setDaysBefore(e.target.value);
-                      void updateEvent(event.id, { daysBefore: clampDays(e.target.value) });
-                    }}
-                    aria-label="Days before due"
-                    className="h-7 w-12 rounded-lg border border-border bg-transparent text-center text-[13px] tabular-nums text-foreground outline-none focus:border-violet-500"
-                  />
-                  days before it&rsquo;s due
-                </span>
-              </div>
+                <span className="flex-1">Days before it&rsquo;s due</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={60}
+                  value={daysBefore}
+                  onChange={(e) => {
+                    setDaysBefore(e.target.value);
+                    void updateEvent(event.id, { daysBefore: clampDays(e.target.value) });
+                  }}
+                  aria-label="Days before due"
+                  className={NUMBER}
+                />
+              </label>
 
               <div className={ROW}>
                 <Flag className={ICON} />
-                <span>Priority</span>
+                <span className="flex-1">Priority</span>
                 <Select value={event.priority} onValueChange={(v) => void updateEvent(event.id, { priority: v as EventPriority })}>
-                  <SelectTrigger size="sm" className="ml-auto h-7 w-auto gap-1.5 border-0 bg-transparent px-1.5 text-[13px] capitalize shadow-none">
-                    <span className={cn("inline-block h-2.5 w-2.5 rounded-full", PRIORITY_COLORS[event.priority].bg)} />
+                  <SelectTrigger size="sm" aria-label="Priority" className={cn(MINI, "capitalize")}>
+                    <span className={cn("inline-block size-2.5 rounded-full", PRIORITY_COLORS[event.priority].bg)} />
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent align="end">
                     {PRIORITY_LEVELS.map((p) => (
                       <SelectItem key={p} value={p}>
                         <span className="flex items-center gap-2 capitalize">
-                          <span className={cn("inline-block h-2.5 w-2.5 rounded-full", PRIORITY_COLORS[p].bg)} />
+                          <span className={cn("inline-block size-2.5 rounded-full", PRIORITY_COLORS[p].bg)} />
                           {p}
                         </span>
                       </SelectItem>
@@ -261,42 +242,23 @@ export function EventScheduleDialog({
 
               <div className={ROW}>
                 <Power className={ICON} />
-                <span className="min-w-0 flex-1">{event.active ? "Scheduling active" : "Scheduling paused"}</span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={event.active}
+                <span className="min-w-0 flex-1">{event.active ? "Making tasks" : "Paused"}</span>
+                <Switch
+                  checked={event.active}
                   aria-label={event.active ? "Pause scheduling" : "Resume scheduling"}
-                  onClick={() => void toggleActive(event.id)}
-                  className={cn(
-                    "relative h-5 w-9 shrink-0 rounded-full border transition-colors",
-                    event.active ? "border-violet-500/35 bg-violet-500/15" : "border-border bg-muted",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "absolute top-0.5 h-3.5 w-3.5 rounded-full transition-all",
-                      event.active ? "left-[18px] bg-violet-500 dark:bg-violet-400" : "left-0.5 bg-muted-foreground/60",
-                    )}
-                  />
-                </button>
+                  onCheckedChange={() => void toggleActive(event.id)}
+                />
               </div>
             </>
           ) : null}
         </div>
 
-        <div className="flex items-center gap-2.5 border-t border-border px-4 py-3">
-          <span className="text-[11.5px] text-muted-foreground/70">
-            {s ? "Creates a task each cycle · saves as you go" : "Log only — records occurrences, no tasks"}
-          </span>
-          <button
-            type="button"
-            onClick={() => onOpenChange(false)}
-            className="ml-auto rounded-[10px] bg-violet-600 px-4 py-1.5 text-[13.5px] font-semibold text-white transition-opacity hover:opacity-90 dark:bg-violet-500"
-          >
-            Done
-          </button>
-        </div>
+        <p className="text-[13px] text-muted-foreground">
+          {s ? "Makes a task each time round. Saves as you go." : "No schedule yet: it only keeps a log and makes no tasks."}
+        </p>
+        <DialogFooter>
+          <Button onClick={() => onOpenChange(false)}>Done</Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -304,10 +266,9 @@ export function EventScheduleDialog({
 
 /** The single parameter control for the active frequency. */
 function ParamControl({ schedule: s, onSave }: { schedule: EventSchedule; onSave: (next: EventSchedule) => void }) {
-  const wrap = "flex flex-wrap items-center gap-2 pb-3 text-[13px] text-muted-foreground";
   if (s.freq === "interval") {
     return (
-      <div className={wrap}>
+      <div className={PARAM}>
         every
         <input
           type="number"
@@ -316,7 +277,7 @@ function ParamControl({ schedule: s, onSave }: { schedule: EventSchedule; onSave
           value={s.days}
           onChange={(e) => onSave({ freq: "interval", days: Math.max(1, Math.min(365, Math.floor(Number(e.target.value)) || 1)) })}
           aria-label="Interval in days"
-          className="h-8 w-14 rounded-lg border border-border bg-transparent text-center text-[13px] tabular-nums text-foreground outline-none focus:border-violet-500"
+          className={NUMBER}
         />
         days
       </div>
@@ -324,10 +285,10 @@ function ParamControl({ schedule: s, onSave }: { schedule: EventSchedule; onSave
   }
   if (s.freq === "weekly") {
     return (
-      <div className={wrap}>
+      <div className={PARAM}>
         on
         <Select value={String(s.weekday)} onValueChange={(v) => onSave({ freq: "weekly", weekday: Number(v) })}>
-          <SelectTrigger size="sm" className={MINI}>
+          <SelectTrigger size="sm" aria-label="Weekday" className={MINI}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -343,10 +304,10 @@ function ParamControl({ schedule: s, onSave }: { schedule: EventSchedule; onSave
   }
   if (s.freq === "monthly") {
     return (
-      <div className={wrap}>
+      <div className={PARAM}>
         on day
         <Select value={String(s.day)} onValueChange={(v) => onSave({ freq: "monthly", day: Number(v) })}>
-          <SelectTrigger size="sm" className={MINI}>
+          <SelectTrigger size="sm" aria-label="Day of the month" className={MINI}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -362,10 +323,10 @@ function ParamControl({ schedule: s, onSave }: { schedule: EventSchedule; onSave
   }
   if (s.freq === "yearly") {
     return (
-      <div className={wrap}>
+      <div className={PARAM}>
         on
         <Select value={String(s.month)} onValueChange={(v) => onSave({ freq: "yearly", month: Number(v), day: s.day })}>
-          <SelectTrigger size="sm" className={MINI}>
+          <SelectTrigger size="sm" aria-label="Month" className={MINI}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -377,7 +338,7 @@ function ParamControl({ schedule: s, onSave }: { schedule: EventSchedule; onSave
           </SelectContent>
         </Select>
         <Select value={String(s.day)} onValueChange={(v) => onSave({ freq: "yearly", month: s.month, day: Number(v) })}>
-          <SelectTrigger size="sm" className={MINI}>
+          <SelectTrigger size="sm" aria-label="Day of the month" className={MINI}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -397,11 +358,11 @@ function ParamControl({ schedule: s, onSave }: { schedule: EventSchedule; onSave
 function OnceDate({ date, onPick }: { date: string; onPick: (date: string) => void }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="flex items-center gap-2 pb-3 text-[13px] text-muted-foreground">
+    <div className={PARAM}>
       on
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-[13px] text-foreground">
-          <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground" />
+        <PopoverTrigger className="inline-flex h-11 items-center gap-2 rounded-full border border-input bg-field px-4 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:px-3">
+          <CalendarIcon className="size-4 text-muted-foreground" />
           {format(new Date(`${date}T00:00:00`), "PP")}
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0" align="start">

@@ -2,36 +2,40 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { format } from "date-fns";
-import { MapPin, Pencil, Trash2 } from "lucide-react";
+import { format, isToday, isYesterday } from "date-fns";
+import { Ellipsis, MapPin, Pencil, Trash2 } from "lucide-react";
 
 import { EventEditDialog } from "@/components/events/EventLogNow";
+import { EmptyState } from "@/components/shell/EmptyState";
+import { useToast } from "@/components/toast/ToastProvider";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useOccurrences } from "@/hooks/use-events";
-import { deleteOccurrence, type Occurrence } from "@/lib/events/events";
-import { cn, formatRelativeTime } from "@/lib/shared/utils";
+import { deleteOccurrence, logOccurrence, type Occurrence } from "@/lib/events/events";
+import { formatRelativeTime } from "@/lib/shared/utils";
 import { localDateKey } from "@/lib/tracker/day-keys";
 
-const SOURCE_LABEL: Record<Occurrence["source"], string> = { manual: "logged", task: "task", schedule: "scheduled" };
+const SOURCE_LABEL: Record<Exclude<Occurrence["source"], "manual">, { label: string; title: string }> = {
+  task: { label: "Task", title: "Logged when a linked task was completed" },
+  schedule: { label: "Scheduled", title: "Logged by the schedule" },
+};
 
-const iconBtnClass = (danger?: boolean) =>
-  cn(
-    "grid h-7 w-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent",
-    danger ? "hover:bg-destructive/10 hover:text-destructive" : "hover:text-foreground",
-  );
+const ROW_BTN =
+  "size-8 place-items-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
 /**
  * The full occurrence log for one event: newest first, grouped by month, each
- * row editable via a centered dialog (date / time / place / note) or deletable.
+ * row editable via the Compose dialog (date / time / place / note) or deletable.
  * This is the recall surface the card never had — every occurrence is addressable.
  */
 export function OccurrenceLog({ subjectId, placeSuggestions = [] }: { subjectId: string; placeSuggestions?: string[] }) {
   const { occurrences, isLoading } = useOccurrences({ thingId: subjectId, limit: 400 });
+  const { toast } = useToast();
   const [editing, setEditing] = useState<string | null>(null);
 
   const groups = useMemo(() => {
     const map = new Map<string, Occurrence[]>();
     for (const o of occurrences) {
-      const key = o.at ? format(new Date(o.at), "MMMM yyyy") : "Undated";
+      const key = o.at ? format(new Date(o.at), "MMMM yyyy") : "No date";
       const arr = map.get(key) ?? [];
       arr.push(o);
       map.set(key, arr);
@@ -41,22 +45,29 @@ export function OccurrenceLog({ subjectId, placeSuggestions = [] }: { subjectId:
 
   const editingOcc = editing ? occurrences.find((o) => o.id === editing) ?? null : null;
 
+  // An entry is one tap from gone on a phone, so it comes back the same way
+  // everything else does. The same id, so it is the same entry again.
+  const remove = (o: Occurrence) => {
+    void deleteOccurrence(o.id);
+    toast({
+      message: "Entry deleted",
+      actionLabel: "Undo",
+      onAction: () => void logOccurrence(o.subjectId, { id: o.id, at: o.at || null, action: o.action, place: o.place, note: o.note, source: o.source, subjectKind: o.subjectKind }),
+    });
+  };
+
   if (isLoading) return null;
-  if (occurrences.length === 0) {
-    return <p className="rounded-xl border border-dashed border-border/60 py-8 text-center text-sm text-muted-foreground/70">No occurrences yet.</p>;
-  }
+  if (occurrences.length === 0) return <EmptyState>Nothing logged yet.</EmptyState>;
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border/65">
+    <div>
       {groups.map(([month, rows]) => (
-        <div key={month}>
-          <div className="border-b border-border/50 bg-muted/40 px-4 py-1.5 text-xs font-semibold text-muted-foreground">
-            {month}
-          </div>
+        <section key={month} className="mb-4 last:mb-0">
+          <h3 className="pb-1.5 text-[13px] text-muted-foreground">{month}</h3>
           {rows.map((o) => (
-            <OccurrenceRow key={o.id} occurrence={o} onEdit={() => setEditing(o.id)} />
+            <OccurrenceRow key={o.id} occurrence={o} onEdit={() => setEditing(o.id)} onDelete={() => remove(o)} />
           ))}
-        </div>
+        </section>
       ))}
 
       <EventEditDialog
@@ -71,47 +82,71 @@ export function OccurrenceLog({ subjectId, placeSuggestions = [] }: { subjectId:
   );
 }
 
-function OccurrenceRow({ occurrence: o, onEdit }: { occurrence: Occurrence; onEdit: () => void }) {
+function OccurrenceRow({ occurrence: o, onEdit, onDelete }: { occurrence: Occurrence; onEdit: () => void; onDelete: () => void }) {
   const at = o.at ? new Date(o.at) : null;
+  const source = o.source === "manual" ? null : SOURCE_LABEL[o.source];
   return (
-    <div className="group flex items-center gap-3 border-b border-border/40 px-4 py-2.5 last:border-b-0 hover:bg-muted/30">
+    <div className="group flex items-start gap-3 border-t border-border py-1">
       {/* The date opens that whole day — every app's record of it, not just this log. */}
       {at ? (
         <Link
           href={`/day/${localDateKey(at)}`}
           title={`Open ${format(at, "d MMMM yyyy")}`}
-          className="w-24 shrink-0 text-sm font-medium tabular-nums text-foreground transition-colors hover:text-violet-600 dark:hover:text-violet-400"
+          className="flex min-h-11 w-[74px] shrink-0 items-center font-serif text-[15px] text-muted-foreground transition-colors hover:text-app"
         >
-          {format(at, "PP")}
+          {isToday(at) ? "Today" : isYesterday(at) ? "Yesterday" : format(at, "d MMM")}
         </Link>
       ) : (
-        <span className="w-24 shrink-0 text-sm font-medium tabular-nums text-muted-foreground">—</span>
+        <span className="flex min-h-11 w-[74px] shrink-0 items-center font-serif text-[15px] text-muted-foreground">No date</span>
       )}
-      {o.action ? <span className="shrink-0 text-sm font-medium text-foreground">{o.action}</span> : null}
-      {at ? <span className="shrink-0 text-xs text-muted-foreground/60">{formatRelativeTime(at)}</span> : null}
-      {o.place ? (
-        <span className="inline-flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground">
-          <MapPin className="h-3 w-3" />
-          {o.place}
-        </span>
-      ) : null}
-      {o.note ? <span className="min-w-0 flex-1 truncate text-xs italic text-muted-foreground">{o.note}</span> : <span className="flex-1" />}
-      {o.source !== "manual" ? (
-        <span
-          className="shrink-0 rounded-full border border-violet-500/30 px-2 py-0.5 text-[11px] text-violet-600 dark:text-violet-400"
-          title={o.source === "task" ? "Auto-logged when a linked task was completed" : "Auto-logged by the schedule"}
-        >
-          {SOURCE_LABEL[o.source]}
-        </span>
-      ) : null}
-      <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
-        <button type="button" aria-label="Edit" title="Edit" onClick={onEdit} className={iconBtnClass()}>
-          <Pencil className="h-3.5 w-3.5" />
+
+      <div className="min-w-0 flex-1 py-[11px] text-[15px] leading-[1.45]">
+        <p className="break-words">
+          {o.action ? <span className="font-medium">{o.action}</span> : null}
+          {o.action && o.note ? ", " : null}
+          {o.note ? <span className={o.action ? "text-muted-foreground" : undefined}>{o.note}</span> : null}
+          {!o.action && !o.note ? <span className="text-muted-foreground">{at ? format(at, "p") : "Logged"}</span> : null}
+        </p>
+        <p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-muted-foreground">
+          {at ? <span>{formatRelativeTime(at)}</span> : null}
+          {o.place ? (
+            <span className="inline-flex items-center gap-0.5">
+              <MapPin className="size-3.5" aria-hidden />
+              {o.place}
+            </span>
+          ) : null}
+          {source ? (
+            <span className="rounded-full bg-app-tint px-2 py-0.5 text-xs text-app" title={source.title}>
+              {source.label}
+            </span>
+          ) : null}
+        </p>
+      </div>
+
+      {/* A phone has no hover to reveal these with, so it gets one menu instead. */}
+      <div className="flex h-11 shrink-0 items-center opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 max-sm:hidden pointer-coarse:opacity-100">
+        <button type="button" aria-label="Edit" title="Edit" onClick={onEdit} className={`grid ${ROW_BTN}`}>
+          <Pencil className="size-4" />
         </button>
-        <button type="button" aria-label="Delete" title="Delete" onClick={() => void deleteOccurrence(o.id)} className={iconBtnClass(true)}>
-          <Trash2 className="h-3.5 w-3.5" />
+        <button type="button" aria-label="Delete" title="Delete" onClick={onDelete} className={`grid ${ROW_BTN} hover:bg-destructive/10 hover:text-destructive`}>
+          <Trash2 className="size-4" />
         </button>
       </div>
+      <DropdownMenu>
+        <DropdownMenuTrigger aria-label="Entry actions" className="-mr-2.5 grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden">
+          <Ellipsis className="size-[18px]" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-40">
+          <DropdownMenuItem onClick={onEdit}>
+            <Pencil />
+            Edit
+          </DropdownMenuItem>
+          <DropdownMenuItem variant="destructive" onClick={onDelete}>
+            <Trash2 />
+            Delete
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }

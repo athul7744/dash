@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { format, isToday, isYesterday, subDays } from "date-fns";
 import { Check, ChevronDown, Clock, MapPin, Plus, StickyNote } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -32,47 +33,27 @@ interface LogProps {
   placeSuggestions?: string[];
   /**
    * Trigger shape:
-   *  - "reveal" (default) — 32px stopwatch, reveals "Log" on hover (spacious rows).
-   *  - "icon"   — fixed 32px icon button, matches sibling card actions exactly.
-   *  - "label"  — stopwatch + "Log" always shown (FAB / notes rail).
+   *  - "icon" (default) — a round icon button, matching a card's other actions.
+   *  - "tint" — a tinted "Log" pill, for the events list where logging is the point.
+   *  - "main" — the screen's filled button: large where it floats on a phone,
+   *    header-sized on a desktop.
    */
-  variant?: "reveal" | "icon" | "label";
+  variant?: "icon" | "tint" | "main";
+  /** Accessible name, when the subject is worth naming ("Log Haircut"). */
+  label?: string;
   /**
    * Compose opens as a lightweight Popover only when this trigger lives in a
-   * card AND the viewport is desktop; otherwise (mobile, or on a page like the
-   * detail view) it opens as a centered Dialog, matching how pages log.
+   * card AND the viewport is desktop; otherwise it opens as a Dialog, which is a
+   * sheet on a phone.
    */
   inCard?: boolean;
 }
 
-function TriggerInner({ variant }: { variant: NonNullable<LogProps["variant"]> }) {
-  return (
-    <>
-      <StopwatchIcon className="h-4 w-4 shrink-0" />
-      {variant !== "icon" ? (
-        <span
-          className={cn(
-            "whitespace-nowrap font-medium",
-            variant === "label" ? "text-sm" : "max-w-0 overflow-hidden text-xs opacity-0 transition-all group-hover:ml-1.5 group-hover:max-w-[36px] group-hover:opacity-100",
-          )}
-        >
-          Log
-        </span>
-      ) : null}
-    </>
-  );
-}
-
-function triggerClass(variant: NonNullable<LogProps["variant"]>) {
-  return cn(
-    "group inline-flex items-center justify-center rounded-full outline-none transition-all focus-visible:ring-1 focus-visible:ring-ring",
-    variant === "label"
-      ? "gap-1.5 text-sm font-medium text-foreground"
-      : variant === "icon"
-        ? "h-8 w-8 text-muted-foreground hover:bg-accent hover:text-violet-600 dark:hover:text-violet-400"
-        : "h-8 px-2 text-muted-foreground hover:bg-accent hover:text-violet-600 dark:hover:text-violet-400",
-  );
-}
+const TRIGGER_CLASS: Record<NonNullable<LogProps["variant"]>, string> = {
+  icon: "size-8 text-muted-foreground hover:bg-accent hover:text-app max-sm:size-11",
+  tint: "h-11 gap-1.5 bg-app-tint px-3.5 font-heading text-[15px] font-bold text-app hover:bg-app/20 sm:h-10",
+  main: "h-12 gap-2 bg-app pr-5 pl-4 font-heading text-base font-bold text-on-app shadow-lg hover:bg-app/85 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:h-10 sm:gap-1.5 sm:pr-4 sm:pl-3 sm:text-[15px] sm:shadow-none sm:max-lg:w-10 sm:max-lg:p-0",
+};
 
 /**
  * The single, quiet way to log an occurrence — a small stopwatch trigger that
@@ -81,11 +62,30 @@ function triggerClass(variant: NonNullable<LogProps["variant"]>) {
  * and keeps place/note optional. On a card on desktop it opens as a Popover
  * anchored to the trigger; everywhere else (mobile, or on a page) as a Dialog.
  */
-export function EventLogNow({ subjectId, subjectKind = "event", defaultPlace = "", placeSuggestions = [], variant = "reveal", inCard = false }: LogProps) {
+export function EventLogNow({ subjectId, subjectKind = "event", defaultPlace = "", placeSuggestions = [], variant = "icon", label, inCard = false }: LogProps) {
   const [open, setOpen] = useState(false);
   const [seq, setSeq] = useState(0);
   const isDesktop = useMediaQuery("(min-width: 640px)");
   const asPopover = inCard && isDesktop;
+
+  const name = label ?? (variant === "main" ? "Log now" : "Log an event");
+  // Logging is always the Events app's action, so it keeps that accent on a
+  // bookmark or a quote.
+  const trigger = {
+    "aria-label": name,
+    title: name,
+    "data-app": "events",
+    className: cn(
+      "inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+      TRIGGER_CLASS[variant],
+    ),
+    children: (
+      <>
+        <StopwatchIcon className={cn("shrink-0", variant === "main" ? "size-5 sm:size-[18px]" : "size-4")} />
+        {variant === "tint" ? "Log" : variant === "main" ? <span className="sm:max-lg:sr-only">Log now</span> : null}
+      </>
+    ),
+  };
 
   if (asPopover) {
     return (
@@ -96,15 +96,12 @@ export function EventLogNow({ subjectId, subjectKind = "event", defaultPlace = "
           if (next) setSeq((n) => n + 1); // fresh Compose state each open
         }}
       >
-        <PopoverTrigger aria-label="Log an event" title="Log an event" className={triggerClass(variant)}>
-          <TriggerInner variant={variant} />
-        </PopoverTrigger>
-        <PopoverContent align="start" className="w-80 p-0">
+        <PopoverTrigger {...trigger} />
+        <PopoverContent data-app="events" align="end" className="w-80 gap-0 p-4">
+          <h2 className="app-dot font-heading text-xl leading-tight font-bold tracking-tight">New entry</h2>
           <ComposeForm
             key={seq}
-            title="New entry"
             submitLabel="Log"
-            footerLabel="logs to this timeline"
             initial={{ place: defaultPlace }}
             placeSuggestions={placeSuggestions}
             onSubmit={({ action, at, place, note }) =>
@@ -119,9 +116,7 @@ export function EventLogNow({ subjectId, subjectKind = "event", defaultPlace = "
 
   return (
     <>
-      <button type="button" aria-label="Log an event" title="Log an event" className={triggerClass(variant)} onClick={() => setOpen(true)}>
-        <TriggerInner variant={variant} />
-      </button>
+      <button type="button" {...trigger} onClick={() => setOpen(true)} />
       <EventComposeDialog
         subjectId={subjectId}
         subjectKind={subjectKind}
@@ -145,16 +140,14 @@ export function EventComposeDialog({
   placeSuggestions = [],
   open,
   onOpenChange,
-}: LogProps & { open: boolean; onOpenChange: (open: boolean) => void }) {
+}: Omit<LogProps, "variant" | "label" | "inCard"> & { open: boolean; onOpenChange: (open: boolean) => void }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={false} className="w-80 max-w-[calc(100%-2rem)] gap-0 p-0">
-        <DialogTitle className="sr-only">Log an event</DialogTitle>
+      <DialogContent data-app="events" className="gap-1">
+        <DialogTitle>New entry</DialogTitle>
         {open ? (
           <ComposeForm
-            title="New entry"
             submitLabel="Log"
-            footerLabel="logs to this timeline"
             initial={{ place: defaultPlace }}
             placeSuggestions={placeSuggestions}
             onSubmit={({ action, at, place, note }) =>
@@ -168,7 +161,7 @@ export function EventComposeDialog({
   );
 }
 
-/** Edit an existing occurrence in the same centered Compose dialog as "add". */
+/** Edit an existing occurrence in the same Compose dialog as "add". */
 export function EventEditDialog({
   occurrence,
   placeSuggestions = [],
@@ -182,11 +175,10 @@ export function EventEditDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={false} className="w-80 max-w-[calc(100%-2rem)] gap-0 p-0">
-        <DialogTitle className="sr-only">Edit entry</DialogTitle>
+      <DialogContent data-app="events" className="gap-1">
+        <DialogTitle>Edit entry</DialogTitle>
         {open && occurrence ? (
           <ComposeForm
-            title="Edit entry"
             submitLabel="Save"
             submitIcon={Check}
             initial={{
@@ -198,7 +190,7 @@ export function EventEditDialog({
             placeSuggestions={placeSuggestions}
             onSubmit={({ action, at, place, note }) =>
               void updateOccurrence(occurrence.id, {
-                at: at.toISOString(),
+                at: at?.toISOString(),
                 action: action.trim(),
                 place: place.trim(),
                 note: note.trim(),
@@ -212,26 +204,33 @@ export function EventEditDialog({
   );
 }
 
-type Rel = "now" | "morning" | "yesterday" | "lastweek" | null;
+/** One line of the form: an icon, then its control, under a hairline. */
+const ROW = "flex min-h-13 items-center gap-3 border-t border-border sm:min-h-11";
+const ROW_ICON = "size-[18px] shrink-0 text-muted-foreground";
+const ROW_INPUT = "h-13 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground sm:h-11 sm:text-sm";
+/** A choice among a few, on the sheet itself. */
+export const PILL = "inline-flex h-11 shrink-0 items-center rounded-full px-4 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:px-3";
+export const PILL_ON = "bg-app text-on-app";
+export const PILL_OFF = "bg-muted text-muted-foreground hover:text-foreground";
+const TIME_INPUT = "h-11 w-9 bg-transparent text-center text-base tabular-nums outline-none focus:rounded-lg focus:bg-accent sm:h-8 sm:w-7 sm:text-sm";
+
+/** `none` is an entry with no date, until one is picked. */
+type Rel = "now" | "morning" | "yesterday" | "lastweek" | "none" | null;
 
 /** Compose: action-first, date + time editable, place/note optional. Shared by add + edit. */
 function ComposeForm({
   initial,
   placeSuggestions,
-  title,
   submitLabel,
   submitIcon: SubmitIcon = Plus,
-  footerLabel,
   onSubmit,
   onDone,
 }: {
   initial?: { action?: string; at?: Date | null; place?: string; note?: string };
   placeSuggestions: string[];
-  title: string;
   submitLabel: string;
   submitIcon?: React.ElementType;
-  footerLabel?: string;
-  onSubmit: (v: { action: string; at: Date; place: string; note: string }) => void;
+  onSubmit: (v: { action: string; at: Date | null; place: string; note: string }) => void;
   onDone: () => void;
 }) {
   const seed = initial?.at ?? new Date();
@@ -242,7 +241,7 @@ function ComposeForm({
   const [place, setPlace] = useState(initial?.place ?? "");
   const [note, setNote] = useState(initial?.note ?? "");
   const [whenOpen, setWhenOpen] = useState(false);
-  const [rel, setRel] = useState<Rel>(initial?.at ? null : "now");
+  const [rel, setRel] = useState<Rel>(initial?.at ? null : initial?.at === null ? "none" : "now");
   const placeListId = useId();
 
   const combined = new Date(date.getFullYear(), date.getMonth(), date.getDate(), hours, minutes);
@@ -318,11 +317,11 @@ function ComposeForm({
   };
 
   const submit = () => {
-    onSubmit({ action, at: combined, place, note });
+    onSubmit({ action, at: rel === "none" ? null : combined, place, note });
     onDone();
   };
 
-  const CHIPS: { rel: Exclude<Rel, null>; label: string }[] = [
+  const CHIPS: { rel: Exclude<Rel, "none" | null>; label: string }[] = [
     { rel: "now", label: "Now" },
     { rel: "morning", label: "This morning" },
     { rel: "yesterday", label: "Yesterday" },
@@ -331,143 +330,125 @@ function ComposeForm({
 
   return (
     <div>
-      <div className="px-4 pb-3 pt-4">
-        <div className="text-xs font-semibold text-muted-foreground/70">{title}</div>
+      <div className="py-3">
+        <ActionInput value={action} onChange={setAction} variant="plain" placeholder="What happened?" autoFocus />
+      </div>
 
-        <div className="py-2.5">
-          <ActionInput value={action} onChange={setAction} variant="plain" placeholder="What happened?" autoFocus />
-        </div>
+      {/* When: a calm summary line that expands to calendar + time + quick chips. */}
+      <button type="button" onClick={() => setWhenOpen((v) => !v)} aria-expanded={whenOpen} className={cn(ROW, "w-full text-left")}>
+        <Clock className={ROW_ICON} />
+        <span className="flex-1 text-base sm:text-sm">
+          {rel === "none" ? "No date" : (
+            <>
+              {dayLabel}
+              <span className="text-muted-foreground"> · {format(combined, "p")}</span>
+            </>
+          )}
+        </span>
+        <ChevronDown className={cn("size-[18px] text-muted-foreground transition-transform", whenOpen && "rotate-180")} />
+      </button>
 
-        {/* When: a calm summary line that expands to calendar + time + quick chips. */}
-        <button
-          type="button"
-          onClick={() => setWhenOpen((v) => !v)}
-          aria-expanded={whenOpen}
-          className="flex w-full items-center gap-2.5 border-t border-border py-2.5 text-left"
-        >
-          <Clock className="h-[15px] w-[15px] shrink-0 text-muted-foreground/70" />
-          <span className="flex-1 text-[13.5px]">
-            {dayLabel}
-            <span className="text-muted-foreground"> · {format(combined, "p")}</span>
-          </span>
-          <ChevronDown className={cn("h-4 w-4 text-muted-foreground/70 transition-transform", whenOpen && "rotate-180")} />
-        </button>
-
-        {whenOpen ? (
-          <div className="pb-1 pt-0.5">
-            <div className="mb-3 flex flex-wrap gap-1.5">
-              {CHIPS.map((c) => (
-                <button
-                  key={c.rel}
-                  type="button"
-                  onClick={() => applyRel(c.rel)}
-                  aria-pressed={rel === c.rel}
-                  className={cn(
-                    "rounded-full border px-2.5 py-1 text-xs transition-colors",
-                    rel === c.rel
-                      ? "border-violet-500/35 bg-violet-500/15 text-violet-600 dark:text-violet-400"
-                      : "border-border text-muted-foreground hover:border-muted-foreground/30 hover:text-foreground",
-                  )}
-                >
-                  {c.label}
-                </button>
-              ))}
-            </div>
-
-            <Calendar
-              mode="single"
-              selected={combined}
-              onSelect={(d) => {
-                if (d) {
-                  setDate(d);
-                  setRel(null);
-                }
-              }}
-            />
-
-            <div className="mt-2 flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground/70">
-                <Clock className="h-3.5 w-3.5" /> Time
-              </span>
-              <div className="ml-auto inline-flex items-center gap-0.5 rounded-lg border border-border px-1.5 py-1">
-                <input
-                  value={hourDraft ?? String(h12).padStart(2, "0")}
-                  onChange={(e) => editHour(e.target.value)}
-                  onFocus={(e) => e.target.select()}
-                  onBlur={commitHour}
-                  onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
-                  inputMode="numeric"
-                  maxLength={2}
-                  aria-label="Hour"
-                  className="w-6 bg-transparent text-center text-[13px] tabular-nums outline-none focus:rounded focus:bg-accent"
-                />
-                <span className="text-muted-foreground/70">:</span>
-                <input
-                  value={minDraft ?? String(minutes).padStart(2, "0")}
-                  onChange={(e) => editMin(e.target.value)}
-                  onFocus={(e) => e.target.select()}
-                  onBlur={commitMin}
-                  onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
-                  inputMode="numeric"
-                  maxLength={2}
-                  aria-label="Minute"
-                  className="w-6 bg-transparent text-center text-[13px] tabular-nums outline-none focus:rounded focus:bg-accent"
-                />
-                <div className="ml-1 inline-flex overflow-hidden rounded-full border border-border">
-                  {(["AM", "PM"] as const).map((ap) => (
-                    <button
-                      key={ap}
-                      type="button"
-                      onClick={() => setAmPm(ap)}
-                      aria-pressed={ampm === ap}
-                      className={cn("px-2 py-0.5 text-[11px] font-semibold", ampm === ap ? "bg-violet-500/15 text-violet-600 dark:text-violet-400" : "text-muted-foreground")}
-                    >
-                      {ap}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        ) : null}
-
-        <div className="flex items-center gap-2.5 border-t border-border py-2">
-          <MapPin className="h-[15px] w-[15px] shrink-0 text-muted-foreground/70" />
-          <input
-            value={place}
-            onChange={(e) => setPlace(e.target.value)}
-            list={placeListId}
-            placeholder="Where? (optional)"
-            className="flex-1 bg-transparent text-[13.5px] outline-none placeholder:text-muted-foreground/60"
-          />
-          <datalist id={placeListId}>
-            {placeSuggestions.map((p) => (
-              <option key={p} value={p} />
+      {whenOpen ? (
+        <div className="pb-3">
+          <div className="mb-2 flex flex-wrap gap-1.5">
+            {CHIPS.map((c) => (
+              <button
+                key={c.rel}
+                type="button"
+                onClick={() => applyRel(c.rel)}
+                aria-pressed={rel === c.rel}
+                className={cn(PILL, rel === c.rel ? PILL_ON : PILL_OFF)}
+              >
+                {c.label}
+              </button>
             ))}
-          </datalist>
-        </div>
+          </div>
 
-        <div className="flex items-center gap-2.5 border-t border-border py-2">
-          <StickyNote className="h-[15px] w-[15px] shrink-0 text-muted-foreground/70" />
-          <input
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="Note (optional)"
-            className="flex-1 bg-transparent text-[13.5px] outline-none placeholder:text-muted-foreground/60"
+          <Calendar
+            mode="single"
+            className="mx-auto bg-transparent px-0"
+            selected={combined}
+            onSelect={(d) => {
+              if (d) {
+                setDate(d);
+                setRel(null);
+              }
+            }}
           />
+
+          <div className="mt-1 flex items-center gap-2">
+            <span className="text-sm text-muted-foreground">Time</span>
+            <div className="ml-auto inline-flex items-center rounded-full border border-input bg-field px-2">
+              <input
+                value={hourDraft ?? String(h12).padStart(2, "0")}
+                onChange={(e) => editHour(e.target.value)}
+                onFocus={(e) => e.target.select()}
+                onBlur={commitHour}
+                onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+                inputMode="numeric"
+                maxLength={2}
+                aria-label="Hour"
+                className={TIME_INPUT}
+              />
+              <span className="text-muted-foreground">:</span>
+              <input
+                value={minDraft ?? String(minutes).padStart(2, "0")}
+                onChange={(e) => editMin(e.target.value)}
+                onFocus={(e) => e.target.select()}
+                onBlur={commitMin}
+                onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+                inputMode="numeric"
+                maxLength={2}
+                aria-label="Minute"
+                className={TIME_INPUT}
+              />
+            </div>
+            {(["AM", "PM"] as const).map((ap) => (
+              <button
+                key={ap}
+                type="button"
+                onClick={() => setAmPm(ap)}
+                aria-pressed={ampm === ap}
+                className={cn(PILL, ampm === ap ? PILL_ON : PILL_OFF)}
+              >
+                {ap}
+              </button>
+            ))}
+          </div>
         </div>
+      ) : null}
+
+      <div className={ROW}>
+        <MapPin className={ROW_ICON} />
+        <input
+          value={place}
+          onChange={(e) => setPlace(e.target.value)}
+          list={placeListId}
+          placeholder="Where? (optional)"
+          aria-label="Place"
+          className={ROW_INPUT}
+        />
+        <datalist id={placeListId}>
+          {placeSuggestions.map((p) => (
+            <option key={p} value={p} />
+          ))}
+        </datalist>
       </div>
 
-      <div className="flex items-center gap-2 border-t border-border px-4 py-3">
-        {footerLabel ? <span className="text-[11.5px] text-muted-foreground/70">{footerLabel}</span> : null}
-        <button
-          type="button"
-          onClick={submit}
-          className="ml-auto inline-flex items-center gap-1.5 rounded-[10px] bg-violet-600 px-4 py-2 text-[13.5px] font-semibold text-white transition-opacity hover:opacity-90 dark:bg-violet-500"
-        >
-          <SubmitIcon className="h-3.5 w-3.5" /> {submitLabel}
-        </button>
+      <div className={ROW}>
+        <StickyNote className={ROW_ICON} />
+        <input
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="Note (optional)"
+          aria-label="Note"
+          className={ROW_INPUT}
+        />
       </div>
+
+      <Button onClick={submit} className="mt-4 w-full max-sm:h-[52px] max-sm:text-base sm:h-10">
+        <SubmitIcon /> {submitLabel}
+      </Button>
     </div>
   );
 }

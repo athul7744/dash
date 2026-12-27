@@ -1,87 +1,81 @@
 "use client";
 
-import type { CSSProperties } from "react";
 import Link from "next/link";
-import { History } from "lucide-react";
 
+import { DuePill, YearBars } from "@/components/events/EventFacts";
 import { EventLogNow } from "@/components/events/EventLogNow";
+import { EntityTile } from "@/components/shell/EntityTile";
 import { type ThingAggregate } from "@/hooks/use-events";
-import { statsFromAggregate, formatDays } from "@/lib/events/events";
+import { statsFromAggregate } from "@/lib/events/events";
+import { describeGap, dueStatus } from "@/lib/events/recall";
 import { getApp } from "@/lib/shared/apps";
-import { refKindAccentVar, type RefKind } from "@/lib/links/tokens";
+import type { RefKind } from "@/lib/links/tokens";
 import { formatRelativeTime } from "@/lib/shared/utils";
 
 /**
  * A compact, read-only card for a non-event subject (a note/bookmark/task/quote
- * you've logged occurrences against). Mirrors `EventCard` minus the schedule —
- * kind icon + label, last-done / cadence / overdue, count, and a Log button. The
- * whole card opens the shared detail route (`/events/[id]`), which renders the
- * subject view. Stats come from the page-level aggregate.
+ * you've logged occurrences against). Mirrors `EventCard` minus the schedule,
+ * under the tile of the app it came from. The whole card opens the shared detail
+ * route (`/events/[id]`), which renders the subject view. Stats come from the
+ * page-level aggregate.
  */
 export function SubjectCard({
   subjectId,
   subjectKind,
   label,
   aggregate,
+  months,
   placeSuggestions = [],
 }: {
   subjectId: string;
   subjectKind: RefKind;
   label: string;
   aggregate?: ThingAggregate;
+  months?: readonly number[];
   placeSuggestions?: string[];
 }) {
-  const stats = statsFromAggregate(aggregate, null);
-  const lastAtDate = stats.lastAt ? new Date(stats.lastAt) : null;
-  const cadenceLabel = stats.expectedGapDays != null ? `every ~${formatDays(stats.expectedGapDays)}` : null;
-  const Icon = getApp(`${subjectKind}s`).icon;
-  const kindLabel = subjectKind.charAt(0).toUpperCase() + subjectKind.slice(1);
+  const now = new Date();
+  const stats = statsFromAggregate(aggregate, null, now);
+  const gap = stats.expectedGapDays != null ? describeGap(stats.expectedGapDays) : null;
+  const due = dueStatus(stats.overdue, null, now);
+  const app = getApp(`${subjectKind}s`);
+  const name = label || "Untitled";
 
   return (
-    <div className="group relative rounded-2xl border border-border/65 bg-muted/40 dark:bg-card/80 p-5 transition-colors hover:border-border sm:p-6">
+    <article className="relative rounded-[18px] border border-border bg-card py-4 pr-3 pl-4 transition-colors hover:border-foreground/25">
       <Link
         href={`/events/${subjectId}`}
-        aria-label={`Open ${label || "subject"}`}
-        className="absolute inset-0 z-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        aria-label={`Open ${name}`}
+        className="absolute inset-0 z-0 rounded-[18px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
       />
 
       <div className="pointer-events-none relative z-10">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <span
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted/50"
-            style={{ color: refKindAccentVar(subjectKind) } as CSSProperties}
-          >
-            <Icon className="h-4.5 w-4.5" />
-          </span>
-          <span className="text-xs font-semibold text-muted-foreground/70">{kindLabel}</span>
-        </div>
-
-        <h3 className="truncate text-[15px] font-semibold text-card-foreground">{label || "Untitled"}</h3>
-
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-muted-foreground">
-            {lastAtDate ? (
-              <>
-                Last <span className="font-medium text-foreground">{formatRelativeTime(lastAtDate)}</span>
-              </>
-            ) : (
-              "Never logged"
-            )}
-          </span>
-          {cadenceLabel ? <span className="text-muted-foreground/70">· {cadenceLabel}</span> : null}
-          {stats.overdue ? (
-            <span className="rounded-full bg-red-500/10 px-2 py-0.5 font-semibold text-red-600 dark:text-red-400">Overdue</span>
-          ) : null}
+        <div className="flex items-center gap-3">
+          <EntityTile app={app.id} icon={app.icon} size={38} className="rounded-[11px]" />
+          <div className="min-w-0 flex-1">
+            <h3 className="line-clamp-2 font-heading text-[19px] leading-tight font-bold break-words">{name}</h3>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              {stats.lastAt ? `Last ${formatRelativeTime(new Date(stats.lastAt))}` : "Never logged"}
+            </p>
+          </div>
           <span className="pointer-events-auto">
-            <EventLogNow subjectId={subjectId} subjectKind={subjectKind} placeSuggestions={placeSuggestions} inCard />
+            <EventLogNow variant="tint" label={`Log ${name}`} subjectId={subjectId} subjectKind={subjectKind} placeSuggestions={placeSuggestions} inCard />
           </span>
         </div>
 
-        <p className="mt-3 inline-flex items-center gap-1 text-xs text-muted-foreground/70">
-          <History className="h-3.5 w-3.5" />
-          {stats.count} occurrence{stats.count === 1 ? "" : "s"}
-        </p>
+        {months ? <YearBars months={months} className="mt-3.5 mr-1" /> : null}
+
+        <div className="mt-1.5 flex min-h-11 items-center gap-2 text-sm text-muted-foreground sm:mt-2 sm:min-h-8">
+          <span className="min-w-0 flex-1">
+            {subjectKind.charAt(0).toUpperCase() + subjectKind.slice(1)}, {gap ? `about every ${gap.n} ${gap.unit}, ` : ""}
+           {" "}
+            <span className="whitespace-nowrap">
+              {stats.count} {stats.count === 1 ? "time" : "times"}
+            </span>
+          </span>
+          {due ? <DuePill due={due} className="mr-1" /> : null}
+        </div>
       </div>
-    </div>
+    </article>
   );
 }

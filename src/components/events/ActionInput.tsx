@@ -60,11 +60,12 @@ export function ActionInput({
       <input
         value={value}
         placeholder={placeholder}
+        aria-label="What happened"
         autoFocus={autoFocus}
         className={cn(
           variant === "plain"
-            ? "w-full bg-transparent text-[17px] font-medium text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground/60"
-            : "w-full rounded-md border border-border/60 bg-transparent px-2 py-1.5 text-xs outline-none focus:border-violet-500",
+            ? "h-11 w-full bg-transparent font-serif text-xl text-foreground outline-none placeholder:text-muted-foreground"
+            : "h-10 w-full rounded-full border border-input bg-field px-4 text-base outline-none focus:border-app max-sm:h-[52px] md:text-sm",
           className,
         )}
         onChange={(e) => {
@@ -107,7 +108,8 @@ export function ActionInput({
         }}
       />
       {open && rows.length > 0 ? (
-        <ul className="absolute left-0 right-0 top-full z-50 mt-1 max-h-56 overflow-y-auto rounded-md border border-border bg-popover py-1 text-xs shadow-md">
+        // In the flow on a phone: laid over the sheet it would cover the rest of the form.
+        <ul className="absolute left-0 right-0 top-full z-50 mt-1 max-h-56 overflow-y-auto rounded-[14px] border border-border bg-popover p-1 text-sm shadow-md max-sm:static max-sm:max-h-[186px] max-sm:shadow-none">
           {rows.map((row, i) => (
             <li key={`${row.value}-${row.hint}`}>
               <button
@@ -117,7 +119,7 @@ export function ActionInput({
                 onClick={() => pick(row.value)}
                 onMouseEnter={() => setActive(i)}
                 className={cn(
-                  "flex w-full items-center gap-2 px-2.5 py-1.5 text-left transition-colors",
+                  "flex min-h-11 w-full items-center gap-2 rounded-[10px] px-3 text-left transition-colors sm:min-h-8",
                   i === active ? "bg-accent text-foreground" : "text-foreground/90 hover:bg-accent/60",
                 )}
               >
@@ -131,9 +133,9 @@ export function ActionInput({
                   )}
                 </span>
                 {row.hint === "did you mean?" ? (
-                  <span className="shrink-0 text-[11px] text-violet-500 dark:text-violet-400">did you mean?</span>
+                  <span className="shrink-0 text-xs text-app">did you mean?</span>
                 ) : row.count > 0 ? (
-                  <span className="shrink-0 tabular-nums text-muted-foreground/60">{row.count}</span>
+                  <span className="shrink-0 tabular-nums text-xs text-muted-foreground">{row.count}</span>
                 ) : null}
               </button>
             </li>

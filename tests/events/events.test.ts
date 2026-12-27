@@ -3,11 +3,12 @@
 // events.ts pulls in the DB + link/notes helpers at import; stub them so the
 // pure parse/stats functions can be exercised without PowerSync.
 vi.mock("@/lib/powersync/db", () => ({ db: { execute: vi.fn(), getOptional: vi.fn(), getAll: vi.fn(), writeTransaction: vi.fn() } }));
-vi.mock("@/lib/notes/notes", () => ({ ensureSystemPage: vi.fn(async () => "page-1") }));
+vi.mock("@/lib/notes/notes", () => ({ ensureSystemPage: vi.fn(async () => "page-1"), nextSortRank: vi.fn(async () => "a0") }));
 vi.mock("@/lib/links/links", () => ({ deleteEntityEdges: vi.fn() }));
 vi.mock("@/lib/shared/auth", () => ({ getCurrentUserId: vi.fn(async () => "user-1") }));
 
-import { computeThingStats, parseEventContent, parseOccurrenceContent } from "@/lib/events/events";
+import { computeThingStats, logOccurrence, parseEventContent, parseOccurrenceContent } from "@/lib/events/events";
+import { db } from "@/lib/powersync/db";
 
 describe("parseEventContent", () => {
   it("defaults a missing/blank thing to a log-only (null schedule) shape", () => {
@@ -71,5 +72,21 @@ describe("computeThingStats", () => {
     const s = computeThingStats({ count: 5, firstAt: "2026-06-01T00:00:00.000Z", lastAt: "2026-07-10T00:00:00.000Z", cadenceDays: 3 }, now);
     expect(s.expectedGapDays).toBe(3);
     expect(s.overdue).toBe(true);
+  });
+});
+
+describe("logOccurrence", () => {
+  const written = () => JSON.parse((vi.mocked(db.execute).mock.lastCall?.[1] as string[])[4]) as { at?: string };
+
+  it("stamps now when it isn't told when", async () => {
+    await logOccurrence("e1");
+    expect(Math.abs(Date.now() - Date.parse(written().at ?? ""))).toBeLessThan(5_000);
+  });
+
+  it("keeps the date it is given, and writes none for null", async () => {
+    await logOccurrence("e1", { at: "2026-07-01T10:00:00.000Z" });
+    expect(written().at).toBe("2026-07-01T10:00:00.000Z");
+    await logOccurrence("e1", { at: null });
+    expect(written()).not.toHaveProperty("at");
   });
 });

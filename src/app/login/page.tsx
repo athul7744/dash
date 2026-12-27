@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter, useSearchParams } from "next/navigation";
-import { LayoutDashboard, LogIn, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { sanitizeNextPath } from "@/lib/shared/share";
 
 export default function LoginPage() {
@@ -36,81 +38,38 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen bg-background px-[var(--app-gutter-x)]">
-      <div className="w-full max-w-sm flex flex-col items-center">
-        {/* Branding */}
-        <div className="flex items-center gap-3 mb-10">
-          <div className="bg-primary/10 p-3 rounded-xl">
-            <LayoutDashboard className="h-8 w-8 text-primary" />
-          </div>
-          <h1 className="font-heading text-3xl font-bold tracking-tight">
-            Dash<span className="text-primary">.</span>
-          </h1>
-        </div>
+    <main data-app="home" className="flex min-h-full flex-col items-center justify-center bg-background px-6 py-10 text-foreground">
+      <form onSubmit={handleLogin} className="flex w-full max-w-[320px] flex-col gap-3">
+        <h1 className="app-dot mb-7 text-center font-heading text-5xl leading-none font-bold tracking-tight">Dash</h1>
 
-        {/* Login Card */}
-        <div className="w-full bg-card border border-border rounded-2xl p-8 shadow-sm">
-          <h2 className="font-serif text-xl font-semibold mb-1 text-card-foreground">Welcome back</h2>
-          <p className="text-sm text-muted-foreground mb-6">Sign in to your dashboard</p>
+        <Input
+          type="email"
+          required
+          autoComplete="email"
+          aria-label="Email"
+          placeholder="Email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          className="h-12 px-5 max-sm:h-12"
+        />
+        <Input
+          type="password"
+          required
+          autoComplete="current-password"
+          aria-label="Password"
+          placeholder="Password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          className="h-12 px-5 max-sm:h-12"
+        />
 
-          <form onSubmit={handleLogin} className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="email" className="text-sm font-medium text-card-foreground">
-                Email
-              </label>
-              <input
-                id="email"
-                type="email"
-                required
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
-                placeholder="you@example.com"
-              />
-            </div>
+        {error ? <p role="alert" className="px-1 text-center text-sm text-destructive">{error}</p> : null}
 
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="password" className="text-sm font-medium text-card-foreground">
-                Password
-              </label>
-              <input
-                id="password"
-                type="password"
-                required
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
-                placeholder="••••••••"
-              />
-            </div>
-
-            {error && (
-              <div className="text-sm text-destructive bg-destructive/10 border border-destructive/20 rounded-lg px-3 py-2">
-                {error}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="h-10 w-full rounded-lg bg-primary text-primary-foreground font-medium text-sm hover:bg-primary/90 transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed mt-2"
-            >
-              {loading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <LogIn className="h-4 w-4" />
-              )}
-              {loading ? "Signing in..." : "Sign in"}
-            </button>
-          </form>
-        </div>
-
-        <p className="font-serif text-sm text-muted-foreground mt-6">
-          Your offline-first personal dashboard
-        </p>
-      </div>
-    </div>
+        <Button type="submit" disabled={loading} className="mt-1 h-12 font-heading text-base font-bold max-sm:h-12">
+          {loading ? <Loader2 className="animate-spin" aria-hidden /> : null}
+          {loading ? "Signing in…" : "Sign in"}
+        </Button>
+      </form>
+    </main>
   );
 }

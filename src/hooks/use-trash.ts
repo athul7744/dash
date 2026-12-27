@@ -64,7 +64,7 @@ export function useTrashedItems(): { items: TrashedItem[]; isLoading: boolean } 
   const items = useMemo<TrashedItem[]>(() => {
     const merged: TrashedItem[] = [
       ...blocks.map((b) => ({ id: b.id, kind: b.type as TrashKind, label: blockLabel(b.type, b.content), updatedAt: b.updated_at })),
-      ...pages.map((p) => ({ id: p.id, kind: "note" as TrashKind, label: p.title || "Untitled page", updatedAt: p.updated_at })),
+      ...pages.map((p) => ({ id: p.id, kind: "note" as TrashKind, label: p.title || "Untitled note", updatedAt: p.updated_at })),
       ...tasks.map((t) => ({ id: t.id, kind: "task" as TrashKind, label: t.title || "Untitled task", updatedAt: t.updated_at })),
     ];
     return merged.sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));

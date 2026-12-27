@@ -6,7 +6,8 @@ import { useToast } from "@/components/toast/ToastProvider";
 import { haptic } from "@/lib/shared/haptics";
 import { softDeleteEntity, restoreEntity, cascadeOccurrences, type TrashKind } from "@/lib/shared/trash";
 
-function short(label?: string): string {
+/** An item's name as a toast quotes it. */
+export function short(label?: string): string {
   if (!label) return "";
   const t = label.trim();
   return t.length > 40 ? `${t.slice(0, 40)}…` : t;

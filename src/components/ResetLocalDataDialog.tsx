@@ -36,18 +36,18 @@ export function ResetLocalDataDialog({ open, onOpenChange, onConfirmed }: ResetL
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Reset Local Data?</AlertDialogTitle>
+          <AlertDialogTitle>Reset local data?</AlertDialogTitle>
           <AlertDialogDescription>
-            This will delete your local database and re-download all data from the cloud. Any unsynced changes will be lost. This cannot be undone.
+            This deletes the copy on this device and downloads everything again. Changes that haven&apos;t synced yet are lost for good.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
             onClick={handleReset}
-            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            destructive
           >
-            Reset &amp; Re-sync
+            Reset and download again
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

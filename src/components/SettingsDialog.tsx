@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@powersync/react";
 import { useTheme } from "next-themes";
@@ -8,6 +9,7 @@ import {
   Bell,
   DatabaseZap,
   Download,
+  ChevronRight,
   Undo2,
   LogOut,
   Mail,
@@ -16,25 +18,19 @@ import {
   RefreshCw,
   Sun,
   Loader2,
+  Trash2,
+  Waves,
   type LucideIcon,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Drawer,
-  DrawerContent,
-  DrawerDescription,
-  DrawerHeader,
-  DrawerTitle,
-} from "@/components/ui/drawer";
 import { formatRelativeTime } from "@/lib/shared/utils";
+import { SectionLabel } from "@/components/shell/SectionLabel";
 import { ResetLocalDataDialog } from "@/components/ResetLocalDataDialog";
 import { useToast } from "@/components/toast/ToastProvider";
 import { applyUpdate, checkForUpdate } from "@/lib/shared/app-update";
@@ -44,7 +40,7 @@ import {
   undoImportBatch,
   type LastImportBatchRow,
 } from "@/lib/notes/import/undo-import";
-import { useMediaQuery } from "@/hooks/use-media-query";
+import { useDrift } from "@/hooks/use-drift";
 import { useDisplayFont } from "@/hooks/use-display-font";
 import { DISPLAY_FONTS } from "@/lib/shared/display-font";
 import { createClient } from "@/lib/supabase/client";
@@ -64,72 +60,69 @@ interface SettingsDialogProps {
   onImportLogseq?: () => void;
 }
 
-/** Responsive Settings surface: centered Dialog on desktop, bottom Drawer on mobile. */
+/** Settings: a sheet on a phone, a centered dialog on a desktop, in groups. */
 export function SettingsDialog({ open, onOpenChange, onImportLogseq }: SettingsDialogProps) {
-  const isMobile = useMediaQuery("(max-width: 639px)");
-  const body = <SettingsBody open={open} onClose={() => onOpenChange(false)} onImportLogseq={onImportLogseq} />;
-
-  if (isMobile) {
-    return (
-      <Drawer open={open} onOpenChange={onOpenChange}>
-        <DrawerContent className="max-h-[85vh]">
-          <DrawerHeader>
-            <DrawerTitle>Settings</DrawerTitle>
-            <DrawerDescription className="sr-only">
-              Manage your account, appearance, notifications, and app data.
-            </DrawerDescription>
-          </DrawerHeader>
-          <div className="overflow-y-auto px-4 pb-8">{body}</div>
-        </DrawerContent>
-      </Drawer>
-    );
-  }
-
+  const onClose = () => onOpenChange(false);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
+      {/* Only the groups scroll, so the title, the handle and Close stay put. */}
+      <DialogContent className="grid-rows-[auto_minmax(0,1fr)] max-sm:overflow-hidden max-sm:pb-0 sm:max-h-[min(85dvh,46rem)] sm:max-w-lg">
+        <div>
           <DialogTitle>Settings</DialogTitle>
           <DialogDescription className="sr-only">
             Manage your account, appearance, notifications, and app data.
           </DialogDescription>
-        </DialogHeader>
-        <div className="flex max-h-[70vh] flex-col gap-6 overflow-y-auto py-1">
-          {body}
+        </div>
+        <div className="-mx-1 flex min-h-0 flex-col gap-6 overflow-y-auto overscroll-contain px-1 pb-1 max-sm:pb-[calc(env(safe-area-inset-bottom,0px)+1.25rem)]">
+          <AppearanceSection />
+          <DisplayFontSection />
+          <NotificationsSection open={open} />
+          <MotionSection />
+          <DataSection onClose={onClose} onImportLogseq={onImportLogseq} />
+          <AccountSection onClose={onClose} />
         </div>
       </DialogContent>
     </Dialog>
   );
 }
 
-function SettingsBody({
-  open,
-  onClose,
-  onImportLogseq,
-}: {
-  open: boolean;
-  onClose: () => void;
-  onImportLogseq?: () => void;
-}) {
+function SettingsSection({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-6">
-      <AccountSection onClose={onClose} />
-      <AppearanceSection />
-      <DisplayFontSection />
-      <NotificationsSection open={open} />
-      <DataSection onClose={onClose} onImportLogseq={onImportLogseq} />
-    </div>
+    <section>
+      <SectionLabel app="tags" className="mb-2.5">
+        {title}
+      </SectionLabel>
+      {children}
+    </section>
   );
 }
 
-function SettingsSection({ title, children }: { title: string; children: ReactNode }) {
+/** A group's rows share one card, a hairline between them. */
+function Rows({ children }: { children: ReactNode }) {
+  return <div className="divide-y divide-border overflow-hidden rounded-[18px] border border-border bg-card">{children}</div>;
+}
+
+const ROW = "flex min-h-14 w-full items-center gap-3.5 px-4 py-2 text-left text-base sm:min-h-12 sm:text-sm";
+const ROW_ACTION = `${ROW} outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:opacity-60`;
+
+function RowText({ icon: Icon, spin, label, hint }: { icon: LucideIcon; spin?: boolean; label: ReactNode; hint?: ReactNode }) {
   return (
-    <section className="flex flex-col gap-2">
-      <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-        {title}
-      </p>
-      {children}
-    </section>
+    <>
+      <Icon className={cn("size-[19px] shrink-0 opacity-70", spin && "animate-spin")} aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate">{label}</span>
+        {hint ? <span className="block text-[13px] leading-snug text-muted-foreground">{hint}</span> : null}
+      </span>
+    </>
+  );
+}
+
+function RowAction({ icon, busy, label, hint, danger, onClick, title }: { icon: LucideIcon; busy?: boolean; label: string; hint?: ReactNode; danger?: boolean; onClick: () => void; title?: string }) {
+  return (
+    <button type="button" disabled={busy} onClick={onClick} title={title} className={cn(ROW_ACTION, danger && "text-red-700 dark:text-red-300")}>
+      <RowText icon={busy ? Loader2 : icon} spin={busy} label={label} hint={hint} />
+      <ChevronRight className="size-[18px] shrink-0 text-muted-foreground" aria-hidden />
+    </button>
   );
 }
 
@@ -162,19 +155,12 @@ function AccountSection({ onClose }: { onClose: () => void }) {
 
   return (
     <SettingsSection title="Account">
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Mail className="h-4 w-4 shrink-0" />
-        <span className="truncate">{email ?? "—"}</span>
-      </div>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={handleLogout}
-        className="w-full justify-start gap-2 text-destructive hover:bg-destructive/10 hover:text-destructive"
-      >
-        <LogOut className="h-4 w-4" />
-        Sign out
-      </Button>
+      <Rows>
+        <div className={ROW}>
+          <RowText icon={Mail} label={email ?? "—"} />
+        </div>
+        <RowAction icon={LogOut} label="Sign out" danger onClick={() => void handleLogout()} />
+      </Rows>
     </SettingsSection>
   );
 }
@@ -182,9 +168,9 @@ function AccountSection({ onClose }: { onClose: () => void }) {
 // ── Appearance ───────────────────────────────────────────────────────────────
 
 const THEME_OPTIONS: { value: string; label: string; icon: LucideIcon }[] = [
-  { value: "system", label: "System", icon: Monitor },
   { value: "light", label: "Light", icon: Sun },
   { value: "dark", label: "Dark", icon: Moon },
+  { value: "system", label: "System", icon: Monitor },
 ];
 
 function AppearanceSection() {
@@ -192,7 +178,7 @@ function AppearanceSection() {
 
   return (
     <SettingsSection title="Appearance">
-      <div className="grid grid-cols-3 gap-1.5">
+      <div role="group" aria-label="Theme" className="flex gap-2">
         {THEME_OPTIONS.map(({ value, label, icon: Icon }) => {
           const active = theme === value;
           return (
@@ -201,14 +187,12 @@ function AppearanceSection() {
               type="button"
               onClick={() => setTheme(value)}
               className={cn(
-                "flex flex-col items-center gap-1.5 rounded-lg border px-2 py-3 text-xs transition-colors",
-                active
-                  ? "border-primary bg-primary/10 text-foreground"
-                  : "border-border text-muted-foreground hover:bg-accent"
+                "inline-flex h-[46px] flex-1 items-center justify-center gap-2 rounded-full font-heading text-[15px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring sm:h-10",
+                active ? "bg-foreground text-background" : "bg-muted hover:bg-accent"
               )}
               aria-pressed={active}
             >
-              <Icon className="h-4 w-4" />
+              <Icon className="size-4" aria-hidden />
               {label}
             </button>
           );
@@ -225,7 +209,7 @@ function DisplayFontSection() {
 
   return (
     <SettingsSection title="Display font">
-      <div className="grid grid-cols-4 gap-1.5">
+      <div role="group" aria-label="Display font" className="grid grid-cols-2 gap-2.5">
         {DISPLAY_FONTS.map(({ value, label, cssVar }) => {
           const active = font === value;
           return (
@@ -234,18 +218,16 @@ function DisplayFontSection() {
               type="button"
               onClick={() => setFont(value)}
               className={cn(
-                "flex flex-col items-center gap-1.5 rounded-lg border px-1.5 py-3 transition-colors",
-                active
-                  ? "border-primary bg-primary/10 text-foreground"
-                  : "border-border text-muted-foreground hover:bg-accent"
+                "rounded-2xl border-2 bg-card px-4 py-3.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                active ? "border-app" : "border-border hover:border-foreground/25"
               )}
               aria-pressed={active}
-              title={label}
+              aria-label={label}
             >
-              <span className="text-2xl leading-none text-foreground" style={{ fontFamily: cssVar }}>
-                Aa
+              <span className="block text-[27px] leading-[1.15] font-bold" style={{ fontFamily: cssVar }}>
+                Dash<span className="text-app">.</span>
               </span>
-              <span className="text-center text-[10px] leading-tight">{label}</span>
+              <span className="block truncate text-[13px] text-muted-foreground">{label}</span>
             </button>
           );
         })}
@@ -290,32 +272,41 @@ function NotificationsSection({ open }: { open: boolean }) {
   const denied = state === "denied";
   const checked = state === "subscribed";
 
-  let hint: string | null = null;
+  let hint = "Tracker reminders and daily task summaries.";
   if (unsupported) hint = "Not supported in this browser.";
-  else if (denied) hint = "Blocked — enable notifications in your browser settings.";
+  else if (denied) hint = "Blocked. Turn notifications on in your browser settings.";
 
   return (
     <SettingsSection title="Notifications">
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex min-w-0 items-start gap-2">
-          <Bell className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-          <div className="min-w-0">
-            <p className="text-sm text-foreground">Push notifications</p>
-            <p className="text-xs text-muted-foreground">
-              Tracker reminders and daily task summaries.
-            </p>
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {busy && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />}
+      <Rows>
+        <div className={ROW}>
+          <RowText icon={Bell} label="Push notifications" hint={hint} />
+          {busy && <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />}
           <Switch
+            aria-label="Push notifications"
             checked={checked}
             onCheckedChange={handleToggle}
             disabled={busy || unsupported || denied || state === null}
           />
         </div>
-      </div>
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      </Rows>
+    </SettingsSection>
+  );
+}
+
+// ── Motion ───────────────────────────────────────────────────────────────────
+
+function MotionSection() {
+  const { on, setOn } = useDrift();
+
+  return (
+    <SettingsSection title="Motion">
+      <Rows>
+        <div className={ROW}>
+          <RowText icon={Waves} label="Moving background" hint="Color that moves behind Dash, Search, and the top of Quotes and Bookmarks." />
+          <Switch aria-label="Moving background" checked={on} onCheckedChange={setOn} />
+        </div>
+      </Rows>
     </SettingsSection>
   );
 }
@@ -360,77 +351,47 @@ function DataSection({ onClose, onImportLogseq }: { onClose: () => void; onImpor
 
   return (
     <SettingsSection title="Data">
-      <Button
-        variant="ghost"
-        size="sm"
-        disabled={checkingUpdate}
-        onClick={() => void checkUpdate()}
-        className="w-full justify-start gap-2"
-      >
-        {checkingUpdate ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-        {checkingUpdate ? "Checking…" : "Check for updates"}
-      </Button>
-      {onImportLogseq ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            // Settings gets out of the way — the importer is a full-width,
-            // multi-step dialog of its own. It's mounted a level up so closing
-            // this one can't unmount it mid-import.
-            onClose();
-            onImportLogseq();
-          }}
-          className="w-full justify-start gap-2"
-        >
-          <Download className="h-4 w-4" />
-          Import from Logseq
-        </Button>
-      ) : null}
-      {lastImport ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={undoing}
-          onClick={() => void undoLastImport()}
-          // `Button` is whitespace-nowrap by default, which a description under
-          // the label has to undo or it runs off the edge of the sheet.
-          className="h-auto w-full items-start justify-start gap-2 py-2 text-left whitespace-normal"
-          title="Moves them to the Trash, where any can be restored"
-        >
-          {undoing ? (
-            <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin" />
-          ) : (
-            <Undo2 className="mt-0.5 h-4 w-4 shrink-0" />
-          )}
-          <span className="flex min-w-0 flex-col items-start gap-0.5">
-            <span>{undoing ? "Undoing…" : "Undo last import"}</span>
-            <span className="text-xs text-muted-foreground">
-              {lastImport.pageCount} {lastImport.pageCount === 1 ? "note" : "notes"}
-              {lastImport.importedAt ? `, ${formatRelativeTime(new Date(lastImport.importedAt))}` : ""} · moves them to
-              the Trash
-            </span>
-          </span>
-        </Button>
-      ) : null}
-      {/* Set apart, and labelled with what it costs: everything above this line is
-          reversible, and this one throws away anything not yet synced. */}
-      <div className="mt-2 border-t border-destructive/20 pt-3">
-        <Button
-          variant="ghost"
-          size="sm"
+      <Rows>
+        <RowAction icon={RefreshCw} busy={checkingUpdate} label={checkingUpdate ? "Checking…" : "Check for updates"} onClick={() => void checkUpdate()} />
+        {onImportLogseq ? (
+          <RowAction
+            icon={Download}
+            label="Import from Logseq"
+            onClick={() => {
+              // Settings gets out of the way — the importer is a full-width,
+              // multi-step dialog of its own. It's mounted a level up so closing
+              // this one can't unmount it mid-import.
+              onClose();
+              onImportLogseq();
+            }}
+          />
+        ) : null}
+        {lastImport ? (
+          <RowAction
+            icon={Undo2}
+            busy={undoing}
+            label={undoing ? "Undoing…" : "Undo last import"}
+            hint={`${lastImport.pageCount} ${lastImport.pageCount === 1 ? "note" : "notes"}${
+              lastImport.importedAt ? `, ${formatRelativeTime(new Date(lastImport.importedAt))}` : ""
+            }. Moves them to the Trash.`}
+            title="Moves them to the Trash, where any can be restored"
+            onClick={() => void undoLastImport()}
+          />
+        ) : null}
+        <Link href="/trash" onClick={onClose} className={ROW_ACTION}>
+          <RowText icon={Trash2} label="Trash" />
+          <ChevronRight className="size-[18px] shrink-0 text-muted-foreground" aria-hidden />
+        </Link>
+        {/* Last, red, and labelled with what it costs: everything above is
+            reversible, and this throws away anything not yet synced. */}
+        <RowAction
+          icon={DatabaseZap}
+          danger
+          label="Reset local data"
+          hint="Deletes this device's copy and downloads everything again. Unsynced changes are lost."
           onClick={() => setShowReset(true)}
-          className="h-auto w-full items-start justify-start gap-2 py-2 text-left whitespace-normal text-destructive hover:bg-destructive/10 hover:text-destructive"
-        >
-          <DatabaseZap className="mt-0.5 h-4 w-4 shrink-0" />
-          <span className="flex min-w-0 flex-col items-start gap-0.5">
-            <span>Reset local data</span>
-            <span className="text-xs font-normal text-muted-foreground">
-              Deletes this device&apos;s copy and re-downloads everything. Unsynced changes are lost.
-            </span>
-          </span>
-        </Button>
-      </div>
+        />
+      </Rows>
       <ResetLocalDataDialog open={showReset} onOpenChange={setShowReset} onConfirmed={onClose} />
     </SettingsSection>
   );

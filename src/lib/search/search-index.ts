@@ -409,7 +409,7 @@ function startReconciler() {
   if (reconcilerStarted || !available) return;
   reconcilerStarted = true;
   db.onChangeWithCallback(
-    { onChange: () => scheduleReconcile(), onError: (e) => log.warn("Search reconciler watch error", e) },
+    { onChange: () => scheduleReconcile() },
     { tables: ["pages", "blocks", "tasks", "tags"], throttleMs: 500 },
   );
 }

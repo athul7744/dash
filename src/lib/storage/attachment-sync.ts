@@ -182,7 +182,6 @@ function start() {
         scheduleUpload();
         scheduleSweep();
       },
-      onError: (e) => log.warn("Attachment reconciler watch error", e),
     },
     { tables: ["attachments"], throttleMs: 500 },
   );

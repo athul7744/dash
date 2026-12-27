@@ -26,7 +26,10 @@ import { useToast } from "@/components/toast/ToastProvider";
 import { buttonVariants } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useDebouncedSave } from "@/hooks/use-debounced-save";
-import { useEntityTags, useOptimisticTagIds } from "@/hooks/use-entity-tags";
+import { useCachedQuery } from "@/hooks/use-cached-query";
+import { useOptimisticTagIds } from "@/hooks/use-entity-tags";
+import { useSettled } from "@/hooks/use-settled";
+import { useAllTags } from "@/hooks/use-tags";
 import { useEvent, useEventMaterializer, useOccurrences, useSubjectLabels, useThingAggregates } from "@/hooks/use-events";
 import { generateTaskForEvent } from "@/lib/events/materialize";
 import { statsFromAggregate, updateEvent, type EventItem } from "@/lib/events/events";
@@ -54,14 +57,22 @@ export function EventDetailSurface() {
   const id = decodeURIComponent(pathname.split("/")[2] ?? "");
   const { event, isLoading } = useEvent(id);
   useEventMaterializer();
+  // Read here rather than below, so the page waits for its row of tags instead of
+  // making room for it once everything else is in place.
+  const { data: links, isLoading: loadingLinks } = useCachedQuery<{ entity_id: string; tag_id: string }>(
+    "SELECT entity_id, tag_id FROM entity_tags WHERE entity_id = ?",
+    [id],
+  );
+  const { isLoading: loadingTags } = useAllTags();
+  const hasTags = useSettled(loadingLinks || loadingTags);
 
-  if (isLoading) return <EventDetailLoadingSkeleton />;
-  if (event) return <EventDetail event={event} />;
+  if (isLoading || !hasTags) return <EventDetailLoadingSkeleton />;
+  if (event) return <EventDetail event={event} tagIds={links.map((link) => link.tag_id)} />;
   // Not an event block → it's another entity logged against (note/bookmark/…).
   return <SubjectDetail subjectId={id ?? ""} />;
 }
 
-function EventDetail({ event }: { event: EventItem }) {
+function EventDetail({ event, tagIds }: { event: EventItem; tagIds: string[] }) {
   const router = useRouter();
   const trash = useTrashAction();
   const { toast } = useToast();
@@ -73,9 +84,7 @@ function EventDetail({ event }: { event: EventItem }) {
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [title, setTitle] = useState(event.title);
   const { focusedRef, schedule, flush } = useDebouncedSave();
-  // Tags live in entity_tags; seed local optimistic state from the batched lookup.
-  const entityTags = useEntityTags(useMemo(() => [event.id], [event.id]));
-  const [selectedTagIds, setSelectedTagIds] = useOptimisticTagIds(entityTags.get(event.id) ?? []);
+  const [selectedTagIds, setSelectedTagIds] = useOptimisticTagIds(tagIds);
 
   const placeSuggestions = useMemo(() => {
     const set = new Set<string>();

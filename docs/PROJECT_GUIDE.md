@@ -117,7 +117,7 @@ Every screen uses the same parts, so start from these before writing new chrome.
   - Each renders the real header shell plus an app-specific skeleton from `src/components/skeletons/*` (shared with the cold-start boot skeleton). The root one renders `AppBootSkeleton`, which covers every route without its own; `tracker` and `notes` return `null` because their layouts hold the screen
 
 - `src/components/AppBootSkeleton.tsx`
-  - Cold-start fallback (shown by `powersync-provider` while the local DB opens) that picks the route-shaped skeleton by pathname (`/tracker/<view>` for the tracker; `/graph`, `/notes/<id>` and bare `/notes` for the graph, editor and notes overview; `/tags` and `/tags/<id>`), so a refresh boots into the matching skeleton with no blank gap. A route with no skeleton of its own gets `BrandLoader` (`src/components/skeletons/BrandLoader.tsx`), the wordmark over three dots
+  - Cold-start fallback (shown by `powersync-provider` while the local DB opens) that picks the route-shaped skeleton by pathname (`/tracker/<view>` for the tracker; `/graph`, `/notes/<id>` and bare `/notes` for the graph, editor and notes overview; `/tags` and `/tags/<id>`; `/year` and `/trash`), so a refresh boots into the matching skeleton with no blank gap. It sits in a box as tall as the screen, like the shell it stands in for. A route with no skeleton of its own (sign-in, share) gets `BrandLoader` (`src/components/skeletons/BrandLoader.tsx`), the wordmark over three dots
 
 - `src/components/ui/skeleton.tsx`
   - The one skeleton vocabulary: `Skeleton` (a shimmer bone — the default, for detail pages/editors) and `SkeletonWave` (wraps a long scroll list; direct children breathe in a staggered top-down wave). Animation lives in `globals.css` (`.skeleton*`) and falls back to a static box under `prefers-reduced-motion`; content fades in over the skeleton it replaces (`.skeleton-settle-in`)
@@ -126,7 +126,8 @@ Important convention:
 
 - The header is treated as stable app chrome, not data-dependent content.
 - Loading UI should generally appear below the real header when possible.
-- Every loading skeleton mirrors its real layout (desktop and mobile) so nothing shifts on handoff.
+- Every loading skeleton mirrors its real layout (desktop and mobile) so nothing shifts on handoff. A list with more than one layout (notes, bookmarks) draws its skeleton in the one last used.
+- A screen waits for everything that decides its height, not only its main rows: Notes for the favorites as well as the recent notes, Tasks for subtasks, Year and an event for their tags, Day for every app it reads. A picture that arrives later has its space held (`CardBanner` in `src/components/notes/page/overview-views.tsx`).
 
 ## Directory Map
 
@@ -166,6 +167,7 @@ Important convention:
 ### Dashboard components
 
 - `src/components/dashboard/DashFrame.tsx` — the page's frame: both headers, the hero, and the column of sections, so the loading skeleton has the same ones (see [Dashboard Structure](#dashboard-structure))
+- `src/components/dashboard/DashBones.tsx` — stand-ins for the mood, the quote, the bookmark and the tasks, drawn by both the boot skeleton and the live sections until their data arrives. They pulse by opacity, and the ring's `.ring-sweep` turns by transform, so both keep moving while the database opens
 - `src/components/dashboard/DashSection.tsx` — a panel in one app's tint on a phone, its rounded top over the one before it, and a plain card from `sm`; `DASH_LINK` is the look of its links
 - `src/components/dashboard/DayRing.tsx` — today's 24 hours as a ring; the shape comes from `src/lib/dashboard/day-ring.ts`
 - `src/components/dashboard/DashboardHero.tsx` — the ring around the greeting, the search field, the mood row, and one nudge
@@ -173,7 +175,7 @@ Important convention:
 - `src/components/dashboard/HeroAction.tsx` — the nudge (opens a task, scrolls to a section, or navigates)
 - `src/components/dashboard/MoodPicker.tsx` — a dot per configured mood (from the `moods` table), writing to `daily_ratings`; shared with the Day page
 - `src/components/dashboard/TodayTasks.tsx` / `TodayTracking.tsx` — up to five overdue or due tasks with quick add, and the day's hours by activity
-- `src/components/dashboard/DashboardQuote.tsx` / `DashboardBookmarks.tsx` — the daily "quote of the day" / "revisit". `variant` renders the dashboard section or the hero atop `/quotes` and `/bookmarks`; both render nothing until there's content
+- `src/components/dashboard/DashboardQuote.tsx` / `DashboardBookmarks.tsx` — the daily "quote of the day" / "revisit". `variant` renders the dashboard section or the hero atop `/quotes` and `/bookmarks`; the section shows stand-ins while it loads, and both render nothing when there is no content
 - `src/components/dashboard/DashboardJournal.tsx` — this week's journal as a Mon–Sun strip (dots mark written days, days ahead are disabled) over the selected day's inline editor; one page per day (see [Journal](#journal))
 - `src/components/command/CommandPaletteProvider.tsx` + `SearchSurface.tsx` — global search, mounted app-wide and opened by ⌘/Ctrl+K. It fills a phone and is a popup from `sm`. The provider owns the query, the commands and the results; the surface draws the field, the kind pills and the list. It runs ranked full-text search across all five entities (`searchEntities`, see [Search](#search)) with match highlighting and note-body snippets, and Go-to (every app, a date, Graph, Year, Tags, Trash), Capture, and New-item commands.
   - Filter tokens (`src/lib/search/filter-tokens.ts`, pure and unit-tested) parse the query into at most one `kind:` and one `tag:` filter plus free terms, and the two combine (`kind:task tag:work`). A kind shows as its lit pill, so pressing a pill and typing the token are the same thing; a tag shows as a removable chip in the field. Backspace at the start drops the nearest one. A lit pill with no text lists that app, newest first.
@@ -462,7 +464,7 @@ The home route (`src/app/page.tsx`) is the welcome dashboard and the app's `star
 - **Order:** quote, bookmark to revisit, today's tasks, today's hours, journal. Each is a `DashSection` in its own app's tint, whose content enters through `motion/Reveal`.
 - **Ring:** `DayRing` draws today's 24 hours, noon at the top and midnight at the bottom, each run of hours in its activity's color and the empty hours in plain grey. `useTodayHours` (`useTimeGrid` + `summarizeDay`) feeds both the ring and `TodayTracking`. The ring is for reading; painting happens on the Day page and in Tracker.
 - **Mood:** `MoodPicker` is always shown. Late at night it asks about yesterday until yesterday is rated.
-- **Nudge:** `useHeroAction` gathers signals — pending/overdue/due-today tasks (and the most-relevant one), whether time was logged in the last 2h (`recentNaiveWindow`), whether mood was rated, and whether today's journal page exists — and feeds the pure `chooseHeroAction` picker (`src/lib/dashboard/hero-action.ts`). `HeroAction` shows one: a task opens its popup, plan scrolls to `#today-tasks`, track goes to `/tracker`, journal scrolls to `#journal`. When the pick is the mood, the mood row above is the nudge and no second one shows. Nothing shows until every signal is in.
+- **Nudge:** `useHeroAction` gathers signals — pending/overdue/due-today tasks (and the most-relevant one), whether time was logged in the last 2h (`recentNaiveWindow`), whether mood was rated, and whether today's journal page exists — and feeds the pure `chooseHeroAction` picker (`src/lib/dashboard/hero-action.ts`). `HeroAction` shows one: a task opens its popup, plan scrolls to `#today-tasks`, track goes to `/tracker`, journal scrolls to `#journal`. When the pick is the mood, the mood row above is the nudge and no second one shows. Until every signal is in, `MoodBones` holds the space.
 - **Today's tasks:** `TodayTasks` lists up to five overdue or due tasks, then counts the rest. Completing one goes through `trackTaskCompletion` and `useCompletedToast`, so it undoes the same way as on the Tasks page.
 - **Search and capture:** the search field opens search (`useCommandPalette()`, also ⌘/Ctrl+K anywhere) and the Capture button opens `QuickCapture` (also ⌘/Ctrl+I). On a phone the top row holds Capture, Settings and the More menu.
 - There is no route restoration — the app always opens on the dashboard.
@@ -550,7 +552,7 @@ Responsibilities:
 - **Hours** — the same `ActivityToolbar` and `TimeGrid` as the week, for one day
 - **Tasks** due or completed that day, **Logged** (events), **Saved** (notes, bookmarks and quotes kept that day), and **Linked from** (`useBacklinks` on the day's journal page id, the anchor a `[[day]]` reference resolves against)
 
-`src/components/skeletons/DayLoadingSkeleton.tsx` is its boot and route fallback.
+`src/components/skeletons/DayLoadingSkeleton.tsx` is its boot and route fallback. The date and its buttons show at once; `DayBodySkeleton` stands under them until the whole day is read.
 
 Everything it lists is an `EntityRow` (`src/components/links/EntityRow.tsx`) inside an `EntityList` card: the kind's icon on its app's tint (`EntityTile`), a label, a second line and a detail at the right, opening through `dispatchOpenEntity` exactly as an inline `[[ ]]` chip does, so a task opens its popup and a note navigates. Kinds that only navigate pass `href` as well, which keeps the row a real link. Use it on any surface that lists several kinds together rather than choosing icons there: a new kind then reaches every such list at once.
 

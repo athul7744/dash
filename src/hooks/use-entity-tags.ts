@@ -5,6 +5,20 @@ import { useQuery } from "@powersync/react";
 
 import { useDerivedState } from "@/hooks/use-derived-state";
 
+type TagLink = { entity_id: string; tag_id: string };
+
+/** Tag ids by the entity they are on. */
+export function tagIdsByEntity(links: readonly TagLink[]): Map<string, string[]> {
+  const map = new Map<string, string[]>();
+  for (const link of links) {
+    if (!link.entity_id || !link.tag_id) continue;
+    const ids = map.get(link.entity_id);
+    if (ids) ids.push(link.tag_id);
+    else map.set(link.entity_id, [link.tag_id]);
+  }
+  return map;
+}
+
 /**
  * Live tag ids for a set of entities, keyed by entity id. Batched — call it once
  * per list with all visible ids rather than once per card. Returns a Map; a
@@ -19,23 +33,14 @@ export function useEntityTags(entityIds: string[]): Map<string, string[]> {
   );
   const ids = useMemo(() => (key ? key.split(",") : []), [key]);
 
-  const { data = [] } = useQuery<{ entity_id: string; tag_id: string }>(
+  const { data = [] } = useQuery<TagLink>(
     ids.length
       ? `SELECT entity_id, tag_id FROM entity_tags WHERE entity_id IN (${ids.map(() => "?").join(",")})`
       : "SELECT NULL AS entity_id, NULL AS tag_id WHERE 0",
     ids,
   );
 
-  return useMemo(() => {
-    const map = new Map<string, string[]>();
-    for (const r of data) {
-      if (!r.entity_id || !r.tag_id) continue;
-      const arr = map.get(r.entity_id);
-      if (arr) arr.push(r.tag_id);
-      else map.set(r.entity_id, [r.tag_id]);
-    }
-    return map;
-  }, [data]);
+  return useMemo(() => tagIdsByEntity(data), [data]);
 }
 
 /**

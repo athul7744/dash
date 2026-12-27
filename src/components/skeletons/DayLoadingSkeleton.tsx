@@ -30,53 +30,62 @@ export function DayLoadingSkeleton() {
           </div>
         </div>
 
-        <section>
-          <Skeleton className="mb-3.5 h-3 w-20" />
-          <div className="space-y-2.5">
-            <Skeleton className="h-4 w-11/12" />
-            <Skeleton className="h-4 w-2/3" />
-          </div>
-        </section>
-
-        <section>
-          <Skeleton className="mb-3 h-3 w-20" />
-          <div className="rounded-[18px] border border-border bg-card p-4">
-            <div className="flex h-[46px] items-center gap-1.5">
-              {Array.from({ length: 5 }, (_, i) => (
-                <Skeleton key={i} className="size-[38px] rounded-full" />
-              ))}
-            </div>
-            <Skeleton className="mt-4 h-9 w-40" />
-            <Skeleton className="mt-4 h-3 w-full rounded-md" />
-            <div className="mt-4 grid grid-cols-2 gap-x-5 gap-y-2.5">
-              {Array.from({ length: 4 }, (_, i) => (
-                <Skeleton key={i} className="h-4" />
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section>
-          <Skeleton className="mb-3 h-3 w-16" />
-          <div className="mb-3 max-sm:-mr-4">
-            <ToolbarSkeleton phoneRows={1} />
-          </div>
-          <TimeGridSkeleton rows={1} />
-        </section>
-
-        <section>
-          <Skeleton className="mb-3 h-3 w-16" />
-          <SkeletonWave className="rounded-[18px] border border-border bg-card">
-            {Array.from({ length: 3 }, (_, row) => (
-              <div key={row} className="flex h-[60px] items-center gap-3 px-3.5">
-                <Skeleton className="size-[34px] shrink-0 rounded-[10px]" />
-                <Skeleton className="h-4 min-w-0 flex-1" />
-                <Skeleton className="h-3.5 w-12 shrink-0" />
-              </div>
-            ))}
-          </SkeletonWave>
-        </section>
+        <DayBodySkeleton />
       </div>
     </div>
+  );
+}
+
+/** Everything under the date. The page shows it too, until the whole day has been read. */
+export function DayBodySkeleton() {
+  return (
+    <>
+      <section>
+        <Skeleton className="mb-3.5 h-3 w-20" />
+        <div className="space-y-2.5">
+          <Skeleton className="h-4 w-11/12" />
+          <Skeleton className="h-4 w-2/3" />
+        </div>
+      </section>
+
+      <section>
+        <Skeleton className="mb-3 h-3 w-20" />
+        <div className="rounded-[18px] border border-border bg-card p-4">
+          <div className="flex h-[46px] items-center gap-1.5">
+            {Array.from({ length: 5 }, (_, i) => (
+              <Skeleton key={i} className="size-[38px] rounded-full" />
+            ))}
+          </div>
+          <Skeleton className="mt-4 h-9 w-40" />
+          <Skeleton className="mt-4 h-3 w-full rounded-md" />
+          <div className="mt-4 grid grid-cols-2 gap-x-5 gap-y-2.5">
+            {Array.from({ length: 4 }, (_, i) => (
+              <Skeleton key={i} className="h-4" />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <Skeleton className="mb-3 h-3 w-16" />
+        <div className="mb-3 max-sm:-mr-4">
+          <ToolbarSkeleton phoneRows={1} />
+        </div>
+        <TimeGridSkeleton rows={1} />
+      </section>
+
+      <section>
+        <Skeleton className="mb-3 h-3 w-16" />
+        <SkeletonWave className="rounded-[18px] border border-border bg-card">
+          {Array.from({ length: 3 }, (_, row) => (
+            <div key={row} className="flex h-[60px] items-center gap-3 px-3.5">
+              <Skeleton className="size-[34px] shrink-0 rounded-[10px]" />
+              <Skeleton className="h-4 min-w-0 flex-1" />
+              <Skeleton className="h-3.5 w-12 shrink-0" />
+            </div>
+          ))}
+        </SkeletonWave>
+      </section>
+    </>
   );
 }

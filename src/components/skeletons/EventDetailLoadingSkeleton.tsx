@@ -22,20 +22,27 @@ export function EventDetailLoadingSkeleton() {
           <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] lg:items-start lg:gap-10">
             {/* left: overview */}
             <div className="min-w-0">
-              <Skeleton className="h-4 w-36" />
-              <Skeleton className="mt-2 h-10 w-3/5 sm:h-12" />
-              <Skeleton className="mt-3 h-5 w-44" />
-              <Skeleton className="mt-3 h-5 w-full" />
+              <Skeleton className="my-0.5 h-4 w-36" />
+              <div className="mt-1 flex h-[61px] items-center sm:h-[78px]">
+                <Skeleton className="h-10 w-3/5 sm:h-12" />
+              </div>
+              <div className="mt-3 flex h-11 items-center sm:h-8">
+                <Skeleton className="h-5 w-44" />
+              </div>
+              <Skeleton className="mt-1 h-6 w-16 rounded-[7px]" />
+              <Skeleton className="mt-3.5 h-5 w-full" />
+              <Skeleton className="mt-1 mb-[22px] h-5 w-1/2 lg:hidden" />
               <div className="mt-5 grid grid-cols-2 gap-2.5">
                 {Array.from({ length: 2 }, (_, i) => (
                   <Skeleton key={i} className="h-[82px] rounded-[18px]" />
                 ))}
               </div>
-              <Skeleton className="mt-2.5 h-[178px] rounded-[18px] sm:h-auto sm:aspect-[620/178]" />
+              <Skeleton className="mt-2.5 h-[182px] rounded-[18px] sm:h-auto sm:aspect-[620/188]" />
               <div className="mt-2.5 grid grid-cols-2 gap-2.5">
                 <Skeleton className="h-[46px] rounded-full" />
                 <Skeleton className="h-[46px] rounded-full" />
               </div>
+              <Skeleton className="mt-2.5 h-14 rounded-[18px]" />
             </div>
 
             {/* right: log */}

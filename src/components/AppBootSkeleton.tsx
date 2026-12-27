@@ -13,6 +13,8 @@ import { EventDetailLoadingSkeleton } from "@/components/skeletons/EventDetailLo
 import { TagsLoadingSkeleton } from "@/components/skeletons/TagsLoadingSkeleton";
 import { TasksLoadingSkeleton } from "@/components/skeletons/TasksLoadingSkeleton";
 import { TrackerLoadingSkeleton } from "@/components/skeletons/TrackerLoadingSkeleton";
+import { TrashLoadingSkeleton } from "@/components/skeletons/TrashLoadingSkeleton";
+import { YearLoadingSkeleton } from "@/components/skeletons/YearLoadingSkeleton";
 
 type TrackerView = "week" | "activity" | "mood";
 
@@ -46,6 +48,8 @@ export function AppBootSkeleton() {
     // `/notes/<id>` boots the editor, bare `/notes` the overview.
     return <NotesLoadingSkeleton mode={/^\/notes\/.+/.test(path) ? "editor" : "overview"} />;
   }
+  if (path.startsWith("/year")) return <YearLoadingSkeleton />;
+  if (path.startsWith("/trash")) return <TrashLoadingSkeleton />;
   if (path === "/") return <DashboardLoadingSkeleton />;
   return <BrandLoader />;
 }

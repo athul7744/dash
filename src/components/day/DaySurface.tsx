@@ -32,12 +32,14 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { ActivityToolbar } from "@/components/tracker/ActivityToolbar";
 import { DailyJournalEntry } from "@/components/journal/DailyJournalEntry";
 import { HighlightDialog } from "@/components/day/HighlightDialog";
+import { DayBodySkeleton } from "@/components/skeletons/DayLoadingSkeleton";
 import { MoodPicker } from "@/components/dashboard/MoodPicker";
 import { useCurrentUserId } from "@/hooks/use-current-user-id";
 import { useDayCaptures, useDayOccurrences, useDayTasks } from "@/hooks/use-day";
 import { useSubjectLabels } from "@/hooks/use-events";
 import { useDayHighlights } from "@/hooks/use-highlights";
 import { useJournalEntryDays } from "@/hooks/use-journal";
+import { useSettled } from "@/hooks/use-settled";
 import { useBacklinks, useLinkedTargets } from "@/hooks/use-links";
 import { useTimeGrid } from "@/hooks/use-time-grid";
 import { getDueDateInfo } from "@/lib/tasks/tasks";
@@ -140,7 +142,7 @@ export function DaySurface() {
   const tasks = useDayTasks(dateKey);
   // A task finished on the day it was due is in both lists; it shows once, as done.
   const due = tasks.due.filter((task) => !tasks.completed.some((done) => done.id === task.id));
-  const { occurrences } = useDayOccurrences(dateKey);
+  const { occurrences, isLoading: loadingOccurrences } = useDayOccurrences(dateKey);
   const captures = useDayCaptures(dateKey);
   const subjectLabels = useSubjectLabels(
     useMemo(() => occurrences.map((occurrence) => ({ id: occurrence.thingId, kind: occurrence.subjectKind })), [occurrences]),
@@ -167,7 +169,10 @@ export function DaySurface() {
     [dateKey, grid.data, grid.colorMap],
   );
 
-  const highlights = useDayHighlights(dateKey);
+  const { highlights, isLoading: loadingHighlights } = useDayHighlights(dateKey);
+  // The day shows whole: an unread day would say nothing was tracked, and each part
+  // landing on its own would push the ones below it down.
+  const isReady = useSettled(grid.isLoading || tasks.isLoading || captures.isLoading || loadingOccurrences || loadingHighlights);
   const { toast } = useToast();
   const [highlightOpen, setHighlightOpen] = useState(false);
   const [editingHighlight, setEditingHighlight] = useState<Highlight | null>(null);
@@ -265,6 +270,7 @@ export function DaySurface() {
           </div>
         </header>
 
+        {isReady ? (<>
         {highlights.length > 0 ? (
           <div role="group" aria-label="Highlights" className="space-y-2">
             {highlights.map((highlight) => (
@@ -447,6 +453,7 @@ export function DaySurface() {
             </EntityList>
           </Section>
         ) : null}
+        </>) : <DayBodySkeleton />}
       </div>
       </ViewTransition>
 

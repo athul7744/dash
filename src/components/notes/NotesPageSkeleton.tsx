@@ -1,11 +1,13 @@
 import { Skeleton, SkeletonWave } from "@/components/ui/skeleton";
+import { useNotesOverviewView } from "@/hooks/use-notes-overview-view";
+import type { OverviewView } from "@/lib/notes/overview-view";
 
 // Every placeholder here is the size of what it stands for, so nothing moves when
 // the content arrives.
 
 /* ============================ The list ============================ */
 
-export function NotesOverviewGallerySkeleton() {
+function NotesOverviewGallerySkeleton() {
   return (
     <SkeletonWave className="grid grid-cols-2 gap-3 sm:gap-[18px] sm:[grid-template-columns:repeat(auto-fill,minmax(15.5rem,1fr))]">
       {Array.from({ length: 4 }).map((_, index) => (
@@ -13,7 +15,8 @@ export function NotesOverviewGallerySkeleton() {
           <Skeleton className="size-6 rounded-md" />
           <Skeleton className="mt-3 h-5 w-3/4" />
           <Skeleton className="mt-2.5 h-3.5 w-full" />
-          <Skeleton className="mt-1.5 h-3.5 w-5/6" />
+          <Skeleton className="mt-1.5 h-3.5 w-full" />
+          <Skeleton className="mt-1.5 h-3.5 w-1/2" />
           <div className="mt-auto flex items-center gap-2 pt-3">
             <Skeleton className="size-2 rounded-full" />
             <Skeleton className="h-3 w-16" />
@@ -25,7 +28,7 @@ export function NotesOverviewGallerySkeleton() {
   );
 }
 
-export function NotesOverviewRowsSkeleton() {
+function NotesOverviewRowsSkeleton() {
   return (
     <SkeletonWave className="rounded-[18px] border border-border bg-card p-1">
       {Array.from({ length: 4 }).map((_, index) => (
@@ -40,7 +43,7 @@ export function NotesOverviewRowsSkeleton() {
   );
 }
 
-export function NotesOverviewSpineSkeleton({ pins = false }: { pins?: boolean }) {
+function NotesOverviewSpineSkeleton({ pins = false }: { pins?: boolean }) {
   if (pins) {
     return (
       <div className="flex flex-wrap gap-2">
@@ -67,6 +70,13 @@ export function NotesOverviewSpineSkeleton({ pins = false }: { pins?: boolean })
   );
 }
 
+/** One group in the layout the list is set to. */
+export function OverviewSkeleton({ view, section }: { view: OverviewView; section: "favorites" | "recent" }) {
+  if (view === "rows") return <NotesOverviewRowsSkeleton />;
+  if (view === "spine") return <NotesOverviewSpineSkeleton pins={section === "favorites"} />;
+  return <NotesOverviewGallerySkeleton />;
+}
+
 /** The list's search field and tags. */
 export function NotesListBarSkeleton() {
   return (
@@ -83,6 +93,7 @@ export function NotesListBarSkeleton() {
 }
 
 export function NotesOverviewSkeleton() {
+  const { view } = useNotesOverviewView();
   return (
     <div className="space-y-7">
       {["w-20", "w-32"].map((width, index) => (
@@ -93,7 +104,7 @@ export function NotesOverviewSkeleton() {
             {index === 0 ? <Skeleton className="ml-auto h-10 w-[142px] rounded-full sm:h-9 sm:w-72" /> : null}
           </div>
           <div className="pt-2">
-            <NotesOverviewGallerySkeleton />
+            <OverviewSkeleton view={view} section={index === 0 ? "favorites" : "recent"} />
           </div>
         </section>
       ))}

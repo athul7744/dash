@@ -96,7 +96,7 @@ export function NotesWorkspace() {
   const { pages: searchPages = [] } = useAllNotePagesWithPreview(isPageSearchOpen);
   const [recentLimit, setRecentLimit] = useState(RECENT_PAGE_SIZE);
   const { pages: recentPages = [], isLoading: isLoadingRecentPages } = useRecentNotePages(recentLimit);
-  const { pages: favoritePageRows = [] } = useFavoriteNotePages();
+  const { pages: favoritePageRows = [], isLoading: isLoadingFavorites } = useFavoriteNotePages();
   const { tags: allTags } = useAllTags();
 
   const {
@@ -138,7 +138,8 @@ export function NotesWorkspace() {
   // Settled once, not "loading right now": the recent-pages query re-runs on
   // every block write, and gating the list on its raw flag sent the whole screen
   // back to a skeleton each time you returned to it.
-  const isLoading = !useSettled(isLoadingRecentPages);
+  // Both groups together, or Favorites would arrive late and push the rest down.
+  const isLoading = !useSettled(isLoadingRecentPages || isLoadingFavorites);
 
   const { isDisplayingOverview, transitionToEditor, transitionToOverview } = useNotesSurfaceState(selectedPageId);
 

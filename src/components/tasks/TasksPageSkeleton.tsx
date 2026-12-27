@@ -35,6 +35,10 @@ function TaskCardSkeleton() {
         <div className="mt-2.5 flex h-7 items-center gap-2 max-sm:h-7">
           <Skeleton className="h-4 w-24" />
           <Skeleton className="h-[22px] w-16 rounded-[7px]" />
+          <Skeleton className="h-[22px] w-14 rounded-[7px]" />
+        </div>
+        <div className="mt-1.5 flex h-[31px] items-center justify-end gap-4 max-sm:gap-6">
+          {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="size-4 rounded" />)}
         </div>
       </div>
     </div>

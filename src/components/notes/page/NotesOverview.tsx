@@ -5,6 +5,7 @@ import { History, Star } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 
 import { FadeIn } from "@/components/motion/FadeIn";
+import { OverviewSkeleton } from "@/components/notes/NotesPageSkeleton";
 import { EmptyState } from "@/components/shell/EmptyState";
 import { Button } from "@/components/ui/button";
 import { useNotesOverviewView } from "@/hooks/use-notes-overview-view";
@@ -12,7 +13,7 @@ import { filterByTag } from "@/lib/notes/tag-directory";
 
 import type { NormalizedNotePage, TagDirectoryEntry } from "./types";
 import { ViewSwitch } from "./ViewSwitch";
-import { FavoritesList, InfiniteSentinel, OverviewSkeleton, RecentList, Section } from "./overview-views";
+import { FavoritesList, InfiniteSentinel, RecentList, Section } from "./overview-views";
 
 /** Favorites are capped in the view and revealed this many at a time. */
 const FAVORITES_PAGE_SIZE = 10;

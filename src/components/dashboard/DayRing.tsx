@@ -13,7 +13,7 @@ const MARKS = [
 /**
  * Today's hours around the greeting. It reads the tracker's own cells and colours
  * but is not for painting; the plain grey stretches are hours with nothing in them,
- * and the dot is the time now.
+ * and the dot is the time now. While they load, a light goes round the band.
  */
 export function DayRing({
   hours,
@@ -58,8 +58,10 @@ export function DayRing({
             {mark.text}
           </text>
         ))}
-        <circle data-slot="now" cx={dot.x} cy={dot.y} r="9" fill="var(--foreground)" stroke="var(--background)" strokeWidth="4" />
+        {/* The boot skeleton is drawn ahead of time, when "now" was another hour. */}
+        {isLoading ? null : <circle data-slot="now" cx={dot.x} cy={dot.y} r="9" fill="var(--foreground)" stroke="var(--background)" strokeWidth="4" />}
       </svg>
+      {isLoading ? <div data-slot="ring-sweep" aria-hidden className="ring-sweep absolute inset-0" /> : null}
       <div className="absolute inset-[62px] flex flex-col items-center justify-center text-center">{children}</div>
     </div>
   );

@@ -3,6 +3,7 @@
 import { useQuery } from '@powersync/react';
 
 import { useCachedQuery } from '@/hooks/use-cached-query';
+import { useSettled } from '@/hooks/use-settled';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -117,12 +118,15 @@ export default function Home() {
 
   // Subtasks for the loaded parents only (scoped, not the whole table).
   const parentIds = topLevelTasks.map((t) => t.id);
-  const { data: subtaskRows = [] } = useQuery<Task>(
+  const { data: subtaskRows, isFetching: fetchingSubtasks } = useCachedQuery<Task>(
     parentIds.length
       ? `SELECT * FROM tasks WHERE parent_id IN (${parentIds.map(() => '?').join(',')})`
       : `SELECT * FROM tasks WHERE 0`,
     parentIds,
+    { reportFetching: true },
   );
+  // A card with subtasks is far taller, so the first list waits for them.
+  const hasSubtasks = useSettled(loadingTasks || fetchingSubtasks);
 
   // Reset the scroll windows whenever the filters change (adjust-during-render, so
   // no setState-in-effect).
@@ -231,7 +235,7 @@ export default function Home() {
     </div>
   );
 
-  const isInitialLoading = loadingTags || (loadingTasks && topLevelTasks.length === 0);
+  const isInitialLoading = loadingTags || !hasSubtasks || (loadingTasks && topLevelTasks.length === 0);
 
   return (
     <div className="flex flex-col h-full w-full bg-background overflow-hidden min-w-0">

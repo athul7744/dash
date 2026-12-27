@@ -13,6 +13,7 @@ import { stripRefs } from "@/lib/links/tokens";
 import { getLinkHost } from "@/lib/tasks/tasks";
 import { cn, formatRelativeTime } from "@/lib/shared/utils";
 
+import { RevisitBones } from "./DashBones";
 import { DASH_LINK, DashSection } from "./DashSection";
 
 /**
@@ -32,6 +33,7 @@ export function DashboardBookmarks({ variant = "card" }: { variant?: "card" | "h
   const daily = useMemo(() => pickDailyBookmark(bookmarks, new Date()), [bookmarks]);
   const current = bookmarks.find((b) => b.id === overrideId) ?? daily;
 
+  if (isLoading && variant === "card") return <RevisitBones />;
   if (isLoading || !current) return null;
 
   const host = getLinkHost(current.url) ?? current.url;

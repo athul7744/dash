@@ -7,6 +7,7 @@ import { AppHeader } from "@/components/AppHeader";
 import { EmptyState } from "@/components/shell/EmptyState";
 import { EntityTile } from "@/components/shell/EntityTile";
 import { SectionLabel } from "@/components/shell/SectionLabel";
+import { TRASH_LIST, TRASH_PAGE, TRASH_ROW, TrashListSkeleton } from "@/components/skeletons/TrashLoadingSkeleton";
 import { useToast } from "@/components/toast/ToastProvider";
 import {
   AlertDialog,
@@ -18,7 +19,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Skeleton, SkeletonWave } from "@/components/ui/skeleton";
 import { useTrashedItems, type TrashedItem } from "@/hooks/use-trash";
 import { stripRefs } from "@/lib/links/tokens";
 import { getApp } from "@/lib/shared/apps";
@@ -41,8 +41,6 @@ const AGES = [
   { label: "Earlier", days: Infinity },
 ];
 
-const ROW = "flex min-h-[66px] items-center gap-3 border-t border-border py-1.5 first:border-t-0";
-const LIST = "overflow-hidden rounded-[18px] border border-border bg-card pr-1.5 pl-3.5";
 
 function TrashRow({
   item,
@@ -87,10 +85,10 @@ function TrashRow({
   // While selecting, the row is one big tap target and the per-row actions are
   // gone: choosing and acting on a single item are different jobs, and a button
   // inside a label fires the label too.
-  if (selecting) return <label className={cn(ROW, "cursor-pointer pr-2")}>{body}</label>;
+  if (selecting) return <label className={cn(TRASH_ROW, "cursor-pointer pr-2")}>{body}</label>;
 
   return (
-    <div className={ROW}>
+    <div className={TRASH_ROW}>
       {body}
       <div className="flex shrink-0 items-center">
         <button
@@ -113,29 +111,6 @@ function TrashRow({
         </button>
       </div>
     </div>
-  );
-}
-
-function TrashSkeleton() {
-  return (
-    <>
-      <div className="mb-3 flex h-11 items-center sm:h-9">
-        <Skeleton className="h-4 w-20" />
-      </div>
-      <Skeleton className="mb-2.5 h-4 w-24" />
-      <SkeletonWave className={LIST}>
-        {Array.from({ length: 6 }, (_, i) => (
-          <div key={i} className={ROW}>
-            <Skeleton className="size-9 shrink-0 rounded-[10px]" />
-            <div className="min-w-0 flex-1 space-y-2">
-              <Skeleton className="h-4 w-1/2" />
-              <Skeleton className="h-3 w-28" />
-            </div>
-            <Skeleton className="mr-3 h-4 w-28 rounded-full" />
-          </div>
-        ))}
-      </SkeletonWave>
-    </>
   );
 }
 
@@ -233,9 +208,9 @@ export default function TrashPage() {
     <>
       <AppHeader app={trashApp} back="/" />
 
-      <div className="skeleton-settle-in mx-auto max-w-3xl px-[var(--app-gutter-x)] pt-3 pb-[calc(var(--app-bar-top)+2.5rem)] sm:pt-7 sm:pb-16">
+      <div className={cn(TRASH_PAGE, "skeleton-settle-in")}>
         {isLoading ? (
-          <TrashSkeleton />
+          <TrashListSkeleton />
         ) : items.length === 0 ? (
           <EmptyState className="mt-2 min-h-52 sm:mt-0">Nothing in the trash.</EmptyState>
         ) : (
@@ -288,7 +263,7 @@ export default function TrashPage() {
                 <SectionLabel count={group.items.length} className="mb-2.5">
                   {group.label}
                 </SectionLabel>
-                <div className={LIST}>
+                <div className={TRASH_LIST}>
                   {group.items.map((item) => (
                     <TrashRow
                       key={item.id}

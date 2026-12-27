@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
-import { Skeleton } from "@/components/ui/skeleton";
 import type { TodayHours } from "@/hooks/use-today-hours";
 import { itemColor } from "@/lib/shared/item-colors";
 import { cn } from "@/lib/shared/utils";
 
+import { DashBone } from "./DashBones";
 import { DASH_LINK, DashSection } from "./DashSection";
 
 /** The ring's hours as a figure, with each activity's share beside it. */
@@ -18,7 +18,7 @@ export function TodayTracking({ today }: { today: TodayHours }) {
   return (
     <DashSection app="tracker" label="Tracked today">
       {isLoading ? (
-        <Skeleton className="mt-2.5 h-16 w-52 bg-foreground/10" />
+        <DashBone className="mt-2.5 h-16 w-52 rounded-2xl" />
       ) : (
         <p className="mt-2.5 flex items-baseline gap-2.5">
           <span className="font-heading text-[64px] leading-none font-bold tracking-[-0.04em] text-foreground tabular-nums">

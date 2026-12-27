@@ -5,20 +5,23 @@ const state = vi.hoisted(() => ({
   rows: [] as Record<string, unknown>[],
   hero: { kind: "plan" as string, topTask: null as unknown, yesterdayKey: "2026-01-04", ready: true },
   execute: vi.fn(async () => undefined),
+  loading: false,
 }));
 
 vi.mock("@powersync/react", () => ({
-  useQuery: (sql: string) => ({ data: sql.includes("FROM tasks") ? state.rows : [], isLoading: false }),
+  useQuery: (sql: string) => ({ data: sql.includes("FROM tasks") ? state.rows : [], isLoading: state.loading }),
 }));
 vi.mock("@/lib/powersync/db", () => ({ db: { execute: state.execute } }));
-vi.mock("@/lib/shared/auth", () => ({ getCurrentUserId: async () => "user-1" }));
+vi.mock("@/lib/shared/auth", () => ({ getCurrentUserId: async () => "user-1", cachedUserIdOrNull: () => "user-1" }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/" }));
 vi.mock("@/components/AppHeader", () => ({ SearchHint: () => null }));
 vi.mock("@/components/command/EntityPopup", () => ({ EntityPopup: () => null }));
 vi.mock("@/hooks/use-hero-action", () => ({ useHeroAction: () => state.hero }));
 vi.mock("@/hooks/use-moods", () => ({ useMoods: () => [{ id: "m1", label: "Good", color: "emerald", value: 4 }] }));
 
+import { DashboardBookmarks } from "@/components/dashboard/DashboardBookmarks";
 import { DashboardHero } from "@/components/dashboard/DashboardHero";
+import { DashboardQuote } from "@/components/dashboard/DashboardQuote";
 import { DayRing } from "@/components/dashboard/DayRing";
 import { TodayTasks } from "@/components/dashboard/TodayTasks";
 import { TodayTracking } from "@/components/dashboard/TodayTracking";
@@ -37,6 +40,7 @@ const today = (over: Partial<TodayHours> = {}): TodayHours => ({
 beforeEach(() => {
   vi.clearAllMocks();
   state.rows = [];
+  state.loading = false;
   state.hero = { kind: "plan", topTask: null, yesterdayKey: "2026-01-04", ready: true };
 });
 
@@ -52,6 +56,15 @@ describe("DayRing", () => {
     const { container } = render(<DayRing {...today({ isLoading: true })}>Hello</DayRing>);
     expect(container.querySelector("path[data-activity]")).toBeNull();
     expect(screen.getByRole("img").getAttribute("aria-label")).toContain("loading");
+  });
+
+  it("shows a light going round while it loads, and the time only once it has", () => {
+    const { container, rerender } = render(<DayRing {...today({ isLoading: true })}>Hello</DayRing>);
+    expect(container.querySelector("[data-slot=ring-sweep]")).not.toBeNull();
+    expect(container.querySelector("[data-slot=now]")).toBeNull();
+    rerender(<DayRing {...today()}>Hello</DayRing>);
+    expect(container.querySelector("[data-slot=ring-sweep]")).toBeNull();
+    expect(container.querySelector("[data-slot=now]")).not.toBeNull();
   });
 });
 
@@ -77,8 +90,28 @@ describe("DashboardHero", () => {
     expect(screen.getAllByRole("group")).toHaveLength(1);
     view.unmount();
     state.hero = { ...state.hero, ready: false };
-    show();
+    const waiting = show();
     expect(screen.queryByRole("group")).toBeNull();
+    expect(waiting.container.querySelector("[data-slot=mood-bones]")).not.toBeNull();
+    waiting.unmount();
+    state.hero = { ...state.hero, ready: true };
+    expect(show().container.querySelector("[data-slot=mood-bones]")).toBeNull();
+  });
+});
+
+describe("the quote and bookmark cards", () => {
+  it.each([
+    ["Quote of the day", DashboardQuote],
+    ["Revisit", DashboardBookmarks],
+  ])("%s keeps its place while it loads, on Dash alone, and leaves when there is nothing to show", (name, Card) => {
+    state.loading = true;
+    const view = render(<Card />);
+    expect(screen.getByRole("region", { name })).toBeTruthy();
+    view.rerender(<Card variant="hero" />);
+    expect(view.container.innerHTML).toBe("");
+    state.loading = false;
+    view.rerender(<Card />);
+    expect(view.container.innerHTML).toBe("");
   });
 });
 
@@ -111,6 +144,17 @@ describe("TodayTasks", () => {
     expect(screen.getAllByRole("button", { name: "Mark complete" })).toHaveLength(5);
     expect(screen.getByText("+1 more due")).toBeTruthy();
     expect(within(screen.getByRole("region", { name: "Today's tasks" })).getByText("upcoming", { exact: false }).textContent).toContain("1");
+  });
+
+  it("holds rows open while it reads, and says nothing is due only once it knows", () => {
+    state.loading = true;
+    const view = show();
+    expect(view.container.querySelectorAll("[data-slot=task-bone]").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Nothing due today.")).toBeNull();
+    view.unmount();
+    state.loading = false;
+    expect(show().container.querySelector("[data-slot=task-bone]")).toBeNull();
+    expect(screen.getByText("Nothing due today.")).toBeTruthy();
   });
 
   it("lists what is due today, and doesn't count it as upcoming", () => {

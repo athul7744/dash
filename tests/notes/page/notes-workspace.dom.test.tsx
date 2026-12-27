@@ -8,7 +8,7 @@
 import { useEffect, type ReactNode } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
-const mocks = vi.hoisted(() => ({ pathname: "/notes/b", deleted: [] as string[] }));
+const mocks = vi.hoisted(() => ({ pathname: "/notes/b", deleted: [] as string[], loadingFavorites: false }));
 
 vi.mock("next/navigation", () => ({ usePathname: () => mocks.pathname, useRouter: () => ({ push: () => {}, prefetch: () => {} }), useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/lib/powersync/db", () => ({ db: {} }));
@@ -18,7 +18,7 @@ vi.mock("@/hooks/use-new-item-param", () => ({ useNewItemParam: () => {} }));
 vi.mock("@/hooks/use-notes", () => {
   const pages = ["a", "b"].map((id) => ({ id, title: `Note ${id}`, properties: "{}" }));
   const read = () => ({ pages, isLoading: false });
-  return { useAllNotePages: read, useAllNotePagesWithPreview: read, useRecentNotePages: read, useFavoriteNotePages: read };
+  return { useAllNotePages: read, useAllNotePagesWithPreview: read, useRecentNotePages: read, useFavoriteNotePages: () => ({ pages, isLoading: mocks.loadingFavorites }) };
 });
 vi.mock("@/components/AppHeader", () => ({ AppHeader: ({ phoneTools }: { phoneTools?: ReactNode }) => <div>{phoneTools}</div> }));
 vi.mock("@/components/shell/MainButton", () => ({ MainButton: () => null }));
@@ -43,7 +43,7 @@ vi.mock("@/components/notes/page/NotesPageSearchPopup", () => ({ NotesPageSearch
 vi.mock("@/components/notes/page/NotesPagesPanel", () => ({ NotesPagesPanel: () => null, NotesPagesDrawer: ({ open }: { open: boolean }) => (open ? <p>pages drawer</p> : null) }));
 vi.mock("@/components/notes/ManagePropertiesDialog", () => ({ ManagePropertiesDialog: () => null }));
 vi.mock("@/components/notes/PagePeekPopover", () => ({ PagePeekPopover: () => null }));
-vi.mock("@/components/notes/page/NotesOverview", () => ({ NotesOverview: () => null }));
+vi.mock("@/components/notes/page/NotesOverview", () => ({ NotesOverview: ({ isLoading }: { isLoading: boolean }) => <p>{isLoading ? "list waiting" : "list ready"}</p> }));
 vi.mock("@/lib/notes/editor/block-persister", () => ({ flushAllBlockDocumentPersisters: () => {} }));
 vi.mock("@/components/notes/page/NotePageShell", () => ({
   NotePageShell: function NotePageShell({ pageId, onStateChange, isOutlineOpen }: { pageId: string; onStateChange: (handle: object) => void; isOutlineOpen: boolean }) {
@@ -70,6 +70,20 @@ const press = (name: string) => act(async () => { fireEvent.click(screen.getAllB
 
 beforeEach(() => { mocks.deleted = []; });
 afterEach(cleanup);
+
+describe("the list of notes", () => {
+  it("waits for the favorites as well, which sit above the rest", async () => {
+    mocks.pathname = "/notes";
+    mocks.loadingFavorites = true;
+    const view = render(<NotesWorkspace />);
+    await act(async () => {});
+    expect(screen.getByText("list waiting")).toBeTruthy();
+    mocks.loadingFavorites = false;
+    view.rerender(<NotesWorkspace />);
+    await act(async () => {});
+    expect(screen.getByText("list ready")).toBeTruthy();
+  });
+});
 
 describe("leaving a note with something open over it", () => {
   it("deletes the note it asked about", async () => {

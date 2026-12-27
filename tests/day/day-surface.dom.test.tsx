@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
   state: "pending",
   completed: [] as unknown[],
   hours: {} as Record<string, string>,
+  loading: false,
 }));
 
 // Next ships the React build that has it; the one installed for tests does not.
@@ -34,7 +35,7 @@ vi.mock("@/hooks/use-events", () => ({ useSubjectLabels: () => new Map() }));
 vi.mock("@/hooks/use-journal", () => ({ useJournalEntryDays: () => new Set() }));
 vi.mock("@/hooks/use-links", () => ({ useLinkedTargets: () => new Set(), useBacklinks: () => [] }));
 vi.mock("@/hooks/use-tags", () => ({ useAllTags: () => ({ tags: [{ id: "g1", name: "Family", color: "rose" }], isLoading: false }) }));
-vi.mock("@/hooks/use-highlights", () => ({ useDayHighlights: () => h.highlights, useHighlightsForDays: () => new Map() }));
+vi.mock("@/hooks/use-highlights", () => ({ useDayHighlights: () => ({ highlights: h.highlights, isLoading: false }), useHighlightsForDays: () => new Map() }));
 vi.mock("@/lib/highlights/highlights", async (original) => ({
   ...(await original<object>()),
   deleteHighlight: h.deleteHighlight,
@@ -48,6 +49,7 @@ vi.mock("@/hooks/use-time-grid", () => ({
     colorMap: { Work: "indigo", Sleep: "slate" },
     categoryMap: {},
     moods: [],
+    isLoading: h.loading,
     setCell: h.setCell,
   }),
 }));
@@ -59,6 +61,18 @@ const HIGHLIGHT = { id: "h1", at: "2026-12-26", title: "Moved house", note: "At 
 const show = () => render(<ToastProvider><DaySurface /></ToastProvider>);
 
 afterEach(() => vi.useRealTimers());
+it("says nothing about the day until all of it is read, but names it at once", () => {
+  h.loading = true;
+  const view = show();
+  expect(screen.getByRole("heading", { name: "Saturday" })).toBeTruthy();
+  expect(screen.queryByText(/hours tracked/)).toBeNull();
+  expect(view.container.querySelector(".skeleton")).not.toBeNull();
+  h.loading = false;
+  view.rerender(<ToastProvider><DaySurface /></ToastProvider>);
+  expect(screen.getByText("hours tracked")).toBeTruthy();
+  expect(view.container.querySelector(".skeleton")).toBeNull();
+});
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(2027, 0, 3, 12) });
   vi.clearAllMocks();
@@ -68,6 +82,7 @@ beforeEach(() => {
   h.state = "pending";
   h.completed = [];
   h.hours = {};
+  h.loading = false;
 });
 
 describe("the day page", () => {

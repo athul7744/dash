@@ -6,11 +6,6 @@ import { ChevronDown, Star, type LucideIcon } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 
 import { AnimatedList, MotionListItem } from "@/components/motion/AnimatedList";
-import {
-  NotesOverviewGallerySkeleton,
-  NotesOverviewRowsSkeleton,
-  NotesOverviewSpineSkeleton,
-} from "@/components/notes/NotesPageSkeleton";
 import { useImageSource } from "@/hooks/use-image-source";
 import type { OverviewView } from "@/lib/notes/overview-view";
 import { SPRING_SOFT } from "@/lib/shared/motion";
@@ -172,12 +167,6 @@ export function Section({
   );
 }
 
-export function OverviewSkeleton({ view, section }: { view: OverviewView; section: "favorites" | "recent" }) {
-  if (view === "rows") return <NotesOverviewRowsSkeleton />;
-  if (view === "spine") return <NotesOverviewSpineSkeleton pins={section === "favorites"} />;
-  return <NotesOverviewGallerySkeleton />;
-}
-
 /* ============================ List ============================ */
 
 function PageRow({ page, onSelectPage, onToggleFavorite }: ItemProps) {
@@ -217,8 +206,9 @@ function RowList({ pages, ...props }: Omit<ListProps, "view">) {
 
 /** A card's banner, at the crop its page uses. */
 function CardBanner({ attachmentId, align }: { attachmentId: string; align: number }) {
-  const { url } = useImageSource(attachmentId);
-  if (!url) return null;
+  const { url, isMissing } = useImageSource(attachmentId);
+  // Its place is held while it loads: a row growing late moves every note under it.
+  if (!url) return isMissing ? null : <div data-slot="banner-space" className="h-[70px] shrink-0 bg-app-tint sm:h-24" />;
 
   return (
     // eslint-disable-next-line @next/next/no-img-element

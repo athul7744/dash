@@ -20,6 +20,7 @@ import { getDueDateInfo, setTaskState } from "@/lib/tasks/tasks";
 import { logLinkedEvents, recordTaskState, trackTaskCompletion } from "@/lib/tasks/undo-state";
 import { haptic } from "@/lib/shared/haptics";
 
+import { TaskBones } from "./DashBones";
 import { DASH_LINK, DashSection } from "./DashSection";
 
 type TaskRow = Task & { id: string };
@@ -121,7 +122,9 @@ export function TodayTasks() {
       }
     >
       <div className="mt-2.5 -ml-2.5">
-        {due.length === 0 && !isLoading ? (
+        {isLoading ? (
+          <TaskBones />
+        ) : due.length === 0 ? (
           <p className="flex h-12 items-center pl-2.5 font-serif text-[17px] text-foreground/75">Nothing due today.</p>
         ) : (
           <ul>

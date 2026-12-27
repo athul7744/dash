@@ -476,6 +476,18 @@ body[data-display-font="bricolage"] {
   animation: none;
 }
 
+/* Dash's ring while the day loads: a light going round the band. The band's edges
+   are the ring's own (`RING` in day-ring.ts: 136 and 166 of 170). It turns by
+   transform, so it keeps going while the page is busy opening the database. */
+.ring-sweep {
+  background: conic-gradient(transparent 35%, var(--app-accent));
+  mask: radial-gradient(closest-side, transparent 79.7%, #000 80.3% 97.3%, transparent 97.9%);
+  animation: ringSweep 1.6s linear infinite;
+}
+@keyframes ringSweep {
+  to { transform: rotate(1turn); }
+}
+
 /* Skeleton→content handoff: content settles in when it replaces the skeleton. */
 .skeleton-settle-in {
   animation: fadeSlideIn var(--motion-duration-slow) var(--motion-ease-standard) both;

@@ -1,8 +1,8 @@
 "use client";
 
-import { useQuery } from "@powersync/react";
 import { motion, useReducedMotion } from "motion/react";
 
+import { useCachedQuery } from "@/hooks/use-cached-query";
 import { useMoods } from "@/hooks/use-moods";
 import { useOptimisticValue } from "@/hooks/use-optimistic-value";
 import { SPRING_SOFT } from "@/lib/shared/motion";
@@ -10,6 +10,8 @@ import { cn } from "@/lib/shared/utils";
 import { localDateKey } from "@/lib/tracker/day-keys";
 import { moodByValue, moodHex } from "@/lib/tracker/moods";
 import { setDailyRating } from "@/lib/tracker/ratings";
+
+import { MoodBones } from "./DashBones";
 
 /**
  * A day's mood as a row of dots — one per configured mood (worst→best). Writes
@@ -30,7 +32,7 @@ export function MoodPicker({
   const localKey = dateKey ?? localDateKey(new Date());
   const moods = useMoods();
 
-  const { data: ratingRows = [] } = useQuery<{ score: number }>(
+  const { data: ratingRows, isLoading } = useCachedQuery<{ score: number }>(
     `SELECT score FROM daily_ratings WHERE rating_date = ? LIMIT 1`,
     [localKey],
   );
@@ -44,6 +46,8 @@ export function MoodPicker({
     setScore(next);
     void setDailyRating(localKey, next);
   };
+
+  if (isLoading) return <MoodBones className={className} />;
 
   return (
     <div role="group" aria-label={prompt} className={cn("flex flex-wrap items-center gap-1", className)}>

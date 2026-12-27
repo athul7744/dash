@@ -5,12 +5,14 @@
 import { useState } from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
+import { NotesOverviewSkeleton } from "@/components/notes/NotesPageSkeleton";
 import { NotesListBar } from "@/components/notes/page/NotesListBar";
 import { NotesOverview } from "@/components/notes/page/NotesOverview";
 import type { NormalizedNotePage } from "@/components/notes/page/types";
 import { buildTagDirectory } from "@/lib/notes/tag-directory";
 
-vi.mock("@/hooks/use-image-source", () => ({ useImageSource: () => ({ url: null }) }));
+const image = vi.hoisted(() => ({ url: null as string | null, isMissing: false }));
+vi.mock("@/hooks/use-image-source", () => ({ useImageSource: () => image }));
 
 const TAGS = [
   { id: "t-walks", name: "walks", color: "green" },
@@ -138,6 +140,29 @@ describe("the layout switch", () => {
     fireEvent.click(within(strip()).getByRole("button", { name: /books/ }));
     expect(switches()).toHaveLength(1);
     expect(switches()[0].closest("section")!.textContent).toContain("Recently opened");
+  });
+
+  it("has placeholders in the layout the list was left in", () => {
+    localStorage.setItem("notes-overview-view", "spine");
+    const { container, unmount } = render(<NotesOverviewSkeleton />);
+    expect(container.querySelector(".grid")).toBeNull();
+    unmount();
+    localStorage.setItem("notes-overview-view", "gallery");
+    expect(render(<NotesOverviewSkeleton />).container.querySelector(".grid")).not.toBeNull();
+  });
+
+  it("holds a banner's place while it loads, and gives it up only when the file is gone", () => {
+    localStorage.setItem("notes-overview-view", "gallery");
+    const page = { ...note("sea", [], true), bannerAttachmentId: "b1" };
+    const view = () => (
+      <NotesOverview favoritePages={[page]} recentPages={[]} selectedTag={null} isLoading={false} recentHasMore={false} onLoadMoreRecent={() => {}} onSelectPage={() => {}} onToggleFavorite={() => {}} />
+    );
+    const { container, rerender } = render(view());
+    expect(container.querySelector("[data-slot=banner-space]")).not.toBeNull();
+    image.isMissing = true;
+    rerender(view());
+    expect(container.querySelector("[data-slot=banner-space]")).toBeNull();
+    image.isMissing = false;
   });
 
   it("changes the layout and remembers it", () => {

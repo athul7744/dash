@@ -2,7 +2,8 @@
 
 import { useMemo } from "react";
 
-import { useEntityTags } from "@/hooks/use-entity-tags";
+import { useCachedQuery } from "@/hooks/use-cached-query";
+import { tagIdsByEntity } from "@/hooks/use-entity-tags";
 import { useSystemPageBlocks, type SystemPageBlockRow } from "@/hooks/use-system-page-blocks";
 import {
   groupByYear,
@@ -26,21 +27,24 @@ function toHighlight(row: SystemPageBlockRow): Omit<Highlight, "tagIds"> {
  *
  * One cached query for the whole registry: the collection is a few hundred rows
  * at the very most, so the by-year and by-day views derive from this rather than
- * each running its own (unindexable) JSON predicate against `blocks`. Tags come
- * from one more batched query over the same ids — `entity_tags` is where a
- * waypoint's membership, and so its colour, lives.
+ * each running its own (unindexable) JSON predicate against `blocks`. Their tags
+ * are read alongside, by kind rather than by id, and it is loading until both are
+ * in: a highlight is taller with its tags, so showing it without them would move
+ * everything below.
  */
 export function useHighlights(): { events: Highlight[]; isLoading: boolean } {
-  const { items, isLoading } = useSystemPageBlocks(HIGHLIGHT_STORED_KIND, HIGHLIGHTS_KEY, HIGHLIGHT_BLOCK_TYPE, toHighlight);
-  const tagIds = useMemo(() => items.map((event) => event.id), [items]);
-  const tagsByEvent = useEntityTags(tagIds);
+  const { items, isLoading: loadingItems } = useSystemPageBlocks(HIGHLIGHT_STORED_KIND, HIGHLIGHTS_KEY, HIGHLIGHT_BLOCK_TYPE, toHighlight);
+  const { data: links, isLoading: loadingTags } = useCachedQuery<{ entity_id: string; tag_id: string }>(
+    "SELECT entity_id, tag_id FROM entity_tags WHERE entity_kind = 'highlight'",
+  );
+  const tagsByEvent = useMemo(() => tagIdsByEntity(links), [links]);
 
   const events = useMemo(
     () => items.map((event) => ({ ...event, tagIds: tagsByEvent.get(event.id) ?? [] })),
     [items, tagsByEvent],
   );
 
-  return { events, isLoading };
+  return { events, isLoading: loadingItems || loadingTags };
 }
 
 /** Events grouped by year — newest year first, oldest day first inside a year. */
@@ -86,13 +90,14 @@ export function useHighlightsForDays(dayKeys: readonly string[]): Map<string, Hi
 }
 
 /** A single day's events, oldest first. */
-export function useDayHighlights(dateKey: string): Highlight[] {
-  const { events } = useHighlights();
-  return useMemo(
+export function useDayHighlights(dateKey: string): { highlights: Highlight[]; isLoading: boolean } {
+  const { events, isLoading } = useHighlights();
+  const highlights = useMemo(
     () =>
       events
         .filter((event) => highlightDayKey(event.at) === dateKey)
         .sort((a, b) => a.title.localeCompare(b.title)),
     [events, dateKey],
   );
+  return { highlights, isLoading };
 }

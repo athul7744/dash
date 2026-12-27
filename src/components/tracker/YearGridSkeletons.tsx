@@ -65,7 +65,7 @@ export function YearRatingGridSkeleton({ headerLeft = <YearSelectBone /> }: { he
             <div className="mb-1 h-4" />
             <div className="grid grid-cols-7 gap-1">
               {Array.from({ length: 35 }, (_, i) => (
-                <span key={i} className="mx-auto aspect-square w-full max-w-6 rounded-full bg-muted" />
+                <span key={i} className="mx-auto size-[17px] rounded-full bg-muted lg:size-6" />
               ))}
             </div>
           </div>

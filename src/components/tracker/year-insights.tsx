@@ -653,8 +653,8 @@ export function MoodYearInsights({ insights, moods, fill }: { insights: MoodInsi
 
 export function ActivityYearInsightsSkeleton() {
   return (
-    <aside className="hidden w-80 shrink-0 lg:block">
-      <div className="rounded-[18px] border border-border bg-card p-4">
+    <aside className="hidden w-80 shrink-0 self-stretch lg:block">
+      <div className="h-full rounded-[18px] border border-border bg-card p-4">
         <Skeleton className="mb-3 h-4 w-20" />
         {/* Total + sparkline */}
         <div className="flex items-end justify-between gap-3">

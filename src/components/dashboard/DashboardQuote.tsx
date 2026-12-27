@@ -11,6 +11,7 @@ import { stripRefs } from "@/lib/links/tokens";
 import { getLinkHost, normalizeUrl } from "@/lib/tasks/tasks";
 import { cn } from "@/lib/shared/utils";
 
+import { QuoteBones } from "./DashBones";
 import { DASH_LINK, DashSection } from "./DashSection";
 
 /** The attribution line: "— Author · source.com", each part optional. The source
@@ -55,6 +56,7 @@ export function DashboardQuote({ variant = "card" }: { variant?: "card" | "hero"
   const daily = useMemo(() => pickDailyQuote(quotes, new Date()), [quotes]);
   const current = quotes.find((q) => q.id === overrideId) ?? daily;
 
+  if (isLoading && variant === "card") return <QuoteBones />;
   if (isLoading || !current) return null;
 
   const showAnother = () => {

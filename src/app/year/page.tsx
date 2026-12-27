@@ -11,10 +11,10 @@ import { SpriteIcon } from "@/components/notes/SpriteIcon";
 import { SelectedTagPills } from "@/components/tags/SelectedTagPills";
 import { TagColorMark } from "@/components/tags/TagColorMark";
 import { EmptyState } from "@/components/shell/EmptyState";
+import { YearTimelineSkeleton } from "@/components/skeletons/YearLoadingSkeleton";
 import { ManageTagsLink } from "@/components/tasks/ManageTagsLink";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useHighlightsByYear } from "@/hooks/use-highlights";
 import { useAllTags } from "@/hooks/use-tags";
 import { yearApp } from "@/lib/shared/destinations";
@@ -40,7 +40,7 @@ export default function YearPage() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { years, isLoading } = useHighlightsByYear();
-  const { tags: allTags } = useAllTags();
+  const { tags: allTags, isLoading: loadingTags } = useAllTags();
 
   const availableYears = useMemo(() => years.map((entry) => entry.year), [years]);
   const currentYear = new Date().getFullYear();
@@ -114,7 +114,7 @@ export default function YearPage() {
           ) : null}
 
           <div className="min-w-0 flex-1">
-            {isLoading && years.length === 0 ? (
+            {loadingTags || (isLoading && years.length === 0) ? (
               <YearTimelineSkeleton />
             ) : years.length === 0 ? (
               <>
@@ -246,34 +246,5 @@ function StepButton({ label, year, onStep, children }: { label: string; year?: n
     >
       {children}
     </button>
-  );
-}
-
-/** One year: its figure, its count, and two months of highlights. */
-function YearTimelineSkeleton() {
-  return (
-    <div>
-      <Skeleton className="h-14 w-40" />
-      <Skeleton className="mt-3 h-4 w-48" />
-      {[2, 3].map((count) => (
-        <div key={count} className="mt-7">
-          <div className="flex items-center gap-3">
-            <Skeleton className="h-5 w-28" />
-          </div>
-          <div className="mt-2">
-            {Array.from({ length: count }, (_, row) => (
-              <div key={row} className="flex gap-3.5 py-3">
-                <Skeleton className="size-[46px] shrink-0 rounded-[14px]" />
-                <div className="flex-1 space-y-2 pt-0.5">
-                  <Skeleton className="h-5 w-3/5" />
-                  <Skeleton className="h-4 w-24" />
-                  <Skeleton className="h-4 w-4/5" />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
   );
 }

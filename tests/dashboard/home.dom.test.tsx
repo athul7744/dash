@@ -26,6 +26,8 @@ vi.mock("@/components/dashboard/DashboardJournal", () => ({ DashboardJournal: ()
 vi.mock("@/components/skeletons/DashboardLoadingSkeleton", () => ({ DashboardLoadingSkeleton: () => <div>dash skeleton</div> }));
 vi.mock("@/components/skeletons/TasksLoadingSkeleton", () => ({ TasksLoadingSkeleton: () => <div>tasks skeleton</div> }));
 vi.mock("@/components/skeletons/TagsLoadingSkeleton", () => ({ TagsLoadingSkeleton: ({ mode }: { mode: string }) => <div>tags {mode}</div> }));
+vi.mock("@/components/skeletons/YearLoadingSkeleton", () => ({ YearLoadingSkeleton: () => <div>year skeleton</div> }));
+vi.mock("@/components/skeletons/TrashLoadingSkeleton", () => ({ TrashLoadingSkeleton: () => <div>trash skeleton</div> }));
 
 import Home from "@/app/page";
 import { AppBootSkeleton } from "@/components/AppBootSkeleton";
@@ -74,6 +76,8 @@ describe("AppBootSkeleton", () => {
     ["/tasks", "tasks skeleton"],
     ["/tags", "tags index"],
     ["/tags/abc", "tags tag"],
+    ["/year", "year skeleton"],
+    ["/trash", "trash skeleton"],
   ])("draws %s in its own shape", (path, text) => {
     mocks.path = path;
     render(<AppBootSkeleton />);

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const h = vi.hoisted(() => ({ replace: vi.fn(), query: "", years: [] as unknown[] }));
+const h = vi.hoisted(() => ({ replace: vi.fn(), query: "", years: [] as unknown[], loadingTags: false }));
 
 vi.mock("@/lib/powersync/db", () => ({ db: { execute: vi.fn(), writeTransaction: vi.fn() } }));
 vi.mock("next/navigation", () => ({
@@ -20,7 +20,7 @@ vi.mock("@/components/AppHeader", () => ({
 vi.mock("@/components/day/HighlightDialog", () => ({
   HighlightDialog: ({ open, event }: { open: boolean; event: { title: string } | null }) => (open ? <div role="dialog">{event ? event.title : "new"}</div> : null),
 }));
-vi.mock("@/hooks/use-tags", () => ({ useAllTags: () => ({ tags: [{ id: "g1", name: "Family", color: "rose" }], isLoading: false }) }));
+vi.mock("@/hooks/use-tags", () => ({ useAllTags: () => ({ tags: [{ id: "g1", name: "Family", color: "rose" }], isLoading: h.loadingTags }) }));
 vi.mock("@/hooks/use-highlights", () => ({ useHighlightsByYear: () => ({ years: h.years, isLoading: false }) }));
 
 import YearPage from "@/app/year/page";
@@ -35,10 +35,20 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.query = "";
   h.years = YEARS;
+  h.loadingTags = false;
   Element.prototype.scrollIntoView = vi.fn();
 });
 
 describe("the year page", () => {
+  it("waits for the tags, which make a highlight taller", () => {
+    h.loadingTags = true;
+    const view = render(<YearPage />);
+    expect(screen.queryByText("Moved house")).toBeNull();
+    h.loadingTags = false;
+    view.rerender(<YearPage />);
+    expect(screen.getByText("Moved house")).toBeTruthy();
+  });
+
   it("groups a year's highlights under their months, and counts them", () => {
     render(<YearPage />);
     const year = screen.getByRole("region", { name: "2026" });

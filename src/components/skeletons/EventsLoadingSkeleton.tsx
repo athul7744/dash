@@ -22,6 +22,7 @@ function EventCardBone() {
         <Skeleton className="h-3.5 w-40" />
         <Skeleton className="ml-auto h-6 w-16 rounded-full" />
       </div>
+      <Skeleton className="mt-1.5 h-6 w-14 rounded-[7px]" />
     </div>
   );
 }

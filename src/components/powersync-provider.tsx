@@ -31,7 +31,15 @@ export function PowerSyncProvider({ children }: { children: React.ReactNode }) {
   // localReady, keeping the client-only subtree SSR-safe (see use-greeting.ts).
   return (
     <PowerSyncContext.Provider value={db}>
-      {localReady ? children : <AppBootSkeleton />}
+      {localReady ? (
+        children
+      ) : (
+        // As tall as the shell it stands in for, so a skeleton that fills the
+        // screen has one to fill, and one longer than it doesn't scroll.
+        <div className="h-screen overflow-hidden">
+          <AppBootSkeleton />
+        </div>
+      )}
     </PowerSyncContext.Provider>
   );
 }

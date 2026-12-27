@@ -21,6 +21,9 @@ const APP_SHELLS = [
   "/",
   "/tasks",
   "/notes",
+  // `/notes/_`, `/events/_` and `/tags/_` stand in for any note, event or tag the
+  // service worker has never seen; each screen reads the real id off the URL.
+  "/notes/_",
   "/day",
   // Bare `/tracker` only redirects, and a redirect is not something to cache;
   // the three views are prerendered by name instead.
@@ -30,10 +33,11 @@ const APP_SHELLS = [
   "/quotes",
   "/bookmarks",
   "/events",
-  // The stand-in the service worker serves for any `/events/<id>` it has never
-  // seen; the detail surface reads the real id off the URL.
   "/events/_",
   "/graph",
+  "/tags",
+  "/tags/_",
+  "/year",
   "/trash",
 ];
 

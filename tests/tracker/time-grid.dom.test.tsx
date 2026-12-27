@@ -82,12 +82,12 @@ describe("TimeGrid's day names", () => {
   it("uses the local calendar day, not a UTC one", () => {
     // Late on the 20th local time is already the 21st in UTC. Deriving the key
     // from the instant would open the wrong day for most of the world.
-    render([new Date(2026, 8, 20, 23, 30)]);
+    render([new Date(2026, 8, 20, 23, 30), new Date(2026, 8, 21, 23, 30)]);
     expect(dayLinks()[0].getAttribute("href")).toBe("/day/2026-09-20");
   });
 
   it("names the day it opens", () => {
-    render([new Date(2026, 8, 20)]);
+    render([new Date(2026, 8, 20), new Date(2026, 8, 21)]);
     expect(dayLinks()[0].getAttribute("title")).toBe("Open 20 September 2026");
     expect(dayLinks()[0].textContent).toBe("Sun 20");
   });
@@ -348,23 +348,53 @@ describe("the week on a phone", () => {
   });
 });
 
-describe("one day on a phone", () => {
+describe("one-hour blocks in the week", () => {
+  beforeEach(() => setPhone(false));
+
+  it("are named on the block, and in full while pointed at", () => {
+    mount({ days: WEEK, brush: null, initial: { "2026-09-23|09": "Work", ...Object.fromEntries([12, 13, 14].map((h) => [`2026-09-23|${h}`, "Sleep"])) } });
+    const alone = hour("2026-09-23", 9);
+    expect(alone.firstElementChild?.textContent).toBe("Work");
+    expect(alone.querySelector("[data-slot=block-tag]")?.textContent).toBe("Work, 09:00");
+    // One of these, not the browser's own as well.
+    expect(alone.getAttribute("title")).toBeNull();
+    expect(hour("2026-09-23", 12).textContent).toBe("Sleep");
+    expect(hour("2026-09-23", 12).querySelector("[data-slot=block-tag]")).toBeNull();
+  });
+});
+
+describe.each([["a phone", true], ["a desktop", false]])("one day on %s", (_, phone) => {
   beforeEach(() => {
     painted = [];
-    setPhone(true);
+    setPhone(phone);
   });
   afterEach(() => setPhone(false));
 
-  it("sets six hours to a row and paints around the row's end", () => {
+  const halves = () => [...container.querySelectorAll<HTMLElement>('[role="group"]')].map((half) => box(half, 150, 432));
+
+  it("names every block with its length, again where the afternoon picks it up", () => {
+    mount({ days: [WEEK[0]], brush: null, initial: Object.fromEntries([["09", "Sleep"], ["11", "Work"], ["12", "Work"], ["13", "Work"]].map(([h, name]) => [`2026-09-21|${h}`, name])) });
+    expect([9, 10, 11, 12, 13].map((h) => hour("2026-09-21", h).textContent)).toEqual(["9Sleep1h", "10", "11Work1h", "12Work2h", "13"]);
+  });
+
+  it("paints down the half it began in, however far the finger strays", () => {
     mount({ days: [WEEK[0]], brush: "Work" });
-    const area = box(hoursOf("2026-09-21")!, 300, 200);
-    expect(area.className).toContain("grid-cols-6");
-    pointer(area, "pointerdown", 210, 10);
-    pointer(area, "pointermove", 60, 60);
-    expect(painted).toEqual(["21@4=Work", "21@5=Work", "21@6=Work", "21@7=Work"]);
-    // The block is named again where the next row picks it up.
-    expect(hour("2026-09-21", 4).textContent).toBe("4Work");
-    expect(hour("2026-09-21", 6).textContent).toBe("6Work");
-    expect(hour("2026-09-21", 7).textContent).toBe("7");
+    const [morning, afternoon] = halves();
+    pointer(morning, "pointerdown", 60, 36 * 9 + 1);
+    pointer(morning, "pointermove", 400, 36 * 11 + 1);
+    pointer(morning, "pointermove", 400, 5000);
+    pointer(morning, "pointerup", 400, 5000);
+    expect(painted).toEqual(["21@9=Work", "21@10=Work", "21@11=Work"]);
+    pointer(afternoon, "pointerdown", 60, 1);
+    expect(painted.at(-1)).toBe("21@12=Work");
+  });
+
+  it("moves an hour with the up and down arrows, and across to the other half", () => {
+    mount({ days: [WEEK[0]], brush: null });
+    act(() => hour("2026-09-21", 5).focus());
+    const press = (key: string) => act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })));
+    press("ArrowDown");
+    press("ArrowRight");
+    expect(document.activeElement).toBe(hour("2026-09-21", 18));
   });
 });

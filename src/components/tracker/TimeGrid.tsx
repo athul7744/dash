@@ -48,14 +48,17 @@ interface TimeGridProps {
 /** Hatching for an hour with nothing in it, on a ground just off the page's. */
 export const EMPTY_HOUR_CLASS = "hatch bg-muted/40 text-muted-foreground [--hatch:color-mix(in_oklab,var(--foreground)_18%,transparent)]";
 
-type Layout = "week-columns" | "day-rows" | "day-strips";
+type Layout = "week-columns" | "day-halves" | "day-strips";
 
 /** Where an arrow key goes from an hour, as [days, hours], in each layout. */
 const ARROW_STEPS: Record<Layout, Record<string, [number, number]>> = {
   "week-columns": { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] },
-  "day-rows": { ArrowUp: [0, -6], ArrowDown: [0, 6], ArrowLeft: [0, -1], ArrowRight: [0, 1] },
+  "day-halves": { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [0, -12], ArrowRight: [0, 12] },
   "day-strips": { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] },
 };
+
+/** Too narrow on a strip to be sure of holding its name. */
+const isShort = (slot: HourSlot) => slot.activity !== null && slot.length <= 2;
 
 const hourLabel = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
 
@@ -63,16 +66,17 @@ const hourLabel = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
  * The hours of any number of days, wherever the app shows them. How many days there
  * are and how wide the screen is decide the layout:
  *
+ * - one day: morning beside afternoon, an hour to a row, so every block has room for
+ *   its name.
  * - several days on a phone: days across, hours down. One day is wide, labelled and
  *   paintable; the rest are slim, and scrolling over them scrolls the page.
- * - one day on a phone: six hours to a row.
- * - `sm` and wider: days down, hours across.
+ * - several days from `sm`: days down, hours across.
  *
  * Neighbouring hours of one activity join into a single block, labelled once.
  */
 export function TimeGrid({ days, data, colorMap, brush, onPaint, ratings, onRate, moods }: TimeGridProps) {
   const isPhone = useMediaQuery("(max-width: 639px)");
-  const layout: Layout = !isPhone ? "day-strips" : days.length > 1 ? "week-columns" : "day-rows";
+  const layout: Layout = days.length === 1 ? "day-halves" : isPhone ? "week-columns" : "day-strips";
 
   const dayKeys = useMemo(() => days.map((day) => localDateKey(day)), [days]);
   // The week's highlights, for the mark beside each day's name: one pass over the
@@ -136,7 +140,7 @@ export function TimeGrid({ days, data, colorMap, brush, onPaint, ratings, onRate
       mood: moodByValue(moods, ratings?.get(dayKey)),
       score: ratings?.get(dayKey) ?? null,
       markColors: events ? tagColors(summarizeDayHighlights(events).tagIds, allTags) : [],
-      slots: joinHours((hour) => data.get(hourCellKey(dayKey, hour))?.activityName, layout === "day-rows" ? 6 : 24),
+      slots: joinHours((hour) => data.get(hourCellKey(dayKey, hour))?.activityName, layout === "day-halves" ? 12 : 24),
     };
   });
 
@@ -150,7 +154,8 @@ export function TimeGrid({ days, data, colorMap, brush, onPaint, ratings, onRate
     tabIndex: dayKey === activeKey && slot.hour === cursor.hour ? 0 : -1,
     onFocus: () => setCursor({ dayKey, hour: slot.hour }),
     "aria-label": `${hourLabel(slot.hour)}, ${slot.activity ?? "empty"}`,
-    title: slot.activity
+    // A short block on a strip has a tag of its own.
+    title: layout === "day-strips" && isShort(slot) ? undefined : slot.activity
       ? `${slot.activity} – ${hourLabel(slot.hour)}`
       : `${format(day, "EEE")} ${hourLabel(slot.hour)} (empty)`,
   });
@@ -158,40 +163,51 @@ export function TimeGrid({ days, data, colorMap, brush, onPaint, ratings, onRate
   const groupLabel = (day: Date) => format(day, "EEEE d MMMM");
   const focusRing = "outline-none focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-foreground";
 
-  if (layout === "day-rows") {
+  if (layout === "day-halves") {
     return (
-      <div ref={rootRef} onKeyDown={handleKeyDown}>
-        {entries.map(({ day, dayKey, slots }) => (
-          <div
-            key={dayKey}
-            data-day={dayKey}
-            role="group"
-            aria-label={`Hours of ${groupLabel(day)}`}
-            {...bindHours(day, { perRow: 6 })}
-            className={cn("grid grid-cols-6 gap-y-1 select-none", brush && "touch-none")}
-          >
-            {slots.map((slot) => (
-              <button
-                key={slot.hour}
-                {...hourProps(dayKey, day, slot)}
-                className={cn(
-                  "relative flex h-12 flex-col items-start gap-1 border-l pt-1.5 pl-1.5 text-xs leading-none",
-                  slot.startsRun ? "z-[1] rounded-l-[9px] border-transparent bg-clip-padding" : slot.activity ? "border-foreground/10" : "border-transparent",
-                  slot.endsRun && "rounded-r-[9px]",
-                  fillOf(slot.activity),
-                  focusRing,
-                )}
+      <div ref={rootRef} onKeyDown={handleKeyDown} className="space-y-3">
+        {entries.map(({ day, dayKey, isToday, slots }) => (
+          <div key={dayKey} data-day={dayKey} className="grid grid-cols-2 gap-x-2.5 sm:gap-x-4">
+            {/* Each half paints on its own: a thumb that drifts over the middle on its
+                way down would otherwise leap twelve hours. */}
+            {[0, 12].map((from) => (
+              <div
+                key={from}
+                role="group"
+                aria-label={`Hours of ${groupLabel(day)}, ${from === 0 ? "before" : "after"} noon`}
+                {...bindHours(day, { perRow: 1, from, count: 12 })}
+                className={cn("min-w-0 select-none", brush && "cursor-crosshair touch-none")}
               >
-                <span className="tabular-nums">{slot.hour}</span>
-                {slot.activity && slot.startsRun ? (
-                  <span
-                    className="absolute top-[21px] left-1.5 truncate py-px font-semibold tracking-tight"
-                    style={{ maxWidth: `calc(${slot.length * 100}% - 8px)` }}
+                {slots.slice(from, from + 12).map((slot) => (
+                  <button
+                    key={slot.hour}
+                    {...hourProps(dayKey, day, slot)}
+                    className={cn(
+                      "relative flex h-9 w-full cursor-[inherit] items-center gap-1.5 border-t pr-3 pl-1.5 text-left text-[15px] leading-none font-semibold sm:h-8",
+                      slot.startsRun ? "rounded-t-[9px] border-transparent bg-clip-padding" : slot.activity ? "border-foreground/7" : "border-transparent",
+                      slot.endsRun && "rounded-b-[9px]",
+                      fillOf(slot.activity),
+                      brush && "hover:brightness-110",
+                      focusRing,
+                    )}
                   >
-                    {slot.activity}
-                  </span>
-                ) : null}
-              </button>
+                    <span
+                      className={cn(
+                        "w-6 shrink-0 rounded-md py-1 text-center text-xs font-medium tabular-nums",
+                        isToday && slot.hour === now.getHours() && "bg-foreground text-background",
+                      )}
+                    >
+                      {slot.hour}
+                    </span>
+                    {slot.activity && slot.startsRun ? (
+                      <>
+                        <span className="min-w-0 flex-1 truncate py-1">{slot.activity}</span>
+                        <span className="text-[13px] font-medium tabular-nums">{slot.length}h</span>
+                      </>
+                    ) : null}
+                  </button>
+                ))}
+              </div>
             ))}
           </div>
         ))}
@@ -339,15 +355,17 @@ export function TimeGrid({ days, data, colorMap, brush, onPaint, ratings, onRate
                   key={slot.hour}
                   {...hourProps(dayKey, day, slot)}
                   className={cn(
-                    "relative h-[42px] min-w-0 flex-1 cursor-[inherit] border-l text-[13px] leading-none font-semibold",
+                    "group/hour relative h-[42px] min-w-0 flex-1 cursor-[inherit] border-l text-[13px] leading-none font-semibold",
                     slot.startsRun ? "z-[1] rounded-l-[7px] border-transparent bg-clip-padding" : slot.activity ? "border-black/20" : "border-transparent",
                     slot.endsRun && "rounded-r-[7px]",
                     fillOf(slot.activity),
                     brush && "hover:brightness-110",
                     focusRing,
+                    "hover:z-20 focus-visible:z-20 pointer-coarse:focus:z-20",
                   )}
                 >
-                  {slot.activity && slot.startsRun ? <FittedLabel hours={slot.length}>{slot.activity}</FittedLabel> : null}
+                  {slot.activity && slot.startsRun ? <BlockLabel hours={slot.length}>{slot.activity}</BlockLabel> : null}
+                  {isShort(slot) ? <BlockTag hour={slot.hour}>{`${slot.activity}, ${hourLabel(slot.hour)}`}</BlockTag> : null}
                 </button>
               ))}
             </div>
@@ -359,18 +377,39 @@ export function TimeGrid({ days, data, colorMap, brush, onPaint, ratings, onRate
 }
 
 /**
- * A block's name along its whole width, or nothing: when the name is wider than the
- * block it wraps below the zero-width strut and the box cuts it off, so a short
- * block shows its colour rather than half a word.
+ * A block's name on a strip. It breaks between words onto a second line, and a word
+ * too long for the block fades out at its edge. An hour alone is narrow, so its name
+ * is set smaller, and `BlockTag` has it in full.
  */
-function FittedLabel({ hours, children }: { hours: number; children: string }) {
+function BlockLabel({ hours, children }: { hours: number; children: string }) {
+  const alone = hours === 1;
   return (
     <span
-      className="pointer-events-none absolute top-1/2 left-1.5 flex h-[1.3em] -translate-y-1/2 flex-wrap overflow-hidden leading-[1.3]"
-      style={{ width: `calc(${hours * 100}% - 10px)` }}
+      className={cn(
+        "pointer-events-none absolute inset-y-0 flex items-center overflow-hidden text-left [mask-image:linear-gradient(90deg,#000_calc(100%-3px),transparent)]",
+        // Below `lg` an hour is too narrow for any of its name.
+        alone ? "left-[2px] text-xs font-medium tracking-[-0.05em] max-lg:hidden" : "left-1.5",
+      )}
+      style={{ width: `calc(${hours * 100}% - ${alone ? 2 : 8}px)` }}
     >
-      <span className="h-full w-px shrink-0" />
-      <span className="shrink-0 whitespace-nowrap">{children}</span>
+      <span className="line-clamp-2 leading-[1.2]">{children}</span>
+    </span>
+  );
+}
+
+/** The whole name of a short block, over it while it is pointed at or reached by key, or after a tap. */
+function BlockTag({ hour, children }: { hour: number; children: string }) {
+  return (
+    <span
+      data-slot="block-tag"
+      aria-hidden
+      className={cn(
+        "pointer-events-none absolute bottom-[calc(100%+4px)] hidden rounded-lg bg-foreground px-2.5 py-1.5 text-[13px] leading-tight whitespace-nowrap text-background shadow-lg group-hover/hour:block group-focus-visible/hour:block pointer-coarse:group-focus/hour:block",
+        // Late blocks open leftwards, or theirs would run off the page.
+        hour < 18 ? "left-0" : "right-0",
+      )}
+    >
+      {children}
     </span>
   );
 }

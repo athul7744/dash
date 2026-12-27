@@ -80,8 +80,10 @@ export function hourAtPoint(
   point: { x: number; y: number },
   box: { left: number; top: number; width: number; height: number },
   perRow: number,
+  /** How many hours the box holds; counted from its first. */
+  count = 24,
 ): number {
-  const rows = 24 / perRow;
+  const rows = count / perRow;
   const clampIndex = (ratio: number, count: number) => Math.min(count - 1, Math.max(0, Math.floor(ratio * count)));
   const column = clampIndex((point.x - box.left) / (box.width || 1), perRow);
   const row = clampIndex((point.y - box.top) / (box.height || 1), rows);

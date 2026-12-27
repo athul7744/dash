@@ -32,6 +32,9 @@ interface HourAreaOptions {
    * start of a scroll and must not leave a mark.
    */
   holdTouch?: boolean;
+  /** The hours the area holds, when it isn't the whole day: where they start, and how many. */
+  from?: number;
+  count?: number;
 }
 
 /**
@@ -69,9 +72,9 @@ export function useHourPainting({ brush, activityAt, onPaint }: HourPaintingOpti
     if (strokeOf(event)) strokeRef.current = null;
   };
 
-  return function bind(day: Date, { perRow, holdTouch = false }: HourAreaOptions) {
+  return function bind(day: Date, { perRow, holdTouch = false, from = 0, count = 24 }: HourAreaOptions) {
     const hourUnder = (event: PointerEvent<HTMLElement>) =>
-      hourAtPoint({ x: event.clientX, y: event.clientY }, event.currentTarget.getBoundingClientRect(), perRow);
+      from + hourAtPoint({ x: event.clientX, y: event.clientY }, event.currentTarget.getBoundingClientRect(), perRow, count);
 
     return {
       onPointerDown: (event: PointerEvent<HTMLElement>) => {

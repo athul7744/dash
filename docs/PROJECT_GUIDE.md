@@ -549,7 +549,7 @@ Responsibilities:
 - **Highlights** — a banner per highlight in its tag's color: press to edit, X to remove with an Undo (see [Highlights](#highlights))
 - **Journal** — first, because it is the one thing here you come to write (`DailyJournalEntry`, which materializes its page on the first keystroke). The page passes `hasEntry` from `useJournalEntryDays`, which tests for *blocks*, not for the page: linking a day creates its page, and a day you have only mentioned should still read as unwritten
 - **The day** — `MoodPicker`, the hours tracked, and one bar of the day's shares with the rest hatched (`summarizeDay`)
-- **Hours** — the same `ActivityToolbar` and `TimeGrid` as the week, for one day
+- **Hours** — the same `ActivityToolbar` and `TimeGrid` as the week; given one day, the grid lays it out as two halves with every block named
 - **Tasks** due or completed that day, **Logged** (events), **Saved** (notes, bookmarks and quotes kept that day), and **Linked from** (`useBacklinks` on the day's journal page id, the anchor a `[[day]]` reference resolves against)
 
 `src/components/skeletons/DayLoadingSkeleton.tsx` is its boot and route fallback. The date and its buttons show at once; `DayBodySkeleton` stands under them until the whole day is read.
@@ -576,8 +576,8 @@ Important child components:
   - The brushes: an eraser, then a pill per activity. `phoneRows` sets one or two rows on a phone; `splitPillRows` balances the two by width
 
 - `src/components/tracker/TimeGrid.tsx`
-  - The hours of one day or several, in three layouts: the week on a phone is columns, one day wide and paintable and the rest slim until tapped (`week-columns`); one day on a phone is six hours to a row (`day-rows`); from `sm` each day is a strip with its hours across (`day-strips`)
-  - Neighbouring hours of one activity draw as one labelled block (`joinHours`, `src/lib/tracker/hour-runs.ts`)
+  - The hours of one day or several, in three layouts: one day is its morning beside its afternoon, an hour to a row, each half painted on its own (`day-halves`); the week on a phone is columns, one day wide and paintable and the rest slim until tapped (`week-columns`); the week from `sm` is a strip per day with its hours across (`day-strips`)
+  - Neighbouring hours of one activity draw as one labelled block (`joinHours`, `src/lib/tracker/hour-runs.ts`). On a strip a name breaks between words and fades at the block's edge, and a block of one or two hours shows its whole name above it on hover, key focus or tap (`BlockTag`)
   - Takes a `brush` and calls `onPaint` for each hour. `useHourPainting` (`src/hooks/use-hour-painting.ts`) turns a drag, tap or key press into those calls: the first hour decides whether the stroke fills or clears, hours a fast drag jumped are filled in, and with no brush the touch scrolls the page. Arrow keys, Home and End move between hours
   - The day tile holds the mood picker, when `ratings` is passed, and the day's name opens `/day/<key>`
 

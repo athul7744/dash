@@ -23,32 +23,41 @@ export function TimeGridSkeleton({ rows = 7 }: { rows?: number }) {
   // the columns move once, when the real grid comes, and not twice.
   const [wide] = useState(() => (mounted ? (new Date().getDay() + 6) % 7 : null));
 
+  if (rows === 1) {
+    return (
+      <div aria-hidden className="grid grid-cols-2 gap-x-2.5 sm:gap-x-4">
+        {Array.from({ length: 24 }, (_, hour) => {
+          const block = BLOCKS.find(([start, length]) => hour >= start && hour < start + length);
+          return (
+            <div
+              key={hour}
+              className={cn("h-9 sm:h-8", block ? "bg-muted" : "bg-muted/40", hour % 12 === 0 && "rounded-t-[9px]", hour % 12 === 11 && "rounded-b-[9px]")}
+              style={{ gridColumn: hour < 12 ? 1 : 2, gridRow: (hour % 12) + 1 }}
+            />
+          );
+        })}
+      </div>
+    );
+  }
+
   return (
     <div aria-hidden>
-      {rows > 1 ? (
-        <div className="flex gap-[3px] sm:hidden">
-          <div className="w-[22px] shrink-0" />
-          {days.map((day) => (
-            <div key={day} className={day === wide ? "w-[122px] shrink-0" : "min-w-0 flex-1"}>
-              <Skeleton className="mb-1.5 h-[82px] w-full rounded-[14px]" />
-              {BLOCKS.map(([start, length], index) => (
-                <div
-                  key={start}
-                  className="rounded-[7px] bg-muted"
-                  style={{ height: length * 21, marginTop: (start - (index > 0 ? BLOCKS[index - 1][0] + BLOCKS[index - 1][1] : 0)) * 21 }}
-                />
-              ))}
-              <div style={{ height: 2 * 21 }} />
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="grid grid-cols-6 gap-y-1 sm:hidden">
-          {Array.from({ length: 24 }, (_, hour) => (
-            <div key={hour} className={cn("h-12", BLOCKS.some(([start, length]) => hour >= start && hour < start + length) ? "bg-muted" : "bg-muted/40")} />
-          ))}
-        </div>
-      )}
+      <div className="flex gap-[3px] sm:hidden">
+        <div className="w-[22px] shrink-0" />
+        {days.map((day) => (
+          <div key={day} className={day === wide ? "w-[122px] shrink-0" : "min-w-0 flex-1"}>
+            <Skeleton className="mb-1.5 h-[82px] w-full rounded-[14px]" />
+            {BLOCKS.map(([start, length], index) => (
+              <div
+                key={start}
+                className="rounded-[7px] bg-muted"
+                style={{ height: length * 21, marginTop: (start - (index > 0 ? BLOCKS[index - 1][0] + BLOCKS[index - 1][1] : 0)) * 21 }}
+              />
+            ))}
+            <div style={{ height: 2 * 21 }} />
+          </div>
+        ))}
+      </div>
 
       <div className="hidden sm:block">
         <div className="mb-1.5 h-[17px]" />

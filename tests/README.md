@@ -15,9 +15,15 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 - `tests/links/` — cross-app reference tests (the `[[label|kind:id]]` token grammar).
 - `tests/search/` — search text derivation and the pure query grammar / fuzzy / highlight helpers.
 - `tests/storage/` — the file-attachment layer's pure helpers (path layout, type/size validation, orphan diffing), the remote-image proxy client (`remote-image.test.ts`: request shape, and every failure reading as "no image"), and the session preview cache (`blob-preview.test.ts`: one *stable* url per id — a changed src re-decodes on every editor document rebuild — reference counting so a dropped url outlives its last holder, a release-then-re-acquire remount surviving, eviction on the entry and byte budgets, and bytes reclaimed on drop).
+- `tests/dashboard/` — the dashboard's hero, ring, sections, and next-action picker.
+- `tests/day/` — the day page.
+- `tests/highlights/` — the highlights registry, the year page, and pin placement.
+- `tests/shell/` — the app bar, menus, sheets, toasts, keyboard inset, and sign-in page.
+- `tests/tags/` — tag membership, tag edits, the tag pages, and the tag picker. `sqlite.helpers.ts` opens an in-memory SQLite with the tables of `AppSchema` (Node's own `node:sqlite`), so any suite whose point is its SQL can run that SQL for real.
+- `tests/setup/` — the jsdom setup and the guard that stops `bun test`.
 - `tests/shared/` — reusable fixtures, builders, and assertions shared across app groups (incl. the universal-capture classifier).
-- `tests/shared/item-colors.test.ts` — checks that tags, activities, and moods offer the same 23 colors, with complete badge, swatch, grid-cell, and chart styles, a neutral fallback, and legible light-on-dark cell fills.
-- `tests/powersync/` — the upload connector's pure helpers (`upload-helpers.test.ts`): collapsing a CRUD batch to one net op per row, recognising a foreign-key violation, and the table order a batch must be uploaded in — a parent table before anything referencing it, and the reverse for deletes. An unlisted table sorts last, which is how `entity_tags` once overtook `tags` and lost every tag an import created. Also the fatal-versus-retryable split (`isFatalResponseCode`) and `UploadError` keeping the server's SQLSTATE through a rethrow — without it a permanently rejected row retries forever and the queue never drains. `upload-data.test.ts` drives the connector itself against a fake Supabase client and CRUD batch, covering the wiring the pure helpers cannot: collapse-before-group, parent→child upserts and child→parent deletes, JSON columns leaving as JSONB, orphan recovery after a bulk foreign-key failure, and the fatal (discard) versus retryable (rethrow, keep the batch) split.
+- `tests/shared/item-colors.test.ts` — checks that tags, activities, and moods offer the same 23 colors, with complete badge, swatch, grid-cell, and chart styles, a neutral fallback, and one opaque cell fill per color, under white text, the same in both themes. `itemFill` gives an SVG shape that same fill.
+- `tests/powersync/` — the upload connector's pure helpers (`upload-helpers.test.ts`): collapsing a CRUD batch to one net op per row, recognising a foreign-key violation, and the table order a batch must be uploaded in — a parent table before anything referencing it, and the reverse for deletes. An unlisted table sorts last, so every table that others reference has to be listed. Also the fatal-versus-retryable split (`isFatalResponseCode`) and `UploadError` keeping the server's SQLSTATE through a rethrow — without it a permanently rejected row retries forever and the queue never drains. `upload-data.test.ts` drives the connector itself against a fake Supabase client and CRUD batch, covering the wiring the pure helpers cannot: collapse-before-group, parent→child upserts and child→parent deletes, JSON columns leaving as JSONB, orphan recovery after a bulk foreign-key failure, and the fatal (discard) versus retryable (rethrow, keep the batch) split.
 
 ## Current Notes Suites
 
@@ -34,7 +40,7 @@ This folder holds the project's Vitest suites and lightweight test helpers.
   Covers context menu action generation for block types, including default actions and fallback behavior.
 
 - `tests/notes/note-page-shell.dom.test.tsx`
-  Runs jsdom-backed integration coverage for the (store-free) NotePageShell: with mocked data hooks it derives rank+nesting-ordered blocks, builds the heading outline, mounts the editor, and shows the skeleton only while loading.
+  Runs jsdom-backed integration coverage for the (store-free) NotePageShell: with mocked data hooks it mounts the editor with the outline beside it and the foot under it, counts each thing that links here once, holds the foot back until the text is there, shows the skeleton only while loading, says when the page isn't on this device, and runs the phone's tools at the note's end until the caret has been in the text.
 
 - `tests/notes/slash-commands.test.ts`
   Covers slash command filtering, grouping, and query matching logic used by the editor's slash-command palette.
@@ -43,10 +49,10 @@ This folder holds the project's Vitest suites and lightweight test helpers.
   Covers date token formatting and relative date resolution for inline date slash commands, plus the label → date → day-key round trip a date chip needs to open the right day (it stores only what it displays), and `parseDayQuery` — the shared recognition behind the ⌘K and `[[` date entries: a missing year meaning this year, the relative words, and the refusals ("12", "meeting notes") that stop `new Date` inventing a date out of prose.
 
 - `tests/notes/page-nav-stack.test.ts`
-  Covers pure push/pop/popTo logic for the page breadcrumb navigation stack.
+  Covers the trail of pages (`pushEntry`, `popToEntry`, `stepTo`): the page you left joins it, going to a page already on it shortens it instead of naming it twice, and no page to come from starts a new one.
 
 - `tests/notes/notes-write.test.ts`
-  Covers immediate starter-page creation write behavior.
+  Covers a new page and its first block being written at once, with nothing left waiting to be saved.
 
 - `tests/notes/properties.test.ts`
   Covers property definition config parsing (parseJsonColumns) and custom property value extraction (parseCustomPropertyValues) including malformed JSON and empty inputs.
@@ -69,6 +75,48 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 - `tests/notes/page/note-page-banner.dom.test.tsx`
   Covers the banner surface: the stored crop being what's shown, nothing rendered when the file is gone, removal keeping the rest of the page, and a reposition landing only when saved (cancel puts the crop back). The write path is real — only the page update is mocked — so a wrong property shape fails here.
 
+- `tests/notes/page/note-bars.dom.test.tsx`
+  Covers the bars around an open note: the path and going back along it, the phone's buttons, the edited time and favorite star, every page action in both menus, and the phone's tools running their commands without taking the caret out of the text.
+
+- `tests/notes/page/note-head.dom.test.tsx`
+  Covers the title (one line, saved on Enter, its error), the summary, and the tags as links to their pages.
+
+- `tests/notes/page/note-outline.dom.test.tsx`
+  Covers which heading the margin's outline marks as you scroll, over the elements the real editor draws.
+
+- `tests/notes/page/note-foot.dom.test.tsx`
+  Covers what stands under a note: notes that link here with the words around the link, items from other apps, a long list folded, the graph read only when close to view, files added, opened and deleted (the banner goes with its file; an image in the text is left to the text), and the log.
+
+- `tests/notes/page/notes-list.dom.test.tsx`
+  Covers the list of notes: the tag strip with true counts, narrowing to a tag and letting go, and the layout switch being remembered and sitting on the first group's heading.
+
+- `tests/notes/page/page-search-popup.dom.test.tsx`
+  Covers the popup that finds a note or starts one: the matches first when finding, creating first when asked for a new note, and starting without a title.
+
+- `tests/notes/page-properties.test.ts`
+  Covers edits to a page's properties, which share one JSON column: quick edits all kept, a change from another device kept, and only the named key removed.
+
+- `tests/notes/page/notes-layout.dom.test.tsx`
+  Covers the pages panel staying hidden once hidden, and a broken stored setting reading as shown.
+
+- `tests/notes/page/notes-workspace.dom.test.tsx`
+  Covers deleting an open note: the question deletes the note it was asked about, and is dropped when another note opens behind it.
+
+- `tests/notes/page/edge-swipe.dom.test.tsx`
+  Covers a swipe from the screen's edge being answered on the page, but not on a graph or inside a sheet.
+
+- `tests/notes/page/graph-canvas.dom.test.tsx`
+  Covers a touch on a small graph that turns into a page scroll: the graph lets go of the node and stops moving the view.
+
+- `tests/notes/page/notes-navigation.dom.test.tsx`
+  Covers `useNotesNavigation`: the trail growing page by page, stepping back along it, following the browser's back button, and lasting through a reload but not into another visit.
+
+- `tests/notes/page/menu-position.dom.test.ts`
+  Covers `placeMenu` and `menuBounds`: an editor menu opens under the caret when it fits, over it when a bar or keyboard is in the way, on the roomier side with its height cut when neither fits, and always between the screen's edges; `AnchoredMenu` keeps to its height limit.
+
+- `tests/notes/page/graph-controls.dom.test.tsx`
+  Covers the graph's controls on a desktop's row and in a phone's sheet, and the way back out of an open cluster.
+
 - `tests/notes/graph.test.ts`
   Covers the pure graph helpers (`src/lib/notes/graph.ts`) behind the universal one-node-per-item graph view: `buildGraph` building an undirected, deduped, weighted node graph from resolved entity→entity edges (self-links and edges to unknown nodes dropped; degree computed; `kind` carried onto nodes), `neighborhood` BFS to a depth, and `isOrphan`.
 
@@ -79,6 +127,15 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 
 - `tests/links/tokens.test.ts`
   Covers the cross-app reference token grammar (`src/lib/links/tokens.ts`): parsing bare `[[Title]]` and id-bound `[[label|kind:id]]` tokens (including `day`, whose kind had to reach the regex's kind list and not just the type), `stripRefs` reducing tokens to labels, and `formatRefToken`/`normalizeRefLabel` round-tripping (including stripping grammar characters from labels).
+
+- `tests/links/entity-ref-chip.dom.test.tsx`
+  Covers the inline chip opening on a click and on Enter, and on no other key.
+
+- `tests/links/entity-popup.dom.test.tsx`
+  Covers `EntityPopup`: it closes when its item is deleted or the route changes, stays open while loading or when one item is swapped for another, names what it shows, and closes from its own button.
+
+- `tests/links/entity-row.dom.test.tsx`
+  Covers `EntityRow` (opening like a chip, or as a link when the kind has a page; the kind's own icon; finished items struck through) and `EntityList` holding rows in one card, each in its own app's accent.
 
 ## Single-Document Editor Suites (`tests/notes/editor/`)
 
@@ -93,6 +150,7 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 - `task-shortcut.dom.test.ts` — the `[]`/`[x]` markdown checkbox input rule converts a paragraph into a task block.
 - `markdown-block-shortcuts.dom.test.ts` — the divider (`---`), image (`![]()`), and block-color (`!blue`/`!none`) input rules, driven through a live editor.
 - `paste.dom.test.ts` — external multi-paragraph paste becomes well-formed blocks; copied blocks get fresh ids.
+- `note-tools.dom.test.ts` — the phone's tools: add block, link, and checklist each put the document in the state their menu watches for, at the caret or at the note's end when there never was one, and leave code alone.
 - `markdown-paste.test.ts` — `markdownToBlockNodes` maps every markdown construct (headings, paragraphs, bullet/ordered/task lists incl. nesting, blockquotes, fenced code, thematic breaks, GFM tables, inline marks, hard breaks) to the right block/`taskLine` shape; `looksLikeMarkdown` + `clipboardMarkdown` detection/routing (prose left alone, structured HTML deferred to native paste); `isBareUrl` single-URL detection.
 - `markdown-paste.dom.test.ts` — parsed markdown inserts into a live editor as schema-valid nodes with zero frankenblocks, one content node per block, and freshly-stamped ids; the single inline-formatted paragraph merges into the current line; `pasteUrlAsLink` links a pasted bare URL (inserts linked text, normalizes bare domains, wraps a selection, and leaves no stored mark).
 - `image-insert.dom.test.ts` — inserting image files: the block id is minted before the file is stored and the inserted block carries both ids, the blocks rows are flushed straight away so deletes can cascade, one block lands per file in order, and a rejected or failed file leaves no node behind (reported through `onError` instead). A failed insert discards the files it had already stored — nothing else reclaims a file with no block. Also which clipboard/drag payloads count as images: a text-bearing paste keeps text handling.
@@ -125,13 +183,28 @@ This folder holds the project's Vitest suites and lightweight test helpers.
   queries or between different parameters.
 
 - `tests/shared/debounced-update.test.ts`
-  Covers debounced field updates and execute batching, including per-`table:id` keying and flush ordering.
+  Covers debounced field updates and execute batching, including per-`table:id` keying, flush ordering, and JSON edits still saved when the fields beside them fail.
 
 - `tests/shared/precache-guard.test.ts`
   Covers what the service worker may keep and what the sign-in check sees: the precache plugin keeps an ordinary response and refuses one that arrived by redirect (or an error, or nothing), and the proxy matcher lets every static file through without a session while still checking every page and API route.
 
 - `tests/shared/trash.test.ts`
   Covers the shared soft-delete layer: the marker each kind flips (and the `updated_at` bump the search reconciler needs), the occurrence cascade both ways, `purgeEntity` delegating to each app's hard delete plus a task's subtask fan-out, and the bulk `purgeEntities`/`restoreEntities` the Trash page's Delete all / selection actions run.
+
+- `tests/shared/trash-page.dom.test.tsx`
+  Covers the Trash page: items grouped by age in their app's color, restoring one at once, asking before deleting one, the selection or everything, acting on only the ticked ones, and a delete taking only what its question counted, once.
+
+- `tests/shared/offline-shells.test.ts`
+  Covers `offlineShellFor`: which precached page stands in for a note, day, event or tag never opened on this device, which paths have none, and every stand-in being in the precache list.
+
+- `tests/shared/app-update-watcher.dom.test.tsx`
+  Covers the "new version" toast: up for twenty seconds, asked again later, never two at once, and reloading when told to.
+
+- `tests/shared/settings-dialog.dom.test.tsx`
+  Covers every Settings group: the moving background, theme and font, notifications (and why they can't be turned on), the update check, undoing an import only when there was one, the reset asking first, signing out, and Settings closing before it opens the importer or the trash.
+
+- `tests/shared/quick-capture.dom.test.tsx`
+  Covers one-step capture: the type is guessed until you pick one, words can't be saved as a link, Ctrl+Enter saves, "Add details" carries the text and type over, changing the type there moves the words to its main field, a failed save says so, and opening the saved item closes the sheet.
 
 - `tests/shared/share.test.ts`
   Covers incoming share payload parsing, safe next-path sanitization, and task title generation.
@@ -149,13 +222,25 @@ This folder holds the project's Vitest suites and lightweight test helpers.
   Covers the shared Motion token vocabulary (`src/lib/shared/motion.ts`): duration ordering, easing tuples, the soft spring, stagger step, and the entrance/stagger/popover variants.
 
 - `tests/shared/capture.test.ts`
-  Covers the universal-capture classifier (`src/lib/shared/capture.ts`): `detectPlatform` host recognition (YouTube/Instagram/X/Reddit/GitHub, null otherwise), `looksLikeQuote`, and `classifyShare` picking the smart default target (URL → bookmark + platform, short text → quote, prose → note, empty → note; URL-in-text extraction).
+  Covers the universal-capture classifier (`src/lib/shared/capture.ts`): `detectPlatform` host recognition (YouTube/Instagram/X/Reddit/GitHub, null otherwise), `looksLikeQuote`, and `classifyShare` picking the smart default target (URL → bookmark + platform, short text → quote, prose → note, empty → note; URL-in-text extraction). Also `captureFields` / `fitCaptureFields` (the words around a link become its note, a task gets its title from the text, a link is never titled with its own address) and the one field each target needs before it can be saved.
 
 - `tests/shared/capture-flow.test.ts`
-  Covers the capture write path below the UI (`src/lib/shared/capture-actions.ts`): a share payload read from search params, classified, projected onto each target by `buildCaptureInput` (and the fields each target drops), persisted by `saveCapture` with that app's spelling — a URL is a bookmark's address, a quote's source, and a task's link — the bookmark metadata refetch choosing `setTitle` from whether a title was given, and the deep link each result returns.
+  Covers the capture write path below the UI (`src/lib/shared/capture-actions.ts`): a share payload read from search params, classified, projected onto each target by `buildCaptureInput` (and the fields each target drops), persisted by `saveCapture` with that app's spelling — a URL is a bookmark's address, a quote's source, a task's link, and a line of a note — the bookmark metadata refetch choosing `setTitle` from whether a title was given, and the deep link each result returns.
 
 - `tests/shared/capture-input.test.ts`
-  Pins which fields each target keeps (`buildCaptureInput`). The triage backs every target with one field set, so this is where a value the user filled gets silently dropped — the one url has to reach a bookmark as its address, a task as its link, and a quote as its source.
+  Pins which fields each target keeps (`buildCaptureInput`). The triage backs every target with one field set, so this is where a value the user filled gets silently dropped — the one url has to reach a bookmark as its address, a task as its link, a quote as its source, and a note as a line of its text.
+
+- `tests/shared/flush-on-hide.dom.test.tsx`
+  Covers unsaved work when the app goes away: saved when it is put in the background, and saved with the browser asking first when a tab closes, for fields and note text alike.
+
+- `tests/shared/capture-tags.dom.test.tsx`
+  Covers a picked tag in the capture form showing as plain text, since following it would lose the capture.
+
+- `tests/shared/accent-contrast.test.ts`
+  Reads each `data-app` accent out of `globals.css` and checks that it has a light and a dark form, each with at least 4.5:1 contrast on its tint and under a button's label.
+
+- `tests/shared/alert-dialog.dom.test.tsx`
+  Covers a question taking one answer: a second press while it fades out does nothing.
 
 ## Current Quotes Suites
 
@@ -164,6 +249,9 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 
 - `tests/quotes/quotes.test.ts`
   Covers `parseQuoteContent` (`src/lib/quotes/quotes.ts`): full round-trip, per-field defaults, quotes stored before the `link` field existed, non-string link rejection, malformed JSON, and `addedAt` surviving a read — the writers pass the parsed content straight back, so a field dropped here is erased by the next edit.
+
+- `tests/quotes/collections-ui.dom.test.tsx`
+  Covers the Quotes and Bookmarks pages: the panel at the top with the daily pick and the phone's title row in it, "Show another", the title in the bar when there is nothing saved, and the bookmarks field searching as you type and turning into an add field for a link. Also the add dialogs writing nothing until saved, a quote's text size by its length, a bookmark's note showing only when it has one, and the list and tile views: remembered, opening the page, and editing from the menu, with an edit kept when its card closes before it saves.
 
 ## Current Bookmarks Suites
 
@@ -184,6 +272,12 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 - `tests/events/events.test.ts`
   Covers `parseEventContent` (log-only default shape, valid vs malformed `interval` schedule), `parseOccurrenceContent` (fields + `subjectKind` default to `event`), and `computeThingStats` (empty stats, derived average gap / next-due, overdue against an explicit cadence).
 
+- `tests/events/recall.test.ts`
+  Covers `src/lib/events/recall.ts`: `describeGap` choosing days, weeks, months or years, `dueStatus` putting late ahead of any date, and `countByMonth` across a year's end, keeping things apart and using each entry's own local month.
+
+- `tests/events/events-ui.dom.test.tsx`
+  Covers the Events screens: the filters and timeline, a card logging onto the thing its event tracks, making a task, pausing, the detail page for an event and for another app's item, Undo on a deleted entry, a new event made only once it is named, the year's heatmap, Undo on a removed schedule, and an entry with no date staying without one until one is picked.
+
 ## Current Search Suites
 
 - `tests/search/derive-text.test.ts`
@@ -191,6 +285,35 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 
 - `tests/search/match-query.test.ts`
   Covers the pure query layer (`src/lib/search/match-query.ts`): `toMatchQuery` prefixing + operator stripping, `escapeLike`, the highlight marker helpers (`toHighlightSegments`/`stripHighlight`/`markLike`), `parseSearchQuery` (`kind:` filters incl. aliases, `"exact phrases"`, unknown-kind passthrough), `buildMatch` (phrase adjacency + term prefixing), and the fuzzy matcher (`levenshtein`, `fuzzyThreshold`, `fuzzyMatchTitle` with prefix-as-exact and threshold rejection).
+
+- `tests/search/tag-rename.test.ts`
+  Covers a tag rename reaching the index: the items that carry the tag are read again, and no others.
+
+- `tests/search/palette.dom.test.tsx`
+  Covers the search screen: going to every place, a pill browsing one app, the pill and a typed `kind:` token being the same filter, tag completion, tasks opening over the page and notes as their page, capture, and the arrow and Enter keys.
+
+## Current Tags Suites
+
+- `tests/tags/entity-tags.test.ts`
+  Covers `setEntityTags` and `deleteEntityTags`: rows added and removed to match the new set, stable ids, and the owning row touched once per change so search reads it again.
+
+- `tests/tags/manage-tags.test.ts`
+  Covers renaming, recoloring and deleting a tag on a real SQLite, and `restoreDeletedTag` putting the tag and every link back under the same ids.
+
+- `tests/tags/create-tag.test.ts`
+  Covers `createTag` having written the row by the time it returns its id.
+
+- `tests/tags/tagged-items.test.ts`
+  Covers the SQL behind the tag pages on a real SQLite: counts by kind, what the trash or a missing item hides, narrowing to several tags and the tags on offer next, group limits and order, and each row's line of detail.
+
+- `tests/tags/tags-surface.dom.test.tsx`
+  Covers `/tags` and `/tags/<id>` over a real SQLite: the index, the groups, the kind and narrowing held in the address, tags that are gone, and the edit sheet (saving on blur and on Escape, a second tag with the same name, delete and Undo, and no step in the history for the tag that is gone).
+
+- `tests/tags/tag-selector.dom.test.tsx`
+  Covers the tag picker: counts, finding by name only, adding a new tag once, the limit, and being a popover on a desktop and a sheet on a phone.
+
+- `tests/tags/selected-tag-pills.dom.test.tsx`
+  Covers the pills, and where each leads: its tag's page, unless it sits in a compact row or inside another control.
 
 ## Current Tracker Suites
 
@@ -203,18 +326,66 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 - `tests/tracker/moods.test.ts`
   Covers the configurable mood-scale helpers (`src/lib/tracker/moods.ts`): `moodRange` (bounds + midpoint, empty fallback), `moodTier` (good/bad/neutral classified relative to the scale's range, for any scale length), and `moodByValue`.
 
+- `tests/tracker/year-view-controls.dom.test.tsx`
+  Covers the year views' controls: the flag's count and name, and Insights opening from both sizes' buttons.
+
 - `tests/tracker/year-insights.test.ts`
   Covers the pure year rollups (`src/lib/tracker/year-insights.ts`): activity ranking + per-activity breakdown (monthly trend, weekday average, cadence, streak, peak month, recency) and the sleep-per-night rollup (by-month/weekday, avg, best/worst), UTC future-exclusion; mood average + coverage, monthly/weekday averages, per-mood-level breakdown (counts, streak, peak, recency), weekly-rhythm summary, local-date future-exclusion; empty/future-year cases.
 
 - `tests/tracker/activity-categories.test.ts`
   Covers `categoryToProductivityBucket` (`src/lib/tracker/activities.ts`): productive→productive, rest/sleep→passive, neutral/unknown/missing→other; and that `DEFAULT_ACTIVITIES` seed with valid categories.
 
+- `tests/tracker/time-grid.dom.test.tsx`
+  Covers `TimeGrid`: each day's name linking to that local day, painting by drag, tap and key (no skipped hours, the eraser, no brush leaving the page to scroll), the phone's week with one open day, and the phone's single day at six hours to a row.
+
+- `tests/tracker/hour-runs.test.ts`
+  Covers `src/lib/tracker/hour-runs.ts`: joining neighbouring hours into blocks, the hours a fast drag skipped, whether a stroke fills or clears, and which hour is under a point.
+
+- `tests/tracker/use-time-grid.dom.test.tsx`
+  Covers what painting writes: every hour of a drag reaches the database, and a write is dropped only when a later one for the same hour overtook it. The saved row is read from the database, whatever the screen has loaded, so an hour or a day never gets two rows and a deleted one is added afresh.
+
+- `tests/tracker/pill-rows.test.ts`
+  Covers `splitPillRows`: order kept, two rows balanced by width, a few items left on one row.
+
+- `tests/tracker/week-navigator.dom.test.tsx`
+  Covers stepping a week either way, and the week's dates across months and years.
+
+- `tests/tracker/time-grid-skeleton.dom.test.tsx`
+  Covers the phone week's skeleton: today's column is the wide one in the browser, and prerendered HTML picks none, so hydration moves nothing.
+
+- `tests/tracker/productivity-ratio.dom.test.tsx`
+  Covers the week's hours and productive share staying in the legend in the by-day view.
+
+- `tests/tracker/manage-items-dialog.dom.test.tsx`
+  Covers the activities and moods sheet: adding in the picked color, renaming in place, recoloring from the dot, and asking before a delete.
+
+- `tests/tracker/highlight-pins.dom.test.tsx`
+  Covers `YearHighlightPins`: each pin's point and leader, two lanes in a busy month, staying inside the card, and the height it asks the card to grow by.
+
 ## Current Dashboard Suites
+
+- `tests/dashboard/day-ring.test.ts`
+  Covers the ring's geometry (`src/lib/dashboard/day-ring.ts`): hours joined into arcs, noon on top and midnight at the bottom, a full-day arc, where "now" sits, and the ring's description in words.
+
+- `tests/dashboard/dash.dom.test.tsx`
+  Covers the ring, hero, tracking and tasks sections: empty hours plain, and not called empty until they are known, the mood row asking about yesterday late at night and not repeating the nudge, what is due today listed and not counted as upcoming, and adding a task.
+
+- `tests/dashboard/home.dom.test.tsx`
+  Covers the dashboard page: its sections in order, the arrow that scrolls to them, one Settings dialog, capture from the phone's header, and `AppBootSkeleton` picking each route's skeleton.
+
+- `tests/tracker/week-journal.dom.test.tsx`
+  Covers the tracker's week journal: only days that have happened, each date a link to its day, and the dot that marks a written one.
+
+- `tests/dashboard/journal.dom.test.tsx`
+  Covers the journal's week: open on today, days ahead shut, dots on written days, and highlights named.
 
 - `tests/dashboard/hero-action.test.ts`
   Covers `chooseHeroAction`, the hero's next-best-action picker: time-of-day + data-driven selection across task/plan/track/journal/mood, eligibility gates, and the plan fallback.
 
 ## Current Highlights Suites
+
+- `tests/highlights/year-page.dom.test.tsx`
+  Covers `/year`: highlights under their months with a count, opening one to edit, stepping between years that have some, and offering the first one when there are none.
 
 - `tests/highlights/pin-layout.test.ts`
   Covers `placePins` (`src/lib/highlights/pin-layout.ts`), the placement behind the year views' highlight pins: pins that already clear each other are left alone, a colliding pin moves by its own size plus a gap (down by default, up with `direction: -1`, alternately right and left with `axis: "x"`) and never on the other axis, every pin stays inside the container's width, pins are taken in vertical order so a later target can't displace an earlier one, a pin that can't clear within `maxSteps` overlaps rather than leaving its date, and each box's own fields come back with it.
@@ -222,13 +393,56 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 - `tests/highlights/highlights.test.ts`
   Covers the registry's DB-free half (the suite stubs `@/lib/powersync/db`, `ensureSystemPage` and the auth helper, the same way the quotes suite does, so it runs without PowerSync): `parseHighlightContent` (every field, defaults for a row saved before a field existed, malformed JSON, a stored `color` field ignored, a blank emoji reading as none, a date-prefixed string taken at face value rather than shifted through the viewer's offset), `highlightDayKey` (a `Date` landing on the local day, a calendar day passing through, nothing usable returning empty), and `groupByYear` (newest year first, oldest day first inside a year, ties by title, undated rows dropped rather than invented into a year), `groupHighlightsForDays` (only the requested days, one bucket each, empty days absent), and `summarizeDayHighlights` (titles joined, the first highlight's icon and tags). Also the tag writes: stored on create under the highlight kind and skipped when there are none, replaced on update only when given, deduped and clamped to two, and dropped on delete.
 
+## Current Day Suites
+
+- `tests/day/day-surface.dom.test.tsx`
+  Covers the day page: the arrows and calendar, each section in its own app's accent, highlight banners and their Undo, the hours' total and shares, due labels turning red only when late, a finished task shown once, and painting hours.
+
+## Current Shell Suites
+
+- `tests/shell/app-bar.dom.test.tsx`
+  Covers the app links (only the current one named), the phone's bar swapping them for a screen's tools while keeping the way home, and the More menu's places and, at both sizes, Settings.
+
+- `tests/shell/sheet.dom.test.tsx`
+  Covers a dialog as a bottom sheet: the handle closes it on a tap or a long drag, and a popup that anchors itself has none.
+
+- `tests/shell/toast.dom.test.tsx`
+  Covers toasts: the kind each reads as, the action running once, three at most, how long each stays, and the main button lifting clear.
+
+- `tests/shell/keyboard-inset.dom.test.tsx`
+  Covers `KeyboardInset` measuring what the keyboard covers and ignoring a zoomed page.
+
+- `tests/shared/system-page-order.dom.test.tsx`
+  Covers quotes and bookmarks being listed newest first, in the query that applies the limit.
+
+- `tests/shell/sync-indicator.dom.test.tsx`
+  Covers the word the sync status reads in a header for each state, and its name where only the dot fits.
+
+- `tests/shell/login.dom.test.tsx`
+  Covers signing in and going where you were headed, and a refusal being announced.
+
 ## Current Tasks Suites
+
+- `tests/tasks/due-groups.test.ts`
+  Covers the due-date groups' query (`src/lib/tasks/due-groups.ts`) on a real SQLite: the local day as the boundary, empty groups left out, each group paged on its own with its full count, and the filters.
+
+- `tests/tasks/due-date-info.test.ts`
+  Covers `getDueDateInfo`: whole days whatever the hour, `when` for code to compare, and red only for what is late.
+
+- `tests/tasks/undo-state.test.ts`
+  Covers taking back a completed task (`src/lib/tasks/undo-state.ts`) on a real SQLite: the old rows return even over a write still waiting, the event log that completing added is removed, and so is the next task the scheduler made, unless it has been used.
+
+- `tests/tasks/swipe-action.dom.test.tsx`
+  Covers `useSwipeAction`: springing back when let go early, settling though another touch came first, no spring under reduced motion, no press on what lies under the finger, starting on a button but not a field, giving up on a second finger, and starting from a title only while it is not being edited.
+
+- `tests/tasks/tasks-ui.dom.test.tsx`
+  Covers the Tasks page and card: complete and Undo from the card, from the dashboard and by swipe, the trash toast, folded subtasks, the due-date groups, and a new task's draft, of which there is only ever one.
 
 - `tests/tasks/task-sort.test.ts`
   Covers `buildTaskOrderBy` (`src/lib/tasks/tasks.ts`), the ORDER BY behind the list's order control: undated rows last when sorting by date, priority compared as a rank rather than text, newest-first for created, case-insensitive titles, and `id ASC` as the tail of every fragment — the list pages with `LIMIT`, so a non-total order would let "load more" skip or repeat a row. The priority rank is asserted value by value because it is derived from `PRIORITY_LEVELS` (the same list the dots render from), so a new level has to reach the CASE. Also `isTaskSort`, which keeps a stale or hostile `?sort=` value out of the SQL.
 
 - `tests/tasks/create-task.test.ts`
-  Covers `createTask` (`src/lib/tasks/create-task.ts`), the one create path behind the draft card, `/share`, universal capture, and event materialisation: the default row (`medium`, `pending`, NULL link and due date, equal created/updated), a caller-supplied id for idempotent reminders, priority/link/ISO-due-date passthrough, a whitespace link stored as NULL, and tag membership written only when tags were given. The card carried its own INSERT until it was collapsed onto this one; the row shape is what the two had drifted apart on.
+  Covers `createTask` (`src/lib/tasks/create-task.ts`), the one create path behind the draft card, `/share`, universal capture, and event materialisation: the default row (`medium`, `pending`, NULL link and due date, equal created/updated), a caller-supplied id for idempotent reminders, priority/link/ISO-due-date passthrough, a whitespace link stored as NULL, and tag membership written only when tags were given.
 
 - `tests/shared/calendar-presets.dom.test.tsx`
   Covers the quick-pick row baked into the shared `Calendar` (`src/components/ui/calendar.tsx`), which eight call sites get without asking: the three defaults on a single-date calendar, each label handing back the day it promises, `presets={false}` hiding the row, a caller's own list replacing the defaults, and Clear appearing only with `clearable` plus a selected date (and calling `onSelect(undefined)`).
@@ -237,7 +451,7 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 
 - `bun run test` — one-shot run of both layers: the node-based suites, then the jsdom integration suites.
 - `bun run test:node` — only the node-based suites.
-- `bun run test:dom` — only the jsdom-backed integration run. Uses `tests/setup/dom.ts` (via `setupFiles`) to stub `window.matchMedia` and set `MotionGlobalConfig.skipAnimations` so Motion components mount and `AnimatePresence` exits resolve synchronously under jsdom.
+- `bun run test:dom` — only the jsdom-backed integration run. Uses `tests/setup/dom.ts` (via `setupFiles`) to stub `window.matchMedia`, `ResizeObserver`, `IntersectionObserver`, and `PointerEvent` (without it a fired pointer event loses its coordinates and every drag measures NaN), and to set `MotionGlobalConfig.skipAnimations` so Motion components mount and `AnimatePresence` exits resolve synchronously under jsdom.
 - `bun run test:watch` — watch mode while developing.
 - `bunx vitest run tests/notes` — focused node-based notes test run when working on notes behavior.
 - `bunx vitest run --config vitest.dom.config.ts tests/notes/editor/block-commands.dom.test.ts` — focused DOM integration run for editor block-command behavior.

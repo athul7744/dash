@@ -470,10 +470,10 @@ Use `bun run test` for a one-shot run of both layers, `bun run test:node` or `bu
 Keep feature structure aligned with the existing ownership split:
 
 - Tasks logic lives in `src/app/tasks/page.tsx`, `src/components/tasks/`, and `src/lib/tasks/`.
-- Tracker logic lives in `src/app/tracker/page.tsx`, `src/components/tracker/`, and `src/lib/tracker/`.
+- Tracker logic lives in `src/app/tracker/layout.tsx`, `src/components/tracker/`, and `src/lib/tracker/`.
 - Notes route-local UI lives in `src/components/notes/page/`, while the single-document editor lives in `src/components/notes/editor/` (React) and `src/lib/notes/editor/` (schema, persistence, commands).
 
-For notes specifically, keep `src/app/notes/page.tsx` as the route orchestrator and move reusable route-local sections or hooks into `src/components/notes/page/` before expanding the route file.
+For notes specifically, `src/app/notes/layout.tsx` mounts `src/components/notes/page/NotesWorkspace.tsx`, which holds the screen together; put reusable sections and hooks beside it in `src/components/notes/page/`.
 
 If you change notes editing behavior, clipboard parsing, or block-merge semantics, keep the tests aligned with the intended visible-order editing rules and update the permanent project docs once that behavior is finalized.
 

@@ -20,9 +20,9 @@ import { systemPageId } from "@/lib/notes/system-pages";
 import { cn } from "@/lib/shared/utils";
 
 /**
- * The tracker's week journal: the days that have already happened, each a fixed
- * serif heading threaded on a timeline with its own inline editor. Future days
- * are hidden (nothing to reflect on yet), and an entirely-future week renders
+ * The tracker's week journal: the days that have already happened, each a large
+ * date threaded on a line, beside its own inline editor. A yellow dot on the line
+ * marks a day with an entry. Future days are hidden (nothing to reflect on yet), and an entirely-future week renders
  * nothing. Every day is its own lazily-created page (see {@link DailyJournalEntry}).
  *
  * A day that is a highlight says so under its date, in the event's tag colours
@@ -74,30 +74,32 @@ export function WeekJournalDiary({ weekStart }: { weekStart: Date }) {
   if (days.length === 0) return null; // an entirely-future week — nothing to journal yet
 
   const last = days[days.length - 1];
-  const rangeLabel = `${format(weekStart, "MMM d")} – ${format(last, isSameMonth(weekStart, last) ? "d" : "MMM d")}`;
+  const rangeLabel = isSameDay(weekStart, last)
+    ? format(last, "d MMMM")
+    : `${format(weekStart, isSameMonth(weekStart, last) ? "d" : "d MMMM")} to ${format(last, "d MMMM")}`;
 
   return (
     <div
       ref={cardRef}
-      className="journal-surface mx-auto w-full max-w-2xl rounded-2xl border border-border/65 bg-gradient-to-b from-card/70 to-card/40 p-4 shadow-[0_12px_38px_-28px_rgba(0,0,0,0.45)] transition-smooth"
+      data-app="journal"
+      className="journal-surface w-full rounded-[18px] border border-border bg-card px-4 pt-4 pb-1.5"
     >
-      <WidgetHeader icon={NotebookPen} title="Journal" subtitle={rangeLabel} className="mb-3" />
+      <WidgetHeader icon={NotebookPen} title="Journal" subtitle={rangeLabel} className="mb-1 [&_svg]:text-app" />
 
       {!nearby ? (
         // Sized to the space the real rows take, so scrolling in doesn't shift the
         // page when the diary replaces this.
-        <div className="space-y-3" aria-hidden>
+        <div aria-hidden>
           {days.map((d, i) => (
-            <div key={journalDayKey(d)} className={cn("grid grid-cols-[2rem_minmax(0,1fr)] gap-5 py-3", i > 0 && "border-t border-border/40")}>
-              <div className="text-right font-serif text-xl text-muted-foreground/40">{format(d, "d")}</div>
-              <Skeleton className="h-8 w-full rounded-md" />
+            <div key={journalDayKey(d)} className={cn("grid grid-cols-[2.5rem_minmax(0,1fr)] gap-7 py-3", i > 0 && "border-t border-border")}>
+              <div className="h-11 pt-[18px] font-serif text-[26px] leading-none text-muted-foreground">{format(d, "d")}</div>
+              <Skeleton className="my-1.5 h-6 w-full rounded-md" />
             </div>
           ))}
         </div>
       ) : (
       <div className="relative">
-        {/* Diary spine threading the days. */}
-        <div className="pointer-events-none absolute bottom-3 left-[2.75rem] top-3 w-px bg-border/60" aria-hidden />
+        <div aria-hidden className="pointer-events-none absolute top-5 bottom-5 left-[54px] w-px bg-border" />
         {days.map((d, i) => {
           const key = journalDayKey(d);
           const has = entryDays.has(key);
@@ -107,7 +109,7 @@ export function WeekJournalDiary({ weekStart }: { weekStart: Date }) {
           return (
             <div
               key={key}
-              className={cn("relative grid grid-cols-[2rem_minmax(0,1fr)] items-start gap-5 py-3", i > 0 && "border-t border-border/40")}
+              className={cn("relative grid grid-cols-[2.5rem_minmax(0,1fr)] items-start gap-7 py-3", i > 0 && "border-t border-border")}
             >
               {/* The date is the way into that whole day, not just its entry. */}
               <Link
@@ -116,23 +118,19 @@ export function WeekJournalDiary({ weekStart }: { weekStart: Date }) {
                   `Open ${format(d, "d MMMM yyyy")}`,
                   ...(dayEvents ?? []).map((event) => `Highlight: ${event.title}`),
                 ].join(" · ")}
-                className="flex flex-col items-start rounded-lg transition-opacity hover:opacity-70"
+                className={cn(
+                  "flex min-h-11 flex-col items-start gap-1 rounded-lg outline-none transition-opacity hover:opacity-70 focus-visible:ring-2 focus-visible:ring-ring",
+                  dayIsToday && "text-app",
+                )}
               >
-                <div className={cn("text-[0.6rem] font-bold uppercase tracking-wide", dayIsToday ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")}>
-                  {format(d, "EEE")}
-                </div>
-                <div className={cn("mt-0.5 font-serif text-xl leading-none", dayIsToday ? "text-amber-600 dark:text-amber-400" : "text-foreground")}>
-                  {format(d, "d")}
-                </div>
-                {colors.length > 0 ? <TagColorMark colors={colors} size={10} className="mt-1.5" /> : null}
+                <span className={cn("text-xs leading-none font-semibold", !dayIsToday && "text-muted-foreground")}>{format(d, "EEE")}</span>
+                <span className={cn("font-serif text-[26px] leading-none font-medium tabular-nums", dayIsToday && "text-amber-600 dark:text-app")}>{format(d, "d")}</span>
+                <TagColorMark colors={colors} size={10} className="mt-0.5" />
               </Link>
-              {/* Timeline node, centered on the spine. */}
               <span
                 aria-hidden
-                className={cn(
-                  "absolute left-[2.75rem] top-[0.45rem] h-2 w-2 -translate-x-1/2 rounded-full ring-2 ring-[var(--color-card)]",
-                  has ? "bg-amber-500 dark:bg-amber-400" : "bg-muted-foreground/35",
-                )}
+                data-slot="entry-dot"
+                className={cn("absolute top-5 left-[54px] size-2 -translate-x-1/2 rounded-full ring-4 ring-card", has ? "bg-amber-500 dark:bg-app" : "bg-muted-foreground/40")}
               />
               <DailyJournalEntry
                 date={d}

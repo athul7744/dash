@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { format } from "date-fns";
-import { AlignLeft, CalendarDays, ChevronDown, Smile, Tags, Type } from "lucide-react";
+import { AlignLeft, CalendarDays, ChevronDown, Smile, Tags } from "lucide-react";
 
 import { Calendar } from "@/components/ui/calendar";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SelectedTagPills } from "@/components/tags/SelectedTagPills";
 import { TagSelector } from "@/components/tags/TagSelector";
@@ -23,11 +24,10 @@ import { useDerivedState } from "@/hooks/use-derived-state";
 import { localDayFromKey } from "@/lib/tracker/day-keys";
 import { cn } from "@/lib/shared/utils";
 
-/** Hairline rows, muted leading icons, one accent — the Events popover's language. */
-const ROW = "flex items-center gap-2.5 border-t border-border py-2.5 text-[13.5px]";
-const ICON = "h-[15px] w-[15px] shrink-0 text-muted-foreground/70";
+const ROW = "flex min-h-13 items-center gap-3 border-t border-border text-base sm:min-h-11 sm:text-sm";
+const ICON = "size-[18px] shrink-0 text-muted-foreground";
 const TRIGGER =
-  "inline-flex h-8 min-w-0 items-center gap-1.5 rounded-lg px-1.5 text-[13.5px] text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex h-11 min-w-0 items-center gap-1.5 rounded-full border border-input bg-field px-4 text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:px-3";
 
 interface HighlightDialogProps {
   open: boolean;
@@ -45,9 +45,8 @@ interface HighlightDialogProps {
  * everywhere it appears — so the row picks tags with the app's `TagSelector`
  * rather than offering a colour of its own, capped at `MAX_HIGHLIGHT_TAGS`.
  *
- * Built in the same language as the Events app's schedule popover — a compact
- * panel, hairline rows with muted icons, borderless inline fields, one accent on
- * the single primary button — rather than a stack of boxed form fields.
+ * It wears the year's accent wherever it opens, since that is where highlights
+ * gather, and shares the schedule dialog's hairline rows.
  */
 export function HighlightDialog({ open, onOpenChange, date, event = null }: HighlightDialogProps) {
   const { toast } = useToast();
@@ -79,7 +78,7 @@ export function HighlightDialog({ open, onOpenChange, date, event = null }: High
       }
       onOpenChange(false);
     } catch (error) {
-      toast({ message: error instanceof Error ? error.message : "Couldn't save that highlight." });
+      toast({ kind: "failed", message: error instanceof Error ? error.message : "Couldn't save that highlight." });
     } finally {
       setIsSaving(false);
     }
@@ -87,33 +86,25 @@ export function HighlightDialog({ open, onOpenChange, date, event = null }: High
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={false} className="w-[25rem] max-w-[calc(100%-2rem)] gap-0 p-0">
-        <DialogTitle className="sr-only">{editing ? "Edit highlight" : "Mark a highlight"}</DialogTitle>
+      <DialogContent data-app="year" className="gap-3 sm:max-w-md">
+        <DialogTitle>{editing ? "Edit highlight" : "Mark a highlight"}</DialogTitle>
 
-        <div className="px-4 pb-1 pt-4">
-          <div className="text-xs font-semibold text-muted-foreground/70">
-            {editing ? "Highlight" : "New highlight"}
-          </div>
-
-          {/* Title: the one big field, no box. */}
-          <div className="flex items-center gap-2.5 py-2.5">
-            <Type className={ICON} />
-            <input
-              autoFocus
-              value={title}
-              maxLength={120}
-              onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  void save();
-                }
-              }}
-              placeholder="Something worth remembering"
-              aria-label="What happened"
-              className="min-w-0 flex-1 bg-transparent text-[15px] font-medium text-foreground outline-none placeholder:text-muted-foreground/50"
-            />
-          </div>
+        <div className="min-w-0">
+          <input
+            autoFocus
+            value={title}
+            maxLength={120}
+            onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                void save();
+              }
+            }}
+            placeholder="Something worth remembering"
+            aria-label="What happened"
+            className="h-14 w-full min-w-0 bg-transparent font-serif text-xl text-foreground outline-none placeholder:text-muted-foreground"
+          />
 
           {/* Day */}
           <div className={ROW}>
@@ -122,7 +113,7 @@ export function HighlightDialog({ open, onOpenChange, date, event = null }: High
             <Popover>
               <PopoverTrigger className={cn(TRIGGER, "ml-auto")} aria-label={`Day: ${format(day, "PPP")}`}>
                 {format(day, "d MMM yyyy")}
-                <ChevronDown className="h-3.5 w-3.5 text-muted-foreground/70" />
+                <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
               </PopoverTrigger>
               <PopoverContent className="w-auto p-0" align="end">
                 <Calendar
@@ -145,7 +136,7 @@ export function HighlightDialog({ open, onOpenChange, date, event = null }: High
               <Popover>
                 <PopoverTrigger className={TRIGGER} aria-label={emoji ? "Change icon" : "Add an icon"}>
                   {emoji ? <SpriteIcon name={emoji} size={16} /> : <span className="text-muted-foreground">None</span>}
-                  <ChevronDown className="h-3.5 w-3.5 text-muted-foreground/70" />
+                  <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
                 </PopoverTrigger>
                 <PopoverContent className="w-auto rounded-2xl p-2" align="end">
                   <IconPicker
@@ -160,7 +151,7 @@ export function HighlightDialog({ open, onOpenChange, date, event = null }: High
                   type="button"
                   onClick={() => setDraft((d) => ({ ...d, emoji: null }))}
                   aria-label="Remove icon"
-                  className="rounded-md px-1.5 py-1 text-[11.5px] text-muted-foreground/70 transition-colors hover:bg-accent hover:text-foreground"
+                  className="h-11 rounded-full px-3 text-sm text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:h-8"
                 >
                   Clear
                 </button>
@@ -170,29 +161,29 @@ export function HighlightDialog({ open, onOpenChange, date, event = null }: High
 
           {/* Tags — the event's only classification, and where its colours come
               from: the pills below wear each tag's own colour. */}
-          <div className={cn(ROW, "items-start")}>
-            <Tags className={cn(ICON, "mt-[6px]")} />
-            <span className="shrink-0 leading-6">Tags</span>
-            <div className="ml-auto flex max-w-[70%] flex-col items-end gap-1">
+          <div className={cn(ROW, "flex-wrap justify-between gap-y-1 py-1.5")}>
+            <span className="flex items-center gap-3">
+              <Tags className={ICON} />
+              Tags
+            </span>
+            <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
+              <SelectedTagPills tagIds={tagIds} linked={false} className="justify-end" />
               <TagSelector
                 selectedTagIds={tagIds}
                 onSelectedTagIdsChange={(next) => setDraft((d) => ({ ...d, tagIds: next }))}
                 triggerLabel="Add"
-                triggerProps={{ "aria-label": "Add a tag to this event" }}
+                triggerProps={{ "aria-label": "Add a tag to this highlight" }}
                 popoverWidthClassName="w-[220px]"
                 showSelectedTags={false}
                 maxSelected={MAX_HIGHLIGHT_TAGS}
                 align="end"
               />
-              <SelectedTagPills tagIds={tagIds} className="justify-end" />
             </div>
           </div>
 
-          {/* Note — label and placeholder share the same line box, so the text
-              starts flush with "Note" instead of a pixel above it. */}
-          <div className={cn(ROW, "items-start")}>
+          <div className={cn(ROW, "items-start py-3")}>
             <AlignLeft className={cn(ICON, "mt-[3px]")} />
-            <span className="shrink-0 leading-5">Note</span>
+            <span className="shrink-0 leading-6">Note</span>
             <textarea
               value={note}
               rows={2}
@@ -200,32 +191,19 @@ export function HighlightDialog({ open, onOpenChange, date, event = null }: High
               onChange={(e) => setDraft((d) => ({ ...d, note: e.target.value }))}
               placeholder="Why it mattered"
               aria-label="Note"
-              className="min-w-0 flex-1 resize-none bg-transparent text-[13.5px] leading-5 text-foreground outline-none placeholder:text-muted-foreground/50"
+              className="min-w-0 flex-1 resize-none bg-transparent font-serif text-base leading-6 text-foreground outline-none placeholder:text-muted-foreground"
             />
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 border-t border-border px-4 py-3">
-          <span className="text-[11.5px] text-muted-foreground/70">
-            {editing ? "A waypoint in the year" : "Marks this day as a waypoint"}
-          </span>
-          <button
-            type="button"
-            onClick={() => onOpenChange(false)}
-            disabled={isSaving}
-            className="ml-auto rounded-[10px] px-2.5 py-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
-          >
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isSaving}>
             Cancel
-          </button>
-          <button
-            type="button"
-            onClick={() => void save()}
-            disabled={!canSave}
-            className="rounded-[10px] bg-rose-600 px-4 py-1.5 text-[13.5px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50 dark:bg-rose-500"
-          >
+          </Button>
+          <Button onClick={() => void save()} disabled={!canSave}>
             {isSaving ? "Saving…" : editing ? "Save" : "Add highlight"}
-          </button>
-        </div>
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

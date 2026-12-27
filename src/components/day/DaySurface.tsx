@@ -20,22 +20,25 @@ import { addDays, format, isValid, parseISO } from "date-fns";
 import { ChevronDown, ChevronLeft, ChevronRight, Flag, X } from "lucide-react";
 
 import { AppHeader } from "@/components/AppHeader";
-import { ENTITY_ROW_CLASS, EntityRow } from "@/components/links/EntityRow";
+import { SectionLabel } from "@/components/shell/SectionLabel";
+import { EMPTY_HOUR_CLASS, TimeGrid } from "@/components/tracker/TimeGrid";
+import { TagColorMark } from "@/components/tags/TagColorMark";
+import { useAllTags } from "@/hooks/use-tags";
+import { itemColor } from "@/lib/shared/item-colors";
+import { tagColors } from "@/lib/tasks/colors";
+import { EntityList, EntityRow } from "@/components/links/EntityRow";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ActivityToolbar } from "@/components/tracker/ActivityToolbar";
-import { MobileBottomFabs } from "@/components/MobileBottomFabs";
 import { DailyJournalEntry } from "@/components/journal/DailyJournalEntry";
 import { HighlightDialog } from "@/components/day/HighlightDialog";
-import { TimeGrid } from "@/components/tracker/TimeGrid";
 import { MoodPicker } from "@/components/dashboard/MoodPicker";
 import { useCurrentUserId } from "@/hooks/use-current-user-id";
 import { useDayCaptures, useDayOccurrences, useDayTasks } from "@/hooks/use-day";
 import { useSubjectLabels } from "@/hooks/use-events";
 import { useDayHighlights } from "@/hooks/use-highlights";
 import { useJournalEntryDays } from "@/hooks/use-journal";
-import { useLinkedTargets } from "@/hooks/use-links";
-import { useBacklinks } from "@/hooks/use-links";
+import { useBacklinks, useLinkedTargets } from "@/hooks/use-links";
 import { useTimeGrid } from "@/hooks/use-time-grid";
 import { getDueDateInfo } from "@/lib/tasks/tasks";
 import { stripRefs } from "@/lib/links/tokens";
@@ -50,19 +53,65 @@ import { cn } from "@/lib/shared/utils";
 import { summarizeDay } from "@/lib/tracker/day-summary";
 import { COLOR_HEX } from "@/components/tracker/widgets/types";
 
-/** The trailing action on a highlight's row (remove), matching the row's height. */
-const MAJOR_EVENT_ROW_ACTION =
-  "grid w-9 shrink-0 place-items-center rounded-lg border border-border/60 bg-muted/40 text-muted-foreground/60 transition-colors hover:bg-accent hover:text-foreground dark:bg-card/80";
+const NAV_BUTTON =
+  "relative grid h-11 w-[42px] place-items-center rounded-xl text-foreground/80 outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
-function Section({ title, count, children }: { title: string; count?: number; children: React.ReactNode }) {
+/** One part of the day, headed in the accent of the app it comes from. */
+function Section({ title, app, count, children }: { title: string; app: string; count?: number; children: React.ReactNode }) {
   return (
-    <section className="space-y-2">
-      <h2 className="flex items-baseline gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+    <section>
+      <SectionLabel app={app} count={count} className="mb-3">
         {title}
-        {count ? <span className="text-[11px] font-normal tabular-nums text-muted-foreground/70">{count}</span> : null}
-      </h2>
+      </SectionLabel>
       {children}
     </section>
+  );
+}
+
+/**
+ * A highlight across the top of its day, on its tag's colour. Pressing it opens the
+ * editor: this is already the day it is on, so a link there would go nowhere.
+ */
+function HighlightBanner({ highlight, onEdit, onRemove }: { highlight: Highlight; onEdit: () => void; onRemove: () => void }) {
+  const { tags: allTags } = useAllTags();
+  const colors = tagColors(highlight.tagIds, allTags);
+
+  return (
+    <div
+      data-app="year"
+      className={cn("relative flex items-center gap-3 rounded-2xl py-1 pr-1 pl-4", colors.length === 0 && "bg-app-tint")}
+      style={colors.length > 0 ? { backgroundColor: `color-mix(in oklab, ${itemColor(colors[0]).hex} 16%, var(--card))` } : undefined}
+    >
+      {/* Under the pills and the remove button, which have places of their own to go. */}
+      <button
+        type="button"
+        onClick={onEdit}
+        aria-label={`Edit ${highlight.title}`}
+        className="absolute inset-0 rounded-2xl outline-none transition-colors hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring"
+      />
+      <span className="pointer-events-none relative shrink-0">
+        {highlight.emoji ? (
+          <SpriteIcon name={highlight.emoji} size={20} />
+        ) : colors.length > 0 ? (
+          <TagColorMark colors={colors} size={15} />
+        ) : (
+          <Flag className="size-[17px] text-app" aria-hidden />
+        )}
+      </span>
+      <div className="pointer-events-none relative min-w-0 flex-1 py-2">
+        <p className="font-heading text-base leading-tight font-semibold">{highlight.title}</p>
+        {highlight.note ? <p className="mt-0.5 line-clamp-2 font-serif text-[15px] leading-snug text-foreground/80">{highlight.note}</p> : null}
+      </div>
+      <SelectedTagPills tagIds={highlight.tagIds} max={2} linked className="relative max-w-[45%] shrink-0 justify-end" />
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={`Remove ${highlight.title}`}
+        className="relative grid size-11 shrink-0 place-items-center rounded-xl text-foreground/70 outline-none transition-colors hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <X className="size-4" aria-hidden />
+      </button>
+    </div>
   );
 }
 
@@ -89,6 +138,8 @@ export function DaySurface() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const isToday = dateKey === localDateKey(new Date());
   const tasks = useDayTasks(dateKey);
+  // A task finished on the day it was due is in both lists; it shows once, as done.
+  const due = tasks.due.filter((task) => !tasks.completed.some((done) => done.id === task.id));
   const { occurrences } = useDayOccurrences(dateKey);
   const captures = useDayCaptures(dateKey);
   const subjectLabels = useSubjectLabels(
@@ -132,6 +183,7 @@ export function DaySurface() {
     void deleteHighlight(event.id).then(() => {
       const { id, sortRank, ...content } = event;
       toast({
+        kind: "gone",
         message: `Removed “${event.title}”`,
         actionLabel: "Undo",
         onAction: () => void restoreHighlight(id, content, sortRank),
@@ -152,16 +204,16 @@ export function DaySurface() {
         exit={{ "day-prev": "day-prev", "day-next": "day-next", default: "none" }}
         default="none"
       >
-      <div className="skeleton-settle-in mx-auto max-w-3xl space-y-6 px-[var(--app-gutter-x)] py-6 pb-40">
-        <header className="flex items-start justify-between gap-3">
+      <div className="skeleton-settle-in mx-auto max-w-3xl space-y-[26px] px-[var(--app-gutter-x)] pt-[18px] pb-[var(--mobile-bottom-fab-clearance)] sm:pt-7 sm:pb-16">
+        <header className="flex items-center gap-1">
           {/* The date itself is the picker: two arrows alone make last month a
               dozen clicks. */}
           <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
-            <PopoverTrigger className="-mx-2 rounded-lg px-2 py-1 text-left transition-colors hover:bg-accent">
-              <h1 className="font-heading text-2xl font-semibold tracking-tight">{format(date, "EEEE")}</h1>
-              <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            <PopoverTrigger className="group mr-auto -ml-2 min-w-0 rounded-xl px-2 py-1 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+              <h2 className="font-heading text-[34px] leading-[1.05] font-bold tracking-tight sm:text-[40px]">{format(date, "EEEE")}</h2>
+              <p className="flex items-center gap-1.5 font-serif text-base leading-normal text-muted-foreground">
                 {format(date, "d MMMM yyyy")}
-                <ChevronDown className="h-3.5 w-3.5" />
+                <ChevronDown className="size-4" aria-hidden />
               </p>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="start">
@@ -179,55 +231,54 @@ export function DaySurface() {
 
           {/* Day navigation, with the highlight flag at its head: marking a day
               belongs with moving between them. */}
-          <div className="flex items-center gap-1 pt-1">
+          <div className="flex shrink-0 items-center">
             {!isToday ? (
               <button
                 type="button"
                 onClick={() => router.push(`/day/${localDateKey(new Date())}`)}
-                className="rounded-full px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                className={cn(NAV_BUTTON, "w-auto px-2.5 text-sm font-medium")}
               >
                 Today
               </button>
             ) : null}
             <button
               type="button"
+              data-app="year"
               onClick={() => openHighlight(null)}
               aria-label="Mark a highlight"
               title="Mark a highlight"
-              className={cn(
-                "relative grid size-8 place-items-center rounded-full transition-colors",
-                highlights.length > 0
-                  ? "bg-rose-500/10 text-rose-700 hover:bg-rose-500/15 dark:text-rose-300"
-                  : "text-muted-foreground hover:bg-accent hover:text-foreground",
-              )}
+              className={cn(NAV_BUTTON, "text-app hover:text-app")}
             >
-              <Flag className="h-4 w-4" aria-hidden />
-              {highlights.length > 0 ? (
-                <span className="absolute -right-0.5 -top-0.5 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-rose-600 px-0.5 text-[9px] font-semibold leading-none text-white dark:bg-rose-500">
+              <Flag className="size-5" fill={highlights.length > 0 ? "currentColor" : "none"} aria-hidden />
+              {highlights.length > 1 ? (
+                <span className="absolute top-0.5 right-0 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-app px-1 text-xs leading-none font-semibold text-on-app tabular-nums">
                   {highlights.length}
                 </span>
               ) : null}
             </button>
-            <button
-              type="button"
-              onClick={() => step(-1)}
-              aria-label="Previous day"
-              className="grid size-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            >
-              <ChevronLeft className="h-4 w-4" />
+            <button type="button" onClick={() => step(-1)} aria-label="Previous day" title="Previous day" className={NAV_BUTTON}>
+              <ChevronLeft className="size-[22px]" aria-hidden />
             </button>
-            <button
-              type="button"
-              onClick={() => step(1)}
-              aria-label="Next day"
-              className="grid size-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            >
-              <ChevronRight className="h-4 w-4" />
+            <button type="button" onClick={() => step(1)} aria-label="Next day" title="Next day" className={NAV_BUTTON}>
+              <ChevronRight className="size-[22px]" aria-hidden />
             </button>
           </div>
         </header>
 
-        <Section title="Journal">
+        {highlights.length > 0 ? (
+          <div role="group" aria-label="Highlights" className="space-y-2">
+            {highlights.map((highlight) => (
+              <HighlightBanner
+                key={highlight.id}
+                highlight={highlight}
+                onEdit={() => openHighlight(highlight)}
+                onRemove={() => removeHighlight(highlight)}
+              />
+            ))}
+          </div>
+        ) : null}
+
+        <Section title="Journal" app="journal">
           <DailyJournalEntry
             date={date}
             placeholder="Write about this day…"
@@ -236,101 +287,67 @@ export function DaySurface() {
           />
         </Section>
 
-        {highlights.length > 0 ? (
-          <Section title="Highlights" count={highlights.length}>
-            <div className="space-y-1.5">
-              {highlights.map((event) => (
-                <div key={event.id} className="flex items-stretch gap-1">
-                  {/* The row opens the editor: this lists the day it is on, so a
-                      link to that day would go nowhere. */}
-                  <button
-                    type="button"
-                    onClick={() => openHighlight(event)}
-                    className={cn(ENTITY_ROW_CLASS, "flex-1")}
-                  >
-                    {event.emoji ? (
-                      <SpriteIcon name={event.emoji} size={15} />
-                    ) : (
-                      <Flag className="h-3.5 w-3.5 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden />
-                    )}
-                    <span className="min-w-0 flex-1 truncate">{event.title}</span>
-                    {event.note ? (
-                      <span className="shrink-0 max-w-[45%] truncate text-[11px] text-muted-foreground/70">{event.note}</span>
-                    ) : null}
-                    <SelectedTagPills tagIds={event.tagIds} max={2} className="shrink-0 justify-end" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => removeHighlight(event)}
-                    aria-label={`Remove ${event.title}`}
-                    className={cn(MAJOR_EVENT_ROW_ACTION, "hover:text-destructive")}
-                  >
-                    <X className="h-3.5 w-3.5" aria-hidden />
-                  </button>
-                </div>
-              ))}
-            </div>
-          </Section>
-        ) : null}
-
-        <Section title="The day">
-          <div className="space-y-3 rounded-2xl border border-border/60 bg-muted/40 dark:bg-card/80 p-4">
-            <MoodPicker dateKey={dateKey} prompt="How was it?" />
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-semibold tabular-nums">{summary.totalHours}</span>
-              <span className="text-sm text-muted-foreground">
+        <Section title="The day" app="day">
+          <div className="rounded-[18px] border border-border bg-card p-4">
+            <MoodPicker dateKey={dateKey} prompt="How was it?" className="-ml-1" />
+            <div className="mt-3.5 flex items-baseline gap-2">
+              <span className="font-heading text-[40px] leading-none font-bold tabular-nums">{summary.totalHours}</span>
+              <span className="font-serif text-base text-muted-foreground">
                 {summary.totalHours === 1 ? "hour tracked" : "hours tracked"}
               </span>
             </div>
+            {/* The whole day as one bar, so the untracked part shows as well. */}
+            <div aria-hidden className="mt-3.5 flex h-3 gap-0.5 overflow-hidden rounded-md">
+              {summary.activities.map((activity) => (
+                <span key={activity.name} style={{ flexGrow: activity.count, flexBasis: 0, backgroundColor: activity.hex }} />
+              ))}
+              {summary.totalHours < 24 ? <span className={EMPTY_HOUR_CLASS} style={{ flexGrow: 24 - summary.totalHours, flexBasis: 0 }} /> : null}
+            </div>
             {summary.activities.length > 0 ? (
-              <ul className="space-y-1.5">
+              <ul className="mt-3.5 grid grid-cols-2 gap-x-5 gap-y-2 text-sm sm:grid-cols-3">
                 {summary.activities.map((activity) => (
-                  <li key={activity.name} className="flex items-center gap-2 text-sm">
-                    <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: activity.hex }}
-                      aria-hidden
-                    />
+                  <li key={activity.name} className="flex min-w-0 items-center gap-2">
+                    <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: activity.hex }} aria-hidden />
                     <span className="min-w-0 flex-1 truncate">{activity.name}</span>
-                    <span className="tabular-nums text-muted-foreground">{activity.count}h</span>
+                    <span className="text-muted-foreground tabular-nums">{activity.count}h</span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-muted-foreground">Nothing tracked yet — paint the grid below.</p>
+              <p className="mt-3 font-serif text-base text-muted-foreground">Nothing tracked yet. Pick an activity below and paint its hours.</p>
             )}
           </div>
         </Section>
 
-        <Section title="Hours">
-          <div className="space-y-3">
+        <Section title="Hours" app="tracker">
+          <div data-app="tracker">
             {/* The same brush the week view paints with, so the gesture carries over. */}
-            <ActivityToolbar
-              activities={grid.activityTypes.map((activity) => ({
-                name: activity.name ?? "",
-                color: activity.color ?? "teal",
-              }))}
-              active={activeActivity}
-              onSelect={setActiveActivity}
-            />
+            <div className="mb-3 max-sm:-mr-4">
+              <ActivityToolbar
+                activities={grid.activityTypes.map((activity) => ({
+                  name: activity.name ?? "",
+                  color: activity.color ?? "teal",
+                }))}
+                active={activeActivity}
+                onSelect={setActiveActivity}
+                phoneRows={1}
+              />
+            </div>
+            {/* No ratings: the mood is in the card above, for this one day. */}
             <TimeGrid
               days={days}
               data={grid.data}
               colorMap={grid.colorMap}
-              onCellClick={(day, hour, existing) => {
-                if (!activeActivity) return;
-                void grid.setCell(day, hour, existing, activeActivity === "__eraser__" ? null : activeActivity);
-              }}
-              ratings={grid.ratings}
-              onRate={(key, score) => void grid.setRating(key, score)}
+              brush={activeActivity}
+              onPaint={(day, hour, existing, activity) => void grid.setCell(day, hour, existing, activity)}
               moods={grid.moods}
             />
           </div>
         </Section>
 
-        {tasks.due.length > 0 || tasks.completed.length > 0 ? (
-          <Section title="Tasks" count={tasks.due.length + tasks.completed.length}>
-            <ul className="space-y-1.5">
+        {due.length > 0 || tasks.completed.length > 0 ? (
+          <Section title="Tasks" app="tasks" count={due.length + tasks.completed.length}>
+            <EntityList>
               {tasks.completed.map((task) => (
                 <li key={task.id}>
                   <EntityRow kind="task" id={task.id} done trailing="done">
@@ -338,24 +355,29 @@ export function DaySurface() {
                   </EntityRow>
                 </li>
               ))}
-              {tasks.due.map((task) => (
-                <li key={task.id}>
-                  <EntityRow
-                    kind="task"
-                    id={task.id}
-                    trailing={task.due_date ? getDueDateInfo(new Date(task.due_date)).label : "due"}
-                  >
-                    {stripRefs(task.title ?? "") || "Untitled task"}
-                  </EntityRow>
-                </li>
-              ))}
-            </ul>
+              {due.map((task) => {
+                const info = getDueDateInfo(task.due_date ? new Date(task.due_date) : undefined);
+                return (
+                  <li key={task.id}>
+                    <EntityRow
+                      kind="task"
+                      id={task.id}
+                      done={task.state === "completed"}
+                      // How far off it is, red only once it has passed.
+                      trailing={task.state === "completed" ? "done" : <span className={cn(info.when === "overdue" && info.text)}>{info.label || "due"}</span>}
+                    >
+                      {stripRefs(task.title ?? "") || "Untitled task"}
+                    </EntityRow>
+                  </li>
+                );
+              })}
+            </EntityList>
           </Section>
         ) : null}
 
         {occurrences.length > 0 ? (
-          <Section title="Logged" count={occurrences.length}>
-            <ul className="space-y-1.5">
+          <Section title="Logged" app="events" count={occurrences.length}>
+            <EntityList>
               {occurrences.map((occurrence) => (
                 <li key={occurrence.id}>
                   {/* The row opens the subject that was logged, not the log line:
@@ -372,20 +394,21 @@ export function DaySurface() {
                   </EntityRow>
                 </li>
               ))}
-            </ul>
+            </EntityList>
           </Section>
         ) : null}
 
         {captures.bookmarks.length + captures.quotes.length + captures.notes.length > 0 ? (
           <Section
             title="Saved"
+            app="tags"
             count={captures.bookmarks.length + captures.quotes.length + captures.notes.length}
           >
-            <ul className="space-y-1.5">
+            <EntityList>
               {captures.notes.map((note) => (
                 <li key={note.id}>
                   <EntityRow kind="note" id={note.id} href={`/notes/${note.id}`}>
-                    {note.title || "Untitled page"}
+                    {note.title || "Untitled note"}
                   </EntityRow>
                 </li>
               ))}
@@ -403,13 +426,13 @@ export function DaySurface() {
                   </EntityRow>
                 </li>
               ))}
-            </ul>
+            </EntityList>
           </Section>
         ) : null}
 
         {linkedFrom.length > 0 ? (
-          <Section title="Linked from" count={linkedFrom.length}>
-            <ul className="space-y-1.5">
+          <Section title="Linked from" app="graph" count={linkedFrom.length}>
+            <EntityList>
               {linkedFrom.map((source) => (
                 <li key={`${source.kind}:${source.id}`}>
                   <EntityRow
@@ -421,13 +444,11 @@ export function DaySurface() {
                   </EntityRow>
                 </li>
               ))}
-            </ul>
+            </EntityList>
           </Section>
         ) : null}
       </div>
       </ViewTransition>
-
-      <MobileBottomFabs app={dayApp} />
 
       <HighlightDialog
         open={highlightOpen}

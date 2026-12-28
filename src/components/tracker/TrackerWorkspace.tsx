@@ -2,7 +2,7 @@
 
 import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
-import { format, startOfWeek, endOfWeek, eachDayOfInterval, getYear } from "date-fns";
+import { addWeeks, format, startOfWeek, endOfWeek, eachDayOfInterval, getYear } from "date-fns";
 import { Timer, CalendarDays, Activity, Smile, SmilePlus } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 
@@ -12,6 +12,7 @@ import { StarterOffer } from "@/components/tracker/StarterOffer";
 import { TimeGrid } from "@/components/tracker/TimeGrid";
 import { ManageActivitiesDialog } from "@/components/tracker/ManageActivitiesDialog";
 import { ManageMoodsDialog } from "@/components/tracker/ManageMoodsDialog";
+import { WeekGridFrame } from "@/components/tracker/WeekGridFrame";
 import { WeekNavigator } from "@/components/tracker/WeekNavigator";
 import { WeekWidgets } from "@/components/tracker/widgets";
 import { WeekJournalDiary } from "@/components/journal/WeekJournalDiary";
@@ -26,6 +27,7 @@ import { flushAllUpdates } from "@/lib/shared/debounced-update";
 import { flushAllBlockDocumentPersisters } from "@/lib/notes/editor/block-persister";
 import { cn } from "@/lib/shared/utils";
 import { SPRING_SOFT } from "@/lib/shared/motion";
+import { useSwipe } from "@/hooks/use-swipe";
 import { useTimeGrid } from "@/hooks/use-time-grid";
 import { localDateKey } from "@/lib/tracker/day-keys";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -61,6 +63,8 @@ export function TrackerWorkspace() {
     router.push(`/tracker/${nextView}`, { scroll: false });
   };
   const [currentDate, setCurrentDate] = useState(() => new Date());
+  const stepWeek = (weeks: 1 | -1) => setCurrentDate((date) => addWeeks(date, weeks));
+  const swipeWeek = useSwipe(stepWeek);
   const [selectedYear, setSelectedYear] = useState(() => getYear(new Date()));
   const [isManageActivitiesOpen, setIsManageActivitiesOpen] = useState(false);
   const [isManageMoodsOpen, setIsManageMoodsOpen] = useState(false);
@@ -202,29 +206,31 @@ export function TrackerWorkspace() {
               ) : (
                 <div className={cn("min-w-0 transition-opacity duration-150", isDataStale && "opacity-70")}>
                   <StarterOffer />
-                  {/* Off the right edge on a phone, where the pills scroll away under it. */}
-                  <section className="mb-4 max-sm:-mr-3 sm:mb-[18px]">
-                    <ActivityToolbar
-                      activities={activityTypes.map((a) => ({ name: a.name ?? "", color: a.color ?? "teal" }))}
-                      active={activeActivity}
-                      onSelect={setActiveActivity}
+                  <WeekGridFrame
+                    onStep={stepWeek}
+                    toolbar={
+                      <ActivityToolbar
+                        activities={activityTypes.map((a) => ({ name: a.name ?? "", color: a.color ?? "teal" }))}
+                        active={activeActivity}
+                        onSelect={setActiveActivity}
+                      />
+                    }
+                  >
+                    <TimeGrid
+                      days={days}
+                      data={grid.data}
+                      colorMap={activityColorMap}
+                      brush={activeActivity}
+                      onPaint={grid.setCell}
+                      ratings={grid.ratings}
+                      onRate={grid.setRating}
+                      moods={moods}
                     />
-                  </section>
-
-                  <TimeGrid
-                    days={days}
-                    data={grid.data}
-                    colorMap={activityColorMap}
-                    brush={activeActivity}
-                    onPaint={grid.setCell}
-                    ratings={grid.ratings}
-                    onRate={grid.setRating}
-                    moods={moods}
-                  />
+                  </WeekGridFrame>
 
                   {/* Below the full-width grid: analytics on the left, the journal
                       as a sticky readable column on the right (stacks on mobile). */}
-                  <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+                  <div {...swipeWeek} className="mt-6 grid gap-6 [touch-action:pan-y] lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
                     <section className="min-w-0">
                       <WeekWidgets days={widgetData.days} data={widgetData.data} colorMap={activityColorMap} categoryMap={activityCategoryMap} ratings={widgetData.ratings} moods={moods} />
                     </section>

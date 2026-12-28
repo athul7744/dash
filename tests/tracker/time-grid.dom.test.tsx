@@ -311,6 +311,19 @@ describe("the week on a phone", () => {
     expect(painted).toEqual([]);
   });
 
+  it("numbers every hour beside the days", () => {
+    mount({ days: WEEK, brush: null });
+    const numbers = [...container.querySelectorAll('[aria-hidden] > .h-\\[21px\\]')].map((el) => el.textContent).filter(Boolean);
+    expect(numbers).toEqual(Array.from({ length: 24 }, (_, h) => String(h)));
+  });
+
+  it("keeps a swipe off the open day only while a brush is picked up", () => {
+    mount({ days: WEEK, brush: "Work" });
+    expect(hoursOf("2026-09-21")!.hasAttribute("data-no-swipe")).toBe(true);
+    mount({ days: WEEK, brush: null });
+    expect(hoursOf("2026-09-21")!.hasAttribute("data-no-swipe")).toBe(false);
+  });
+
   it("widens the day whose header or hours are pressed", () => {
     mount({ days: WEEK, brush: "Work" });
     act(() => container.querySelector<HTMLElement>('[data-day="2026-09-22"] button')!.click());

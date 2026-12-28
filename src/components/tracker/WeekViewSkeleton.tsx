@@ -99,7 +99,7 @@ function WeeklyJournalSkeleton() {
 export function WeekViewSkeleton() {
   return (
     <>
-      <div className="mb-4 max-sm:-mr-3 sm:mb-[18px]">
+      <div className="mb-3 max-sm:-mr-3 sm:mb-[18px]">
         <ToolbarSkeleton />
       </div>
       <TimeGridSkeleton />

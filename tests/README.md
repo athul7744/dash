@@ -345,7 +345,10 @@ This folder holds the project's Vitest suites and lightweight test helpers.
   Covers the ready-made activities and moods: nothing offered before the first sync, added only when asked, names and values in use skipped, and the offer staying away once declined.
 
 - `tests/tracker/time-grid.dom.test.tsx`
-  Covers `TimeGrid`: each day's name linking to that local day, painting by drag, tap and key (no skipped hours, the eraser, no brush leaving the page to scroll), the phone's week with one open day, and the phone's single day at six hours to a row.
+  Covers `TimeGrid`: each day's name linking to that local day, painting by drag, tap and key (no skipped hours, the eraser, no brush leaving the page to scroll), the phone's week with one open day and every hour numbered, a swipe kept off the hours being painted, and the phone's single day at six hours to a row.
+
+- `tests/tracker/week-swipe.dom.test.tsx`
+  Covers a swipe on the week going on or back by one, and a scroll, a short drag, the brushes, a painted day, text being edited and a second finger being left alone.
 
 - `tests/tracker/hour-runs.test.ts`
   Covers `src/lib/tracker/hour-runs.ts`: joining neighbouring hours into blocks, the hours a fast drag skipped, whether a stroke fills or clears, and which hour is under a point.

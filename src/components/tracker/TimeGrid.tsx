@@ -48,6 +48,9 @@ interface TimeGridProps {
 /** Hatching for an hour with nothing in it, on a ground just off the page's. */
 export const EMPTY_HOUR_CLASS = "hatch bg-muted/40 text-muted-foreground [--hatch:color-mix(in_oklab,var(--foreground)_18%,transparent)]";
 
+/** A day's name on a phone, which stays in view while its hours scroll under it. */
+const STICKY_DAY = "sticky top-[var(--week-sticky-top,0px)] z-[15] bg-background pb-1.5";
+
 type Layout = "week-columns" | "day-halves" | "day-strips";
 
 /** Where an arrow key goes from an hour, as [days, hours], in each layout. */
@@ -218,9 +221,10 @@ export function TimeGrid({ days, data, colorMap, brush, onPaint, ratings, onRate
   if (layout === "week-columns") {
     return (
       <div key={dayKeys[0]} ref={rootRef} onKeyDown={handleKeyDown} className="flex animate-fade-slide-in gap-[3px]">
-        <div aria-hidden className="w-[22px] shrink-0 pt-[88px] text-xs leading-[14px] text-muted-foreground tabular-nums">
-          {[0, 3, 6, 9, 12, 15, 18, 21].map((hour) => (
-            <div key={hour} className="h-[63px]">{hour}</div>
+        <div aria-hidden className="w-[22px] shrink-0 text-center text-xs leading-[21px] text-muted-foreground tabular-nums">
+          <div className={cn(STICKY_DAY, "h-[88px]")} />
+          {Array.from({ length: 24 }, (_, hour) => (
+            <div key={hour} className="h-[21px]">{hour}</div>
           ))}
         </div>
         {entries.map(({ day, dayKey, isActive, mood, score, markColors, slots }) => {
@@ -229,20 +233,22 @@ export function TimeGrid({ days, data, colorMap, brush, onPaint, ratings, onRate
             const widen = () => setCursor((current) => ({ ...current, dayKey }));
             return (
               <div key={dayKey} data-day={dayKey} className="min-w-0 flex-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    focusNextRef.current = "day";
-                    widen();
-                  }}
-                  aria-label={`Show ${groupLabel(day)}${mood ? `, mood ${mood.label}` : ""}`}
-                  className="relative mb-1.5 flex h-[82px] w-full flex-col items-center justify-center gap-1.5 rounded-[14px] bg-card outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <span className="text-xs font-bold">{format(day, "EEEEE")}</span>
-                  <span className="font-serif text-[22px] leading-none font-medium">{format(day, "d")}</span>
-                  {ratings ? <MoodDot mood={mood} /> : null}
-                  {markColors.length > 0 ? <span className="absolute top-1.5 right-1.5 flex">{mark}</span> : null}
-                </button>
+                <div className={STICKY_DAY}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      focusNextRef.current = "day";
+                      widen();
+                    }}
+                    aria-label={`Show ${groupLabel(day)}${mood ? `, mood ${mood.label}` : ""}`}
+                    className="relative flex h-[82px] w-full flex-col items-center justify-center gap-1.5 rounded-[14px] bg-card outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span className="text-xs font-bold">{format(day, "EEEEE")}</span>
+                    <span className="font-serif text-[22px] leading-none font-medium">{format(day, "d")}</span>
+                    {ratings ? <MoodDot mood={mood} /> : null}
+                    {markColors.length > 0 ? <span className="absolute top-1.5 right-1.5 flex">{mark}</span> : null}
+                  </button>
+                </div>
                 {/* The header above says and does the same, so this is for the thumb only. */}
                 <div aria-hidden onClick={widen} className="cursor-pointer">
                   {slots.map((slot) => (
@@ -263,29 +269,32 @@ export function TimeGrid({ days, data, colorMap, brush, onPaint, ratings, onRate
 
           return (
             <div key={dayKey} data-day={dayKey} className="w-[122px] shrink-0">
-              <div className="mb-1.5 flex h-[82px] flex-col rounded-[14px] bg-app text-on-app">
-                <DayLink
-                  day={day}
-                  className={cn(
-                    "flex h-[53px] shrink-0 flex-col items-center gap-1.5 rounded-[14px] pt-[9px] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-on-app",
-                    !ratings && "h-full justify-center pt-0",
-                  )}
-                >
-                  <span className="flex items-center gap-1.5 text-xs font-bold">
-                    {format(day, "EEE")}
-                    {mark}
-                  </span>
-                  <span className="font-serif text-[22px] leading-none font-medium">{format(day, "d")}</span>
-                </DayLink>
-                {ratings ? (
-                  <MoodSelect day={day} mood={mood} score={score} moods={moods} onRate={onRate} onAccent className="w-full items-start pt-1.5 max-sm:data-[size=default]:h-[29px]" />
-                ) : null}
+              <div className={STICKY_DAY}>
+                <div className="flex h-[82px] flex-col rounded-[14px] bg-app text-on-app">
+                  <DayLink
+                    day={day}
+                    className={cn(
+                      "flex h-[53px] shrink-0 flex-col items-center gap-1.5 rounded-[14px] pt-[9px] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-on-app",
+                      !ratings && "h-full justify-center pt-0",
+                    )}
+                  >
+                    <span className="flex items-center gap-1.5 text-xs font-bold">
+                      {format(day, "EEE")}
+                      {mark}
+                    </span>
+                    <span className="font-serif text-[22px] leading-none font-medium">{format(day, "d")}</span>
+                  </DayLink>
+                  {ratings ? (
+                    <MoodSelect day={day} mood={mood} score={score} moods={moods} onRate={onRate} onAccent className="w-full items-start pt-1.5 max-sm:data-[size=default]:h-[29px]" />
+                  ) : null}
+                </div>
               </div>
               {/* With a brush in hand a drag here paints; without one it scrolls. */}
               <div
                 role="group"
                 aria-label={`Hours of ${groupLabel(day)}`}
                 {...bindHours(day, { perRow: 1 })}
+                data-no-swipe={brush ? "" : undefined}
                 className={cn("select-none", brush && "touch-none")}
               >
                 {slots.map((slot) => (
@@ -293,7 +302,7 @@ export function TimeGrid({ days, data, colorMap, brush, onPaint, ratings, onRate
                     key={slot.hour}
                     {...hourProps(dayKey, day, slot)}
                     className={cn(
-                      "relative flex h-[21px] w-full items-center gap-1.5 border-t px-[9px] text-left text-[13px] leading-none font-semibold",
+                      "relative flex h-[21px] w-full scroll-mt-[calc(var(--week-sticky-top,0px)+88px)] items-center gap-1.5 border-t px-[9px] text-left text-[13px] leading-none font-semibold",
                       slot.startsRun ? "rounded-t-[7px] border-transparent bg-clip-padding" : slot.activity ? "border-foreground/7" : "border-transparent",
                       slot.endsRun && "rounded-b-[7px]",
                       fillOf(slot.activity),
@@ -320,8 +329,7 @@ export function TimeGrid({ days, data, colorMap, brush, onPaint, ratings, onRate
     <div key={dayKeys[0]} ref={rootRef} onKeyDown={handleKeyDown} className="animate-fade-slide-in">
       <div aria-hidden className="mb-1.5 ml-[138px] flex text-xs text-muted-foreground tabular-nums">
         {Array.from({ length: 24 }, (_, hour) => (
-          // Narrower than `lg`, every second number is dropped so none touch.
-          <span key={hour} className={cn("min-w-0 flex-1 pl-[3px]", hour % 2 === 1 && "max-lg:invisible")}>{hour}</span>
+          <span key={hour} className="min-w-0 flex-1 pl-[3px] max-lg:pl-px">{hour}</span>
         ))}
       </div>
       <div className="space-y-1">
@@ -348,6 +356,7 @@ export function TimeGrid({ days, data, colorMap, brush, onPaint, ratings, onRate
               role="group"
               aria-label={`Hours of ${groupLabel(day)}`}
               {...bindHours(day, { perRow: 24, holdTouch: true })}
+              data-no-swipe={brush ? "" : undefined}
               className={cn("flex min-w-0 flex-1 select-none", brush && "cursor-crosshair [touch-action:pan-y]")}
             >
               {slots.map((slot) => (

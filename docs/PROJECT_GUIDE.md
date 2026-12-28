@@ -581,7 +581,11 @@ Important child components:
   - The hours of one day or several, in three layouts: one day is its morning beside its afternoon, an hour to a row, each half painted on its own (`day-halves`); the week on a phone is columns, one day wide and paintable and the rest slim until tapped (`week-columns`); the week from `sm` is a strip per day with its hours across (`day-strips`)
   - Neighbouring hours of one activity draw as one labelled block (`joinHours`, `src/lib/tracker/hour-runs.ts`). On a strip a name breaks between words and fades at the block's edge, and a block of one or two hours shows its whole name above it on hover, key focus or tap (`BlockTag`)
   - Takes a `brush` and calls `onPaint` for each hour. `useHourPainting` (`src/hooks/use-hour-painting.ts`) turns a drag, tap or key press into those calls: the first hour decides whether the stroke fills or clears, hours a fast drag jumped are filled in, and with no brush the touch scrolls the page. Arrow keys, Home and End move between hours
+  - Every hour has its number, in both of the week's layouts. On a phone the days' names stay in view under the brushes while the hours scroll
   - The day tile holds the mood picker, when `ratings` is passed, and the day's name opens `/day/<key>`
+
+- `src/components/tracker/WeekGridFrame.tsx`
+  - Holds the week's brushes over its hours. On a phone the brushes stick to the top, and `--week-sticky-top` tells `TimeGrid` where its days' names stick under them. A sideways swipe on the grid, or on the cards and journal below it, changes the week (`useSwipe`, `src/hooks/use-swipe.ts`); with a brush picked up, a day's paintable hours carry `data-no-swipe` and a drag there paints
 
 - `src/components/tracker/WeekNavigator.tsx`
   - A step either side of the week, whose number and year are both pickers. `pill` is the phone's version, floating above the app bar

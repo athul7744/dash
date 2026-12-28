@@ -203,6 +203,9 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 - `tests/shared/settings-dialog.dom.test.tsx`
   Covers every Settings group: the moving background, theme and font, notifications (and why they can't be turned on), the update check, undoing an import only when there was one, adding the starter set, listing refused changes only when there are some, the reset asking first, signing out, and Settings closing before it opens the importer or the trash.
 
+- `tests/shared/new-item-param.dom.test.tsx`
+  Covers `?new=1` opening a new item once for each arrival, also when the page stays open, and leaving the address.
+
 - `tests/shared/quick-capture.dom.test.tsx`
   Covers one-step capture: the type is guessed until you pick one, words can't be saved as a link, Ctrl+Enter saves, "Add details" carries the text and type over, changing the type there moves the words to its main field, a failed save says so, and opening the saved item closes the sheet.
 
@@ -271,6 +274,9 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 
 - `tests/events/events.test.ts`
   Covers `parseEventContent` (log-only default shape, valid vs malformed `interval` schedule), `parseOccurrenceContent` (fields + `subjectKind` default to `event`), and `computeThingStats` (empty stats, derived average gap / next-due, overdue against an explicit cadence).
+
+- `tests/events/materialize.test.ts`
+  Covers a finished scheduled task being logged at the time it was completed, or last edited when that is unknown.
 
 - `tests/events/recall.test.ts`
   Covers `src/lib/events/recall.ts`: `describeGap` choosing days, weeks, months or years, `dueStatus` putting late ahead of any date, and `countByMonth` across a year's end, keeping things apart and using each entry's own local month.

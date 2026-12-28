@@ -197,8 +197,8 @@ async function runMaterialize(): Promise<number> {
 
     // (1) Complete → log: the last materialized task was finished.
     if (thing.lastTaskId && thing.lastMaterializedKey && thing.lastLoggedKey !== thing.lastMaterializedKey) {
-      const task = await db.getOptional<{ state: string; updated_at: string | null }>(
-        `SELECT state, updated_at FROM tasks WHERE id = ? LIMIT 1`,
+      const task = await db.getOptional<{ state: string; completed_at: string | null; updated_at: string | null }>(
+        `SELECT state, completed_at, updated_at FROM tasks WHERE id = ? LIMIT 1`,
         [thing.lastTaskId],
       );
       if (task?.state === "completed") {
@@ -206,7 +206,7 @@ async function runMaterialize(): Promise<number> {
         // source "task"; a scheduled task logs as "schedule".
         const source: OccurrenceSource = thing.lastMaterializedKey.startsWith("manual:") ? "task" : "schedule";
         const occId = completionLogId(subjectId, thing.lastMaterializedKey);
-        await logOccurrence(subjectId, { id: occId, at: task.updated_at ?? now.toISOString(), source, subjectKind });
+        await logOccurrence(subjectId, { id: occId, at: task.completed_at ?? task.updated_at ?? now.toISOString(), source, subjectKind });
         await markLogged(row.id, thing.lastMaterializedKey);
       }
     }

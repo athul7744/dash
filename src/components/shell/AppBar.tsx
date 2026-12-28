@@ -94,10 +94,12 @@ export function PhoneAppBar({ current, tools }: { current?: string; tools?: Reac
       {/* Lets a list fade out behind the bar instead of being cut by it. */}
       <div
         aria-hidden
+        data-keyboard-away=""
         className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-32 bg-gradient-to-t from-background from-35% to-transparent sm:hidden"
       />
       <div
         data-slot="app-bar"
+        data-keyboard-away={tools ? undefined : ""}
         className="fixed inset-x-0 z-40 flex items-center gap-2 px-3 sm:hidden"
         style={{ bottom: tools ? "max(var(--app-bar-bottom), calc(var(--keyboard-inset, 0px) + 8px))" : "var(--app-bar-bottom)" }}
       >

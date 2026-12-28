@@ -75,7 +75,7 @@ Key runtime behavior:
   - `MainButton.tsx`: `MainButton` takes a `MainAction` (`label`, `onClick`, optional `icon` and `disabled`); `PhoneFloat` holds a screen's own control at the same height, clear of toasts
   - The desktop header holds from 640px up by giving up words before buttons: the search field turns into its icon when the room left (a container query on its slot) can't hold all of it, the actions' labels go below `xl`, the main button's label, Settings and the Tags link (More has both) below `lg`, the current app's name and the sync word below `md`. Give a header action a `title` and an `aria-label`, and hide its label with `max-xl:hidden`
   - `HeroPanel.tsx`, `Drift.tsx`, `EntityTile.tsx`, `SectionLabel.tsx`, `EmptyState.tsx`
-  - `KeyboardInset.tsx`: mounted once in the layout; publishes the height the on-screen keyboard covers as `--keyboard-inset`, and ignores a pinch zoom
+  - `KeyboardInset.tsx`: mounted once in the layout; publishes the height the on-screen keyboard covers as `--keyboard-inset`, and ignores a pinch zoom. A browser that makes the page shorter instead leaves it 0. Either way, while a keyboard is up `<html>` has `data-keyboard`, which hides everything marked `data-keyboard-away` (the app links, the main button and `PhoneFloat`; not a note's tools), and the field being typed in, or the caret in a long text, is kept above it and above a note's tools
 
 - `src/components/SyncIndicator.tsx`
   - Shows PowerSync's state as a dot and a word (Connected, Connecting, Syncing, Offline…) on every header. A retry after a failure still reads Offline. `compact` fits a header; `dotOnly` is for an open note's phone bar, which has no room for the word

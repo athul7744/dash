@@ -410,7 +410,7 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 ## Current Shell Suites
 
 - `tests/shell/app-bar.dom.test.tsx`
-  Covers the app links (only the current one named), the phone's bar swapping them for a screen's tools while keeping the way home, and the More menu's places and, at both sizes, Settings.
+  Covers the app links (only the current one named), the phone's bar swapping them for a screen's tools while keeping the way home, what hides for the keyboard, and the More menu's places and, at both sizes, Settings.
 
 - `tests/shell/sheet.dom.test.tsx`
   Covers a dialog as a bottom sheet: the handle closes it on a tap or a long drag, and a popup that anchors itself has none.
@@ -419,7 +419,7 @@ This folder holds the project's Vitest suites and lightweight test helpers.
   Covers toasts: the kind each reads as, the action running once, three at most, how long each stays, and the main button lifting clear.
 
 - `tests/shell/keyboard-inset.dom.test.tsx`
-  Covers `KeyboardInset` measuring what the keyboard covers and ignoring a zoomed page.
+  Covers `KeyboardInset` measuring what the keyboard covers and ignoring a zoomed page; and, whether the page is covered or made shorter, saying a keyboard is up, scrolling the field above it, lending a short page the room, keeping the caret above a note's tools, and not taking a browser's own bar for one.
 
 - `tests/shared/system-page-order.dom.test.tsx`
   Covers quotes and bookmarks being listed newest first, in the query that applies the limit.

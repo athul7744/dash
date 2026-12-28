@@ -27,6 +27,7 @@ export function MainButton({ action, placement }: { action: MainAction; placemen
     <button
       type="button"
       data-slot="main-button"
+      data-keyboard-away={phone ? "" : undefined}
       onClick={action.onClick}
       disabled={action.disabled}
       title={phone ? undefined : action.label}
@@ -51,6 +52,7 @@ export function MainButton({ action, placement }: { action: MainAction; placemen
 export function PhoneFloat({ align = "right", children }: { align?: "right" | "center"; children: ReactNode }) {
   return (
     <div
+      data-keyboard-away=""
       className={cn(
         "pointer-events-none fixed inset-x-3 z-40 flex transition-[bottom] duration-200 sm:hidden",
         align === "center" ? "justify-center" : "justify-end",

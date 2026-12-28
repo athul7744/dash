@@ -65,6 +65,11 @@
   display: none;
 }
 
+/* Out of the way while the on-screen keyboard is up; see `KeyboardInset`. */
+[data-keyboard] [data-keyboard-away] {
+  visibility: hidden;
+}
+
 :root {
   --app-gutter-x: 1rem;
   /* Phone chrome, measured up from the bottom edge: the app bar, then whatever

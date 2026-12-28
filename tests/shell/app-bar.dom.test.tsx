@@ -6,6 +6,7 @@ vi.mock("@/components/command/CommandPaletteProvider", () => ({ useCommandPalett
 vi.mock("@/components/LogViewerDialog", () => ({ LogViewerDialog: () => null }));
 
 import { AppLinks, MoreMenu, PhoneAppBar } from "@/components/shell/AppBar";
+import { MainButton } from "@/components/shell/MainButton";
 import { OPEN_SETTINGS_EVENT } from "@/components/shell/open-settings";
 import { APPS } from "@/lib/shared/apps";
 
@@ -31,6 +32,18 @@ describe("PhoneAppBar", () => {
     render(<PhoneAppBar tools={<button type="button">Undo</button>} />);
     expect(within(screen.getByRole("toolbar")).getByRole("button", { name: "Undo" })).toBeTruthy();
     expect(screen.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/"]);
+  });
+});
+
+describe("what steps aside for the keyboard", () => {
+  const away = (slot: string) => document.querySelector(`[data-slot="${slot}"]`)!.hasAttribute("data-keyboard-away");
+
+  it("is the app links and the main button, but not a screen's tools", () => {
+    const { unmount } = render(<><PhoneAppBar current="tasks" /><MainButton action={{ label: "New", onClick: () => {} }} placement="phone" /></>);
+    expect([away("app-bar"), away("main-button")]).toEqual([true, true]);
+    unmount();
+    render(<PhoneAppBar tools={<button type="button">Undo</button>} />);
+    expect(away("app-bar")).toBe(false);
   });
 });
 

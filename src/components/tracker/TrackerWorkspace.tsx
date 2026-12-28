@@ -1,15 +1,14 @@
 "use client";
 
-import { usePowerSync } from "@powersync/react";
 import { motion, useReducedMotion } from "motion/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { format, startOfWeek, endOfWeek, eachDayOfInterval, getYear } from "date-fns";
-import { v4 as uuidv4 } from "uuid";
 import { Timer, CalendarDays, Activity, Smile, SmilePlus } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 
 import { AppHeader } from "@/components/AppHeader";
 import { ActivityToolbar } from "@/components/tracker/ActivityToolbar";
+import { StarterOffer } from "@/components/tracker/StarterOffer";
 import { TimeGrid } from "@/components/tracker/TimeGrid";
 import { ManageActivitiesDialog } from "@/components/tracker/ManageActivitiesDialog";
 import { ManageMoodsDialog } from "@/components/tracker/ManageMoodsDialog";
@@ -27,8 +26,6 @@ import { flushAllUpdates } from "@/lib/shared/debounced-update";
 import { flushAllBlockDocumentPersisters } from "@/lib/notes/editor/block-persister";
 import { cn } from "@/lib/shared/utils";
 import { SPRING_SOFT } from "@/lib/shared/motion";
-import { DEFAULT_ACTIVITIES } from "@/lib/tracker/activities";
-import { DEFAULT_MOODS } from "@/lib/tracker/moods";
 import { useTimeGrid } from "@/hooks/use-time-grid";
 import { localDateKey } from "@/lib/tracker/day-keys";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -49,7 +46,6 @@ type ViewMode = "week" | "activity" | "mood";
  * loading-boundary flash. The `[view]` page and `loading.tsx` return null.
  */
 export function TrackerWorkspace() {
-  const db = usePowerSync();
   const reduce = useReducedMotion();
   const router = useRouter();
   const pathname = usePathname();
@@ -68,7 +64,6 @@ export function TrackerWorkspace() {
   const [selectedYear, setSelectedYear] = useState(() => getYear(new Date()));
   const [isManageActivitiesOpen, setIsManageActivitiesOpen] = useState(false);
   const [isManageMoodsOpen, setIsManageMoodsOpen] = useState(false);
-  const seededRef = useRef(false);
 
   // Clear the pending view once navigation lands on it (render-time guard, not
   // an effect, to avoid a cascading-render pass).
@@ -94,36 +89,6 @@ export function TrackerWorkspace() {
     void flushAllUpdates();
     void flushAllBlockDocumentPersisters();
   }, []);
-
-  // Seed defaults on first load if the user has no activity types / moods yet
-  useEffect(() => {
-    if (seededRef.current) return;
-    seededRef.current = true;
-
-    (async () => {
-      const userId = await getCurrentUserId();
-
-      const existingActivities = await db.getAll("SELECT id FROM activity_types LIMIT 1");
-      if (existingActivities.length === 0) {
-        for (const a of DEFAULT_ACTIVITIES) {
-          await db.execute(
-            `INSERT INTO activity_types (id, user_id, name, color, category, created_at) VALUES (?, ?, ?, ?, ?, datetime('now'))`,
-            [uuidv4(), userId, a.name, a.color, a.category]
-          );
-        }
-      }
-
-      const existingMoods = await db.getAll("SELECT id FROM moods LIMIT 1");
-      if (existingMoods.length === 0) {
-        for (const m of DEFAULT_MOODS) {
-          await db.execute(
-            `INSERT INTO moods (id, user_id, label, color, value, created_at) VALUES (?, ?, ?, ?, ?, datetime('now'))`,
-            [uuidv4(), userId, m.label, m.color, m.value]
-          );
-        }
-      }
-    })();
-  }, [db]);
 
   // Build the 7-day window based on selected week (Mon–Sun)
   const days = useMemo(() => {
@@ -236,6 +201,7 @@ export function TrackerWorkspace() {
                 <WeekViewSkeleton />
               ) : (
                 <div className={cn("min-w-0 transition-opacity duration-150", isDataStale && "opacity-70")}>
+                  <StarterOffer />
                   {/* Off the right edge on a phone, where the pills scroll away under it. */}
                   <section className="mb-4 max-sm:-mr-3 sm:mb-[18px]">
                     <ActivityToolbar

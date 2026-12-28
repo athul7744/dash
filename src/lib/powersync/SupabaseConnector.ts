@@ -1,6 +1,7 @@
 import { PowerSyncBackendConnector, AbstractPowerSyncDatabase, UpdateType } from '@powersync/web';
 import { createClient } from '../supabase/client';
 import { logger as log } from '../shared/logger';
+import { keepRejected } from './rejected-uploads';
 import {
   chunk,
   collapseCrudOps,
@@ -10,6 +11,7 @@ import {
   UploadError,
   DELETE_TABLE_ORDER,
   PUT_TABLE_ORDER,
+  type CollapsibleOp,
   type CrudOpKind,
 } from './upload-helpers';
 
@@ -34,6 +36,14 @@ const UPSERT_CHUNK = 200;
 
 /** Ids per delete request: PostgREST puts `id=in.(…)` in the URL, which has limits. */
 const DELETE_CHUNK = 100;
+
+/** Foreign keys between synced tables: a column, and the table it points into. */
+const PARENTS: Record<string, [column: string, table: string][]> = {
+  tasks: [['parent_id', 'tasks']],
+  blocks: [['page_id', 'pages'], ['parent_block_id', 'blocks']],
+  entity_tags: [['tag_id', 'tags']],
+  attachments: [['page_id', 'pages'], ['block_id', 'blocks']],
+};
 
 /** Columns that are JSONB in Supabase but stored as TEXT in PowerSync. */
 export const JSON_COLUMNS: Record<string, Set<string>> = {
@@ -96,6 +106,10 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
    * PATCH → individual updates (can't be batched easily)
    */
   async uploadData(database: AbstractPowerSyncDatabase): Promise<void> {
+    // Signed out, every write is refused as if it were wrong for good. Wait instead.
+    const { data: { session } } = await this.client.auth.getSession();
+    if (!session) throw new Error("Signed out; keeping changes queued");
+
     // getCrudBatch returns pending CRUD ops (limited to prevent oversized requests)
     const batch = await database.getCrudBatch(CRUD_BATCH_LIMIT);
     if (!batch) return;
@@ -104,14 +118,16 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
     // deterministic-id row that is deleted then re-created (e.g. an empty
     // daily-journal system page pruned then reopened) is never
     // both upserted and deleted in one batch (see collapseCrudOps).
-    const { putOps, deleteOps, patchOps } = collapseCrudOps(
-      batch.crud.map((op) => ({
-        kind: OP_KIND[op.op],
-        table: op.table,
-        id: op.id,
-        data: { ...parseJsonColumns(op.table, op.opData), id: op.id },
-      })),
-    );
+    const ops = batch.crud.map((op) => ({
+      kind: OP_KIND[op.op],
+      table: op.table,
+      id: op.id,
+      data: { ...parseJsonColumns(op.table, op.opData), id: op.id } as Record<string, unknown>,
+    }));
+    const { putOps, deleteOps, patchOps } = collapseCrudOps(ops);
+
+    // Written down only once the batch is through: a retry would list them twice.
+    const refused: { op: CollapsibleOp; reason: string }[] = [];
 
     try {
       // Execute bulk PUTs (upsert) per table, in chunks so one request stays small
@@ -121,13 +137,9 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
         for (const part of chunk(records, UPSERT_CHUNK)) {
           const { error } = await this.client.from(table).upsert(part);
           if (!error) continue;
-          // A foreign-key violation means one row references a parent that no
-          // longer exists (an orphan from a create/delete race). The upsert fails
-          // atomically, so retry row-by-row and drop only the orphan(s) — keeping
-          // the valid rows and preventing the unsatisfiable op from wedging the
-          // queue on endless retries. Table-agnostic (keyed on the FK code).
-          if (!isForeignKeyViolation(error)) throw new UploadError(`PUT ${table} failed: ${error.message}`, error.code);
-          await this.upsertSkippingOrphans(table, part);
+          if (!isFatalResponseCode(error.code)) throw new UploadError(`PUT ${table} failed: ${error.message}`, error.code);
+          // An upsert fails whole, so one bad row takes the good ones with it.
+          refused.push(...(await this.upsertOneByOne(database, table, part)));
         }
       }
 
@@ -138,7 +150,9 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
         log.info(`BATCH DELETE ${table}: ${ids.length} record(s)`);
         for (const part of chunk(ids, DELETE_CHUNK)) {
           const { error } = await this.client.from(table).delete().in('id', part);
-          if (error) throw new UploadError(`DELETE ${table} failed: ${error.message}`, error.code);
+          if (!error) continue;
+          if (!isFatalResponseCode(error.code)) throw new UploadError(`DELETE ${table} failed: ${error.message}`, error.code);
+          refused.push(...part.map((id) => ({ op: { kind: 'delete' as const, table, id, data: {} }, reason: error.message })));
         }
       }
 
@@ -146,45 +160,66 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
       for (const op of patchOps) {
         log.info(`PATCH ${op.table}/${op.id}`, Object.keys(op.data).join(", "));
         const { error } = await this.client.from(op.table).update(op.data).eq('id', op.id);
-        if (error) throw new UploadError(`PATCH ${op.table}/${op.id} failed: ${error.message}`, error.code);
+        if (!error) continue;
+        if (!isFatalResponseCode(error.code)) throw new UploadError(`PATCH ${op.table}/${op.id} failed: ${error.message}`, error.code);
+        refused.push({ op, reason: error.message });
       }
-
-      await batch.complete();
-
-      const total = Object.values(putOps).reduce((s, r) => s + r.size, 0)
-        + Object.values(deleteOps).reduce((s, r) => s + r.size, 0)
-        + patchOps.length;
-      log.info(`Upload complete — ${total} op(s) batched`);
-
     } catch (ex: unknown) {
-      const code = (ex as { code?: string } | null)?.code;
-      const message = ex instanceof Error ? ex.message : String(ex);
-      if (isFatalResponseCode(code)) {
-        // Fatal error — discard batch to unblock the queue
-        log.error(`Fatal upload error (${code}) — discarding batch:`, message);
-        await batch.complete();
-      } else {
-        // Retryable error — throw to trigger retry after delay
-        log.error("Upload error (will retry):", message);
-        throw ex;
-      }
+      // Nothing permanent gets here, so the whole batch is tried again after a delay.
+      log.error("Upload error (will retry):", ex instanceof Error ? ex.message : String(ex));
+      throw ex;
     }
+
+    for (const { op, reason } of refused) {
+      log.error(`Refused for good, set aside: ${op.kind} ${op.table}/${op.id}: ${reason}`);
+      await keepRejected(database, op, reason);
+    }
+    await batch.complete();
+
+    const total = Object.values(putOps).reduce((s, r) => s + r.size, 0)
+      + Object.values(deleteOps).reduce((s, r) => s + r.size, 0)
+      + patchOps.length;
+    log.info(`Upload complete — ${total - refused.length} of ${total} op(s)`);
   }
 
   /**
-   * Upsert records one at a time, dropping any that fail with a foreign-key
-   * violation (an orphan whose parent is gone — it can never succeed). Only
-   * reached on the rare failure path, after a bulk upsert fails atomically.
+   * Upserts records one at a time, after the bulk request was refused, and returns
+   * the ones the server will never take.
+   *
+   * A row can point at another in the same batch (a subtask at its task), so rows
+   * refused for a missing parent are tried again as long as others get through.
+   * One whose parent is gone from this device too is an orphan of a delete, and is
+   * dropped: there is nothing left for it to belong to.
    */
-  private async upsertSkippingOrphans(table: string, records: Record<string, unknown>[]): Promise<void> {
-    for (const record of records) {
-      const { error } = await this.client.from(table).upsert(record);
-      if (!error) continue;
-      if (isForeignKeyViolation(error)) {
-        log.warn(`Dropping orphaned ${table} row ${String(record.id)} — parent row missing (${error.message})`);
-        continue;
+  private async upsertOneByOne(database: AbstractPowerSyncDatabase, table: string, records: Record<string, unknown>[]) {
+    const refused: { op: CollapsibleOp; reason: string }[] = [];
+    let waiting = records;
+    while (waiting.length > 0) {
+      const orphans: { record: Record<string, unknown>; reason: string }[] = [];
+      for (const record of waiting) {
+        const { error } = await this.client.from(table).upsert(record);
+        if (!error) continue;
+        if (isForeignKeyViolation(error)) orphans.push({ record, reason: error.message });
+        else if (isFatalResponseCode(error.code)) refused.push({ op: { kind: 'put', table, id: String(record.id), data: record }, reason: error.message });
+        else throw new UploadError(`PUT ${table} failed: ${error.message}`, error.code);
       }
-      throw new UploadError(`PUT ${table} failed: ${error.message}`, error.code);
+      const progressed = orphans.length < waiting.length;
+      const own = (PARENTS[table] ?? []).filter(([, parent]) => parent === table).map(([column]) => column);
+      const again = ({ record }: { record: Record<string, unknown> }) => progressed && own.some((column) => record[column]);
+      waiting = orphans.filter(again).map(({ record }) => record);
+      for (const { record, reason } of orphans.filter((orphan) => !again(orphan))) {
+        if (await this.parentIsHere(database, table, record)) refused.push({ op: { kind: 'put', table, id: String(record.id), data: record }, reason });
+        else log.warn(`Dropping orphaned ${table} row ${String(record.id)}: its parent was deleted`);
+      }
     }
+    return refused;
+  }
+
+  private async parentIsHere(database: AbstractPowerSyncDatabase, table: string, record: Record<string, unknown>): Promise<boolean> {
+    for (const [column, parent] of PARENTS[table] ?? []) {
+      const id = record[column];
+      if (id && !(await database.getOptional(`SELECT id FROM ${parent} WHERE id = ?`, [id]))) return false;
+    }
+    return true;
   }
 }

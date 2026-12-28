@@ -8,6 +8,9 @@ const h = vi.hoisted(() => ({
   subscribe: vi.fn(async () => {}),
   push_state: "unsubscribed",
   batch: [] as unknown[],
+  rejected: [] as unknown[],
+  activities: [] as { name: string }[],
+  addStarters: vi.fn(async () => ({ activities: 5, moods: 5 })),
   undo: vi.fn(async () => {}),
   hasUpdate: false,
   applyUpdate: vi.fn(async () => {}),
@@ -15,8 +18,14 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: h.push, refresh: vi.fn(), prefetch: vi.fn() }) }));
 vi.mock("next-themes", () => ({ useTheme: () => ({ theme: "dark", setTheme: h.setTheme }) }));
-vi.mock("@powersync/react", () => ({ useQuery: () => ({ data: h.batch }) }));
-vi.mock("@/lib/powersync/db", () => ({ resetLocalDatabase: h.reset }));
+vi.mock("@powersync/react", () => ({
+  useStatus: () => ({ hasSynced: true }),
+  useQuery: (sql: string) => ({
+    data: sql.includes("rejected_uploads") ? h.rejected : sql.includes("activity_types") ? h.activities : sql.includes("moods") ? [] : h.batch,
+  }),
+}));
+vi.mock("@/lib/tracker/starters", async (original) => ({ ...(await original<object>()), addStarters: h.addStarters }));
+vi.mock("@/lib/powersync/db", () => ({ db: {}, resetLocalDatabase: h.reset }));
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => ({ auth: { getSession: async () => ({ data: { session: { user: { email: "me@example.com" } } } }), signOut: h.signOut } }),
 }));
@@ -48,6 +57,7 @@ beforeEach(() => {
   document.body.removeAttribute("data-drift");
   h.push_state = "unsubscribed";
   h.batch = [];
+  h.rejected = [];
   h.hasUpdate = false;
 });
 
@@ -115,6 +125,21 @@ describe("Settings", () => {
     show();
     fireEvent.click(screen.getByRole("button", { name: /Undo last import/ }));
     await waitFor(() => expect(h.undo).toHaveBeenCalledWith("x"));
+  });
+
+  it("adds the starter set when asked, and lists refused changes only when there are some", async () => {
+    const { unmount } = show();
+    expect(h.addStarters).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /Add starter activities and moods/ }));
+    expect(await screen.findByText("Added 5 activities and 5 moods.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /accepted/ })).toBeNull();
+    unmount();
+
+    h.rejected = [{ id: "r", table_name: "tags", row_id: "t", kind: "put", data: '{"name":"Work"}', reason: "duplicate key", created_at: "" }];
+    show();
+    fireEvent.click(screen.getByRole("button", { name: /1 change wasn't accepted/ }));
+    expect(await screen.findByText("Tag: Work")).toBeTruthy();
+    expect(screen.getByText("duplicate key")).toBeTruthy();
   });
 
   it("asks before resetting this device", async () => {

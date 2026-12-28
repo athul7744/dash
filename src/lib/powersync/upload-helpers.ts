@@ -119,8 +119,8 @@ export function orderTables(tables: readonly string[], preferredOrder: readonly 
  * integrity violations (23) and syntax/access errors (42).
  *
  * The queue is strictly ordered, so one unsatisfiable op blocks every write
- * behind it — including ones that would succeed. Discarding the batch loses that
- * op, which is the lesser loss.
+ * behind it — including ones that would succeed. That op is set aside instead
+ * (see `rejected-uploads.ts`), so the rest can go.
  */
 export function isFatalResponseCode(code: string | null | undefined): boolean {
   return typeof code === "string" && /^(22|23|42)/.test(code);

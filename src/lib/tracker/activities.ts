@@ -29,7 +29,7 @@ export function categoryToProductivityBucket(
   return "other";
 }
 
-/** Default activities seeded when the user has none yet. */
+/** The ready-made activities, offered while there are none (see `starters.ts`). */
 export const DEFAULT_ACTIVITIES: { name: string; color: ActivityColor; category: ActivityCategory }[] = [
   { name: "Coding",    color: "teal",    category: "productive" },
   { name: "Deep Work", color: "indigo",  category: "productive" },

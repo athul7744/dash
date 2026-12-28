@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
 
 import { useCachedQuery } from "@/hooks/use-cached-query";
 import { useMoods } from "@/hooks/use-moods";
+import { useStarters } from "@/hooks/use-starters";
 import { useOptimisticValue } from "@/hooks/use-optimistic-value";
 import { SPRING_SOFT } from "@/lib/shared/motion";
 import { cn } from "@/lib/shared/utils";
@@ -31,6 +33,7 @@ export function MoodPicker({
 }) {
   const localKey = dateKey ?? localDateKey(new Date());
   const moods = useMoods();
+  const starters = useStarters();
 
   const { data: ratingRows, isLoading } = useCachedQuery<{ score: number }>(
     `SELECT score FROM daily_ratings WHERE rating_date = ? LIMIT 1`,
@@ -47,6 +50,13 @@ export function MoodPicker({
     void setDailyRating(localKey, next);
   };
 
+  if (starters.ready && !starters.hasMoods) {
+    return (
+      <Link href="/tracker/week" className={cn("inline-flex min-h-11 items-center font-serif text-base text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring", className)}>
+        Set up moods to rate your days
+      </Link>
+    );
+  }
   if (isLoading) return <MoodBones className={className} />;
 
   return (

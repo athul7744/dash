@@ -17,7 +17,7 @@ export interface Mood {
 /** Moods reuse the tracker's activity color palette. */
 export const MOOD_COLORS = ACTIVITY_COLORS;
 
-/** Default 5-mood scale (worst→best) seeded on first run. */
+/** Default 5-mood scale (worst→best), offered while there are none (see `starters.ts`). */
 export const DEFAULT_MOODS: { label: string; color: string; value: number }[] = [
   { label: "Rough", color: "orange", value: 1 },
   { label: "Low", color: "yellow", value: 2 },

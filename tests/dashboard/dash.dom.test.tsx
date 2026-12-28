@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@powersync/react", () => ({
+  useStatus: () => ({ hasSynced: false }),
   useQuery: (sql: string) => ({ data: sql.includes("FROM tasks") ? state.rows : [], isLoading: state.loading }),
 }));
 vi.mock("@/lib/powersync/db", () => ({ db: { execute: state.execute } }));

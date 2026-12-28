@@ -23,7 +23,7 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 - `tests/setup/` — the jsdom setup and the guard that stops `bun test`.
 - `tests/shared/` — reusable fixtures, builders, and assertions shared across app groups (incl. the universal-capture classifier).
 - `tests/shared/item-colors.test.ts` — checks that tags, activities, and moods offer the same 23 colors, with complete badge, swatch, grid-cell, and chart styles, a neutral fallback, and one opaque cell fill per color, under white text, the same in both themes. `itemFill` gives an SVG shape that same fill.
-- `tests/powersync/` — the upload connector's pure helpers (`upload-helpers.test.ts`): collapsing a CRUD batch to one net op per row, recognising a foreign-key violation, and the table order a batch must be uploaded in — a parent table before anything referencing it, and the reverse for deletes. An unlisted table sorts last, so every table that others reference has to be listed. Also the fatal-versus-retryable split (`isFatalResponseCode`) and `UploadError` keeping the server's SQLSTATE through a rethrow — without it a permanently rejected row retries forever and the queue never drains. `upload-data.test.ts` drives the connector itself against a fake Supabase client and CRUD batch, covering the wiring the pure helpers cannot: collapse-before-group, parent→child upserts and child→parent deletes, JSON columns leaving as JSONB, orphan recovery after a bulk foreign-key failure, and the fatal (discard) versus retryable (rethrow, keep the batch) split.
+- `tests/powersync/` — the upload connector's pure helpers (`upload-helpers.test.ts`): collapsing a CRUD batch to one net op per row, recognising a foreign-key violation, and the table order a batch must be uploaded in — a parent table before anything referencing it, and the reverse for deletes. An unlisted table sorts last, so every table that others reference has to be listed. Also the fatal-versus-retryable split (`isFatalResponseCode`) and `UploadError` keeping the server's SQLSTATE through a rethrow — without it a permanently rejected row retries forever and the queue never drains. `upload-data.test.ts` drives the connector itself against a fake Supabase client and CRUD batch, covering the wiring the pure helpers cannot: collapse-before-group, parent→child upserts and child→parent deletes, JSON columns leaving as JSONB, orphan recovery after a bulk foreign-key failure, setting aside only the refused row, a subtask retried after its parent, nothing sent while signed out, and a retryable error keeping the batch. `rejected-uploads.test.ts` puts a refused change back on a real SQLite: a row the download removed, an edit, a delete, and one discarded.
 
 ## Current Notes Suites
 
@@ -201,7 +201,7 @@ This folder holds the project's Vitest suites and lightweight test helpers.
   Covers the "new version" toast: up for twenty seconds, asked again later, never two at once, and reloading when told to.
 
 - `tests/shared/settings-dialog.dom.test.tsx`
-  Covers every Settings group: the moving background, theme and font, notifications (and why they can't be turned on), the update check, undoing an import only when there was one, the reset asking first, signing out, and Settings closing before it opens the importer or the trash.
+  Covers every Settings group: the moving background, theme and font, notifications (and why they can't be turned on), the update check, undoing an import only when there was one, adding the starter set, listing refused changes only when there are some, the reset asking first, signing out, and Settings closing before it opens the importer or the trash.
 
 - `tests/shared/quick-capture.dom.test.tsx`
   Covers one-step capture: the type is guessed until you pick one, words can't be saved as a link, Ctrl+Enter saves, "Add details" carries the text and type over, changing the type there moves the words to its main field, a failed save says so, and opening the saved item closes the sheet.
@@ -333,7 +333,10 @@ This folder holds the project's Vitest suites and lightweight test helpers.
   Covers the pure year rollups (`src/lib/tracker/year-insights.ts`): activity ranking + per-activity breakdown (monthly trend, weekday average, cadence, streak, peak month, recency) and the sleep-per-night rollup (by-month/weekday, avg, best/worst), UTC future-exclusion; mood average + coverage, monthly/weekday averages, per-mood-level breakdown (counts, streak, peak, recency), weekly-rhythm summary, local-date future-exclusion; empty/future-year cases.
 
 - `tests/tracker/activity-categories.test.ts`
-  Covers `categoryToProductivityBucket` (`src/lib/tracker/activities.ts`): productive→productive, rest/sleep→passive, neutral/unknown/missing→other; and that `DEFAULT_ACTIVITIES` seed with valid categories.
+  Covers `categoryToProductivityBucket` (`src/lib/tracker/activities.ts`): productive→productive, rest/sleep→passive, neutral/unknown/missing→other; and that `DEFAULT_ACTIVITIES` have valid categories.
+
+- `tests/tracker/starters.dom.test.tsx`
+  Covers the ready-made activities and moods: nothing offered before the first sync, added only when asked, names and values in use skipped, and the offer staying away once declined.
 
 - `tests/tracker/time-grid.dom.test.tsx`
   Covers `TimeGrid`: each day's name linking to that local day, painting by drag, tap and key (no skipped hours, the eraser, no brush leaving the page to scroll), the phone's week with one open day, and the phone's single day at six hours to a row.

@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@powersync/react";
@@ -18,6 +18,7 @@ import {
   RefreshCw,
   Sun,
   Loader2,
+  Shapes,
   Trash2,
   Waves,
   type LucideIcon,
@@ -30,7 +31,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatRelativeTime } from "@/lib/shared/utils";
-import { SectionLabel } from "@/components/shell/SectionLabel";
+import { ROW, ROW_ACTION, RowAction, Rows, RowText, SettingsSection } from "@/components/settings/rows";
+import { RejectedUploadsRow } from "@/components/settings/RejectedUploads";
 import { ResetLocalDataDialog } from "@/components/ResetLocalDataDialog";
 import { useToast } from "@/components/toast/ToastProvider";
 import { applyUpdate, checkForUpdate } from "@/lib/shared/app-update";
@@ -52,6 +54,9 @@ import {
 } from "@/lib/shared/notifications";
 import { cn } from "@/lib/shared/utils";
 import { clearRememberedQueries } from "@/hooks/use-cached-query";
+import { useStarters } from "@/hooks/use-starters";
+import { logger } from "@/lib/shared/logger";
+import { addStarters } from "@/lib/tracker/starters";
 
 interface SettingsDialogProps {
   open: boolean;
@@ -83,46 +88,6 @@ export function SettingsDialog({ open, onOpenChange, onImportLogseq }: SettingsD
         </div>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function SettingsSection({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section>
-      <SectionLabel app="tags" className="mb-2.5">
-        {title}
-      </SectionLabel>
-      {children}
-    </section>
-  );
-}
-
-/** A group's rows share one card, a hairline between them. */
-function Rows({ children }: { children: ReactNode }) {
-  return <div className="divide-y divide-border overflow-hidden rounded-[18px] border border-border bg-card">{children}</div>;
-}
-
-const ROW = "flex min-h-14 w-full items-center gap-3.5 px-4 py-2 text-left text-base sm:min-h-12 sm:text-sm";
-const ROW_ACTION = `${ROW} outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:opacity-60`;
-
-function RowText({ icon: Icon, spin, label, hint }: { icon: LucideIcon; spin?: boolean; label: ReactNode; hint?: ReactNode }) {
-  return (
-    <>
-      <Icon className={cn("size-[19px] shrink-0 opacity-70", spin && "animate-spin")} aria-hidden />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate">{label}</span>
-        {hint ? <span className="block text-[13px] leading-snug text-muted-foreground">{hint}</span> : null}
-      </span>
-    </>
-  );
-}
-
-function RowAction({ icon, busy, label, hint, danger, onClick, title }: { icon: LucideIcon; busy?: boolean; label: string; hint?: ReactNode; danger?: boolean; onClick: () => void; title?: string }) {
-  return (
-    <button type="button" disabled={busy} onClick={onClick} title={title} className={cn(ROW_ACTION, danger && "text-red-700 dark:text-red-300")}>
-      <RowText icon={busy ? Loader2 : icon} spin={busy} label={label} hint={hint} />
-      <ChevronRight className="size-[18px] shrink-0 text-muted-foreground" aria-hidden />
-    </button>
   );
 }
 
@@ -317,7 +282,27 @@ function DataSection({ onClose, onImportLogseq }: { onClose: () => void; onImpor
   const [showReset, setShowReset] = useState(false);
   const [undoing, setUndoing] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [adding, setAdding] = useState(false);
   const { toast } = useToast();
+  const starters = useStarters();
+  const noStartersLeft = starters.missing.activities.length + starters.missing.moods.length === 0;
+
+  const addStarterSet = async () => {
+    setAdding(true);
+    try {
+      const added = await addStarters();
+      const parts = [
+        added.activities ? `${added.activities} ${added.activities === 1 ? "activity" : "activities"}` : "",
+        added.moods ? `${added.moods} ${added.moods === 1 ? "mood" : "moods"}` : "",
+      ].filter(Boolean);
+      toast({ message: parts.length ? `Added ${parts.join(" and ")}.` : "You have all of them." });
+    } catch (error) {
+      logger.error("Adding starters failed:", error);
+      toast({ kind: "failed", message: "Couldn't add them. Nothing changed." });
+    } finally {
+      setAdding(false);
+    }
+  };
 
   // An installed app has no reload gesture, so this is the deliberate way to
   // pull in a deployment. Applying reloads the page, so nothing follows it.
@@ -352,7 +337,16 @@ function DataSection({ onClose, onImportLogseq }: { onClose: () => void; onImpor
   return (
     <SettingsSection title="Data">
       <Rows>
+        <RejectedUploadsRow />
         <RowAction icon={RefreshCw} busy={checkingUpdate} label={checkingUpdate ? "Checking…" : "Check for updates"} onClick={() => void checkUpdate()} />
+        <RowAction
+          icon={Shapes}
+          busy={adding}
+          disabled={!starters.ready || noStartersLeft}
+          label="Add starter activities and moods"
+          hint={!starters.ready ? "Available after the first sync." : noStartersLeft ? "You have all of them." : "Adds only the ones you don't have."}
+          onClick={() => void addStarterSet()}
+        />
         {onImportLogseq ? (
           <RowAction
             icon={Download}

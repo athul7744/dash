@@ -148,6 +148,22 @@ export const propertyDefinitionsTable = new Table({
   created_at: column.text
 });
 
+/**
+ * Changes the server refused for good, kept so they aren't lost: once an upload
+ * is marked done, the next download overwrites the local row. On this device only.
+ */
+export const rejectedUploadsTable = new Table(
+  {
+    table_name: column.text,
+    row_id: column.text,
+    kind: column.text, // 'put' | 'patch' | 'delete'
+    data: column.text, // the change, as JSON
+    reason: column.text, // the server's message
+    created_at: column.text
+  },
+  { localOnly: true }
+);
+
 export const AppSchema = new Schema({
   tasks: tasksTable,
   tags: tagsTable,
@@ -160,7 +176,8 @@ export const AppSchema = new Schema({
   edges: edgesTable,
   entity_tags: entityTagsTable,
   attachments: attachmentsTable,
-  property_definitions: propertyDefinitionsTable
+  property_definitions: propertyDefinitionsTable,
+  rejected_uploads: rejectedUploadsTable
 });
 
 export type Database = (typeof AppSchema)['types'];

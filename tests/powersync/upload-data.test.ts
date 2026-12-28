@@ -12,7 +12,7 @@
  * the queue. One mistake here loses writes that already look saved locally.
  */
 
-const hoisted = vi.hoisted(() => ({ client: null as unknown }));
+const hoisted = vi.hoisted(() => ({ client: null as unknown, signedIn: true }));
 
 vi.mock("@powersync/web", () => ({ UpdateType: { PUT: 1, PATCH: 2, DELETE: 3 } }));
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => hoisted.client }));
@@ -53,6 +53,7 @@ function makeClient(upsert: (table: string, records: Row[]) => Result = () => ({
   const calls: Call[] = [];
 
   const client = {
+    auth: { getSession: async () => ({ data: { session: hoisted.signedIn ? { user: { id: "u" } } : null } }) },
     from(table: string) {
       return {
         async upsert(records: Row[] | Row): Promise<Result> {
@@ -83,19 +84,27 @@ function makeClient(upsert: (table: string, records: Row[]) => Result = () => ({
   return { client, calls };
 }
 
-function makeDatabase(crud: CrudEntry[]) {
+/** `here`: ids this device still has, for telling an orphan from a row whose parent was refused. */
+function makeDatabase(crud: CrudEntry[], here: string[] = []) {
   const complete = vi.fn(async () => {});
-  const db = { getCrudBatch: vi.fn(async () => ({ crud, complete })) };
-  return { db: db as unknown as AbstractPowerSyncDatabase, complete };
+  const setAside: { table: string; id: string; kind: string; data: Row; reason: string }[] = [];
+  const db = {
+    getCrudBatch: vi.fn(async () => ({ crud, complete })),
+    getOptional: async (_sql: string, [id]: string[]) => (here.includes(id) ? { id } : null),
+    execute: async (_sql: string, [, table, id, kind, data, reason]: string[]) => {
+      setAside.push({ table, id, kind, data: JSON.parse(data), reason });
+    },
+  };
+  return { db: db as unknown as AbstractPowerSyncDatabase, complete, setAside };
 }
 
-async function upload(crud: CrudEntry[], upsert?: (table: string, records: Row[]) => Result) {
+async function upload(crud: CrudEntry[], upsert?: (table: string, records: Row[]) => Result, here?: string[]) {
   const { client, calls } = makeClient(upsert);
   hoisted.client = client;
-  const { db, complete } = makeDatabase(crud);
+  const { db, complete, setAside } = makeDatabase(crud, here);
   const connector = new SupabaseConnector();
   await connector.uploadData(db);
-  return { calls, complete };
+  return { calls, complete, setAside };
 }
 
 describe("SupabaseConnector.uploadData", () => {
@@ -176,13 +185,63 @@ describe("SupabaseConnector.uploadData", () => {
     expect(complete).toHaveBeenCalledTimes(1);
   });
 
-  it("discards the batch on a permanent error so the queue can drain", async () => {
-    const { complete } = await upload(
-      [{ op: PUT, table: "pages", id: "p1", opData: { title: "P" } }],
-      () => ({ error: { code: "42501", message: "permission denied" } }),
+  it("sets aside only the row the server refuses, and uploads the rest", async () => {
+    const { calls, complete, setAside } = await upload(
+      [
+        { op: PUT, table: "activity_types", id: "a1", opData: { name: "Reading" } },
+        { op: PUT, table: "activity_types", id: "a2", opData: { name: "Coding" } },
+        { op: PUT, table: "tasks", id: "t1", opData: { title: "T" } },
+      ],
+      (_table, records) =>
+        records.some((r) => r.name === "Coding") ? { error: { code: "23505", message: "duplicate key" } } : { error: null },
     );
 
+    expect(calls.filter((c) => c.kind === "upsert").map((c) => c.kind === "upsert" && c.records.map((r) => r.id))).toEqual([["a1", "a2"], ["a1"], ["a2"], ["t1"]]);
+    expect(setAside).toEqual([{ table: "activity_types", id: "a2", kind: "put", data: { name: "Coding", id: "a2" }, reason: "duplicate key" }]);
     expect(complete).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries a child after its parent when they arrive in one table", async () => {
+    const saved = new Set<unknown>();
+    const { setAside } = await upload(
+      [
+        { op: PUT, table: "tasks", id: "child", opData: { parent_id: "parent" } },
+        { op: PUT, table: "tasks", id: "parent", opData: {} },
+        { op: PUT, table: "tasks", id: "bad", opData: { state: "?" } },
+      ],
+      (_table, records) => {
+        if (records.some((r) => r.state === "?")) return { error: { code: "22000", message: "bad" } };
+        if (records.some((r) => r.parent_id && !saved.has(r.parent_id))) return { error: { code: "23503", message: "fk" } };
+        records.forEach((r) => saved.add(r.id));
+        return { error: null };
+      },
+      ["parent", "child", "bad"],
+    );
+    expect([...saved]).toEqual(["parent", "child"]);
+    expect(setAside.map((s) => s.id)).toEqual(["bad"]);
+  });
+
+  it("keeps a row whose parent was refused, since the parent is still here", async () => {
+    const { setAside } = await upload(
+      [
+        { op: PUT, table: "pages", id: "p1", opData: { title: null } },
+        { op: PUT, table: "blocks", id: "b1", opData: { page_id: "p1" } },
+      ],
+      (table) => ({ error: table === "pages" ? { code: "23502", message: "null title" } : { code: "23503", message: "fk" } }),
+      ["p1"],
+    );
+    expect(setAside.map((s) => s.id)).toEqual(["p1", "b1"]);
+  });
+
+  it("keeps everything queued while signed out", async () => {
+    hoisted.signedIn = false;
+    const { client, calls } = makeClient();
+    hoisted.client = client;
+    const { db, complete } = makeDatabase([{ op: PUT, table: "tasks", id: "t1", opData: {} }]);
+    await expect(new SupabaseConnector().uploadData(db)).rejects.toThrow(/Signed out/);
+    hoisted.signedIn = true;
+    expect(calls).toEqual([]);
+    expect(complete).not.toHaveBeenCalled();
   });
 
   it("rethrows a retryable error with the server's code and leaves the batch open", async () => {

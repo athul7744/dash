@@ -44,7 +44,7 @@ export function RejectedUploadsRow() {
       <RowAction
         icon={CloudAlert}
         label={`${items.length} ${items.length === 1 ? "change wasn't" : "changes weren't"} accepted`}
-        hint="Your account refused them. They are kept here."
+        hint={items.length === 1 ? "Your account refused it. It is kept here." : "Your account refused them. They are kept here."}
         onClick={() => setOpen(true)}
       />
       <Dialog open={open} onOpenChange={setOpen}>

@@ -9,6 +9,7 @@ import { AppUpdateWatcher } from "@/components/AppUpdateWatcher";
 import { FlushOnHide } from "@/components/FlushOnHide";
 import { CommandPaletteProvider } from "@/components/command/CommandPaletteProvider";
 import { KeyboardInset } from "@/components/shell/KeyboardInset";
+import { SystemBarColor } from "@/components/shell/SystemBarColor";
 import { PreventZoom } from "@/components/PreventZoom";
 import { ToastProvider } from "@/components/toast/ToastProvider";
 import { Analytics } from "@vercel/analytics/next";
@@ -52,6 +53,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  // Until `SystemBarColor` can say what is on screen.
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#fafafa" },
     { media: "(prefers-color-scheme: dark)", color: "#050506" },
@@ -83,6 +85,7 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
+          <SystemBarColor />
           <PowerSyncProvider>
             {/* Outermost of the three: the capture sheet and the command
                 palette's entity popup both render cards that toast, and a

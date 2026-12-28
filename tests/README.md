@@ -421,6 +421,9 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 - `tests/shell/toast.dom.test.tsx`
   Covers toasts: the kind each reads as, the action running once, three at most, how long each stays, and the main button lifting clear.
 
+- `tests/shell/system-bar-color.dom.test.tsx`
+  Covers the status bar's colour: the page's, a panel's while it is on screen, and both following Dash's theme.
+
 - `tests/shell/keyboard-inset.dom.test.tsx`
   Covers `KeyboardInset` measuring what the keyboard covers and ignoring a zoomed page; and, whether the page is covered or made shorter, saying a keyboard is up, scrolling the field above it, lending a short page the room, keeping the caret above a note's tools, and not taking a browser's own bar for one.
 

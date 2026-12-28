@@ -200,6 +200,9 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 - `tests/shared/app-update-watcher.dom.test.tsx`
   Covers the "new version" toast: up for twenty seconds, asked again later, never two at once, and reloading when told to.
 
+- `tests/shared/logs-section.dom.test.tsx`
+  Covers Logs in Settings: nothing kept until it is on, the choice remembered, only the newest held, and all of it dropped when switched off.
+
 - `tests/shared/settings-dialog.dom.test.tsx`
   Covers every Settings group: the moving background, theme and font, notifications (and why they can't be turned on), the update check, undoing an import only when there was one, adding the starter set, listing refused changes only when there are some, the reset asking first, signing out, and Settings closing before it opens the importer or the trash.
 

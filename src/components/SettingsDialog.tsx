@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/dialog";
 import { formatRelativeTime } from "@/lib/shared/utils";
 import { ROW, ROW_ACTION, RowAction, Rows, RowText, SettingsSection } from "@/components/settings/rows";
+import { LogsSection } from "@/components/settings/LogsSection";
 import { RejectedUploadsRow } from "@/components/settings/RejectedUploads";
 import { ResetLocalDataDialog } from "@/components/ResetLocalDataDialog";
 import { useToast } from "@/components/toast/ToastProvider";
@@ -84,6 +85,7 @@ export function SettingsDialog({ open, onOpenChange, onImportLogseq }: SettingsD
           <NotificationsSection open={open} />
           <MotionSection />
           <DataSection onClose={onClose} onImportLogseq={onImportLogseq} />
+          <LogsSection />
           <AccountSection onClose={onClose} />
         </div>
       </DialogContent>

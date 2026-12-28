@@ -83,7 +83,8 @@ Key runtime behavior:
   - Its status popover also surfaces the search index state (`idle`/`building N/M`/`ready`/`unavailable`)
 
 - `src/components/SettingsDialog.tsx`
-  - One `Dialog`, so a bottom sheet on a phone. Groups in order: Appearance (theme), Display font, Notifications (web push), Motion (Moving background), Data (refused changes when there are any, check for updates, add starter activities and moods, import from Logseq, undo last import when there is one, Trash, reset local data), Account
+  - One `Dialog`, so a bottom sheet on a phone. Groups in order: Appearance (theme), Display font, Notifications (web push), Motion (Moving background), Data (refused changes when there are any, check for updates, add starter activities and moods, import from Logseq, undo last import when there is one, Trash, reset local data), Logs, Account
+  - Logs (`src/components/settings/LogsSection.tsx`): a switch, off until chosen, that keeps the newest 200 `logger` entries in memory until Dash closes. While it is on, they open from here and from the More menu, with a Copy button. The choice is `keep-logs` in `localStorage`; `NEXT_PUBLIC_ENABLE_LOG_VIEW` sets the default (`src/lib/shared/logger.ts`)
   - Reset asks first, closes both dialogs, wipes the local DB and search index, and syncs again in the background
   - Display font uses `useDisplayFont` (see [Typography](#typography-and-display-font)); Moving background uses `useDrift`
 

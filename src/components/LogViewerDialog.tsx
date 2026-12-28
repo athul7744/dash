@@ -1,10 +1,10 @@
 "use client";
 
-import { memo, useMemo, useSyncExternalStore } from "react";
+import { memo, useMemo, useState, useSyncExternalStore } from "react";
 import { EmptyState } from "@/components/shell/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogTitle } from "@/components/ui/dialog";
-import { getRecentLogs, subscribeToLogs, type LogEntry } from "@/lib/shared/logger";
+import { getRecentLogs, LOG_LIMIT, subscribeToLogs, type LogEntry } from "@/lib/shared/logger";
 import { cn } from "@/lib/shared/utils";
 
 interface LogViewerDialogProps {
@@ -50,6 +50,13 @@ export function LogViewerDialog({ open, onOpenChange }: LogViewerDialogProps) {
   // mirrored into state from an effect.
   const logs = useSyncExternalStore(subscribeToLogs, getRecentLogs, getRecentLogs);
 
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    // Oldest first, as a log is read.
+    const text = [...logs].reverse().map((log) => `${log.timestamp} ${log.level} ${log.message}`).join("\n");
+    await navigator.clipboard.writeText(text).then(() => setCopied(true), () => setCopied(false));
+  };
+
   const counts = useMemo(() => {
     return logs.reduce(
       (summary, log) => {
@@ -71,7 +78,7 @@ export function LogViewerDialog({ open, onOpenChange }: LogViewerDialogProps) {
               {counts[level]} {level}
             </span>
           ))}
-          <span className="ml-auto">{logs.length} of 50</span>
+          <span className="ml-auto">{logs.length} of {LOG_LIMIT}</span>
         </div>
 
         <div className="min-h-0 overflow-y-auto overscroll-contain">
@@ -87,6 +94,7 @@ export function LogViewerDialog({ open, onOpenChange }: LogViewerDialogProps) {
         </div>
 
         <DialogFooter>
+          <Button variant="outline" disabled={logs.length === 0} onClick={() => void copy()}>{copied ? "Copied" : "Copy"}</Button>
           <DialogClose render={<Button variant="outline" />}>Close</DialogClose>
         </DialogFooter>
       </DialogContent>

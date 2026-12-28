@@ -1,7 +1,20 @@
 const PREFIX = '[PowerSync]';
 const isDev = process.env.NODE_ENV !== 'production';
-const LOG_LIMIT = 50;
-const logViewerEnabled = process.env.NEXT_PUBLIC_ENABLE_LOG_VIEW === 'true';
+/** The newest entries kept while logs are on. */
+export const LOG_LIMIT = 200;
+const STORAGE_KEY = 'keep-logs';
+
+/** Settings decides; until it has, the build does. */
+function readEnabled(): boolean {
+  try {
+    const chosen = window.localStorage.getItem(STORAGE_KEY);
+    if (chosen) return chosen === 'on';
+  } catch {
+    /* no window, or storage is blocked */
+  }
+  return process.env.NEXT_PUBLIC_ENABLE_LOG_VIEW === 'true';
+}
+let logViewerEnabled = readEnabled();
 
 export type LogLevel = 'info' | 'warn' | 'error';
 
@@ -64,6 +77,21 @@ function recordLog(level: LogLevel, args: unknown[]) {
 
 export function isLogViewerEnabled() {
   return logViewerEnabled;
+}
+
+/** Turning it off throws away what was kept. */
+export function setLogViewerEnabled(on: boolean) {
+  logViewerEnabled = on;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, on ? 'on' : 'off');
+  } catch {
+    /* it still holds until Dash closes */
+  }
+  if (!on) {
+    recentLogs.length = 0;
+    snapshot = [];
+  }
+  listeners.forEach((listener) => listener());
 }
 
 export function getRecentLogs(): readonly LogEntry[] {

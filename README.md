@@ -94,7 +94,7 @@ Linking isn't limited to notes. Type `[[` in any item — a task (or subtask), b
 
 ### The day
 
-Every app records *when*, so any date opens as a page of its own — reach one by typing a date into ⌘K ("sep 15", "yesterday"), from the calendar behind its weekday, or from any date you can see in a note, a heatmap or an event log: the day's journal entry ready to write in, the mood you gave it, the hours you tracked with the grid there to fill in, the tasks due and the ones you finished, what you logged, and what you saved. Step a day either way with the arrows.
+Every app records *when*, so any date opens as a page of its own — reach one by typing a date into ⌘K ("sep 15", "yesterday"), from the calendar behind its weekday, or from any date you can see in a note, a heatmap or an event log: the day's journal entry ready to write in, the mood you gave it, the hours you tracked with the grid there to fill in, the tasks due and the ones you finished, what you logged, and what you saved. It also shows what you wrote, how you felt, and what you marked on the same date in earlier years. Step a day either way with the arrows.
 
 <p align="center">
   <img src="docs/screenshots/day-desktop.webp" width="76%" alt="One day, with its highlight, journal entry, mood and tracked hours, on a desktop">

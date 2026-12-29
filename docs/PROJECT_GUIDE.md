@@ -553,6 +553,7 @@ Responsibilities:
 - **Highlights** — a banner per highlight in its tag's color: press to edit, X to remove with an Undo (see [Highlights](#highlights))
 - **Journal** — first, because it is the one thing here you come to write (`DailyJournalEntry`, which materializes its page on the first keystroke). The page passes `hasEntry` from `useJournalEntryDays`, which tests for *blocks*, not for the page: linking a day creates its page, and a day you have only mentioned should still read as unwritten
 - **The day** — `MoodPicker`, the hours tracked, and one bar of the day's shares with the rest hatched (`summarizeDay`)
+- **On this day** — the same date in earlier years, newest first: its highlights, mood and the start of its journal (`useOnThisDay`, `OnThisDay`). A year with none of these is left out, and so is the section when no year has any
 - **Hours** — the same `ActivityToolbar` and `TimeGrid` as the week; given one day, the grid lays it out as two halves with every block named
 - **Tasks** due or completed that day, **Logged** (events), **Saved** (notes, bookmarks and quotes kept that day), and **Linked from** (`useBacklinks` on the day's journal page id, the anchor a `[[day]]` reference resolves against)
 

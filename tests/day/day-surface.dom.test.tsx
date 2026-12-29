@@ -5,6 +5,7 @@ const h = vi.hoisted(() => ({
   push: vi.fn(),
   path: "/day/2026-12-26",
   highlights: [] as unknown[],
+  past: [] as unknown[],
   setCell: vi.fn(),
   deleteHighlight: vi.fn(async () => {}),
   restoreHighlight: vi.fn(async () => {}),
@@ -15,8 +16,6 @@ const h = vi.hoisted(() => ({
   loading: false,
 }));
 
-// Next ships the React build that has it; the one installed for tests does not.
-vi.mock("react", async (original) => ({ ...(await original<object>()), ViewTransition: ({ children }: { children: React.ReactNode }) => children }));
 vi.mock("@/lib/powersync/db", () => ({ db: { execute: vi.fn(), writeTransaction: vi.fn() } }));
 vi.mock("next/navigation", () => ({ usePathname: () => h.path, useRouter: () => ({ push: h.push }) }));
 vi.mock("@/components/AppHeader", () => ({ AppHeader: () => <h1>Day</h1> }));
@@ -41,6 +40,7 @@ vi.mock("@/lib/highlights/highlights", async (original) => ({
   deleteHighlight: h.deleteHighlight,
   restoreHighlight: h.restoreHighlight,
 }));
+vi.mock("@/hooks/use-on-this-day", () => ({ useOnThisDay: () => ({ days: h.past, isLoading: false }) }));
 vi.mock("@/hooks/use-time-grid", () => ({
   useTimeGrid: () => ({
     data: new Map(Object.entries(h.hours).map(([key, activityName]) => [key, { activityName }])),
@@ -162,4 +162,15 @@ describe("the day page", () => {
     fireEvent.click(cell);
     expect(h.setCell).toHaveBeenCalledWith(expect.any(Date), 10, undefined, "Work");
   });
+});
+
+it("shows the same date in earlier years, and only when there is something", () => {
+  const view = show();
+  expect(screen.queryByText("On this day")).toBeNull();
+  h.past = [{ dateKey: "2024-12-26", year: "2024", journal: "Snow at last.", mood: { id: "m", label: "Great", color: "blue", value: 5 }, highlights: [HIGHLIGHT] }];
+  view.rerender(<ToastProvider><DaySurface /></ToastProvider>);
+  h.past = [];
+  const row = screen.getByRole("link", { name: /2024/ });
+  expect(row.getAttribute("href")).toBe("/day/2024-12-26");
+  expect(row.textContent).toBe("2024GreatMoved houseSnow at last.");
 });

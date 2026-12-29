@@ -414,7 +414,10 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 ## Current Day Suites
 
 - `tests/day/day-surface.dom.test.tsx`
-  Covers the day page: the arrows and calendar, each section in its own app's accent, highlight banners and their Undo, the hours' total and shares, due labels turning red only when late, a finished task shown once, and painting hours.
+  Covers the day page: the arrows and calendar, each section in its own app's accent, highlight banners and their Undo, the hours' total and shares, due labels turning red only when late, a finished task shown once, painting hours, and the same date in earlier years.
+
+- `tests/day/on-this-day.dom.test.ts`
+  Covers what "On this day" finds, on real SQLite: journal, mood and highlights of the date in earlier years only, with empty years left out.
 
 ## Current Shell Suites
 

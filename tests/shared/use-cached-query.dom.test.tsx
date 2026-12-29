@@ -18,7 +18,7 @@ import { createRoot, type Root } from "react-dom/client";
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 type Row = { id: string };
-let queryResult: { data: Row[]; isLoading: boolean; isFetching?: boolean } = { data: [], isLoading: true };
+let queryResult: { data: Row[]; isLoading: boolean; isFetching?: boolean; fetchReason?: string } = { data: [], isLoading: true };
 
 vi.mock("@powersync/react", () => ({
   useQuery: () => queryResult,
@@ -122,6 +122,20 @@ describe("useCachedQuery", () => {
     queryResult = { data: [], isLoading: true };
     expect(render("SELECT ?", ["2026-09-22"])).toBe("loading");
     expect(render("SELECT ?", ["2026-09-21"])).toBe("monday");
+  });
+
+  it("never keeps the last parameters' rows as the new ones'", () => {
+    queryResult = { data: [{ id: "monday" }], isLoading: false };
+    render("SELECT ?", ["2026-09-21"]);
+    queryResult = { data: [{ id: "tuesday" }], isLoading: false };
+    render("SELECT ?", ["2026-09-22"]);
+    // Asked for Monday again: PowerSync still gives Tuesday's rows, and says only this.
+    queryResult = { data: [{ id: "tuesday" }], isLoading: false, isFetching: true, fetchReason: "settings-changed" };
+    expect(render("SELECT ?", ["2026-09-21"])).toBe("monday");
+    render("SELECT ?", ["2026-09-23"]);
+    remount();
+    queryResult = { data: [], isLoading: true };
+    expect(render("SELECT ?", ["2026-09-23"])).toBe("loading");
   });
 
   it("bounds what it holds", () => {

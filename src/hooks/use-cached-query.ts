@@ -68,6 +68,8 @@ export type CachedQueryResult<T> = {
   /** True only when there is nothing to show — not merely when a query is running. */
   isLoading: boolean;
   isFetching: boolean;
+  /** Just asked something else: `data` may still be the last question's rows, until the answer comes. */
+  isStale: boolean;
 };
 
 /**
@@ -81,17 +83,20 @@ export function useCachedQuery<T>(sql: string, params: readonly unknown[] = [], 
 
   // `useQuery` compares parameters by value, so a fresh array each render is
   // fine; it re-subscribes only when the query or the values actually change.
-  const { data = [], isLoading, isFetching } = useQuery<T>(sql, params as unknown[], options);
+  const { data = [], isLoading, isFetching, fetchReason } = useQuery<T>(sql, params as unknown[], options);
+  // With new parameters it goes on giving the old ones' rows, and doesn't call that loading.
+  const isStale = fetchReason === "settings-changed";
 
   useEffect(() => {
-    if (!isLoading) remember(key, data);
-  }, [key, data, isLoading]);
+    if (!isLoading && !isStale) remember(key, data);
+  }, [key, data, isLoading, isStale]);
 
-  const fallback = isLoading ? (recall(key) as T[] | undefined) : undefined;
+  const fallback = isLoading || isStale ? (recall(key) as T[] | undefined) : undefined;
 
   return {
     data: fallback ?? data,
     isLoading: isLoading && fallback === undefined,
     isFetching: !!isFetching && fallback === undefined,
+    isStale,
   };
 }

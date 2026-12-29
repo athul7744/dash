@@ -17,8 +17,9 @@ import { staggerContainer, staggerItem } from "@/lib/shared/motion";
 export function AnimatedList({
   children,
   className,
+  enter = true,
   ...rest
-}: { children: ReactNode } & ComponentPropsWithoutRef<typeof motion.div>) {
+}: { children: ReactNode; /** False to start with the items in place. Later ones still animate in. */ enter?: boolean } & ComponentPropsWithoutRef<typeof motion.div>) {
   const reduce = useReducedMotion();
 
   if (reduce) {
@@ -29,11 +30,11 @@ export function AnimatedList({
     <motion.div
       className={className}
       variants={staggerContainer}
-      initial="initial"
+      initial={enter ? "initial" : false}
       animate="animate"
       {...rest}
     >
-      <AnimatePresence>{children}</AnimatePresence>
+      <AnimatePresence initial={enter}>{children}</AnimatePresence>
     </motion.div>
   );
 }

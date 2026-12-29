@@ -27,6 +27,8 @@ type ItemProps = {
 type ListProps = Omit<ItemProps, "page"> & {
   view: OverviewView;
   pages: NormalizedNotePage[];
+  /** Whether the items come in one by one, rather than be there from the start. */
+  animate: boolean;
 };
 
 function isFavorited(page: NormalizedNotePage) {
@@ -193,9 +195,9 @@ function PageRow({ page, onSelectPage, onToggleFavorite }: ItemProps) {
   );
 }
 
-function RowList({ pages, ...props }: Omit<ListProps, "view">) {
+function RowList({ pages, animate, ...props }: Omit<ListProps, "view">) {
   return (
-    <AnimatedList className="rounded-[18px] border border-border bg-card p-1">
+    <AnimatedList enter={animate} className="rounded-[18px] border border-border bg-card p-1">
       {pages.map((page) => (
         <MotionListItem key={page.id} className="border-t border-border first:border-t-0">
           <PageRow page={page} {...props} />
@@ -245,9 +247,9 @@ function GalleryCard({ page, onSelectPage, onToggleFavorite }: ItemProps) {
   );
 }
 
-function GalleryGrid({ pages, ...props }: Omit<ListProps, "view">) {
+function GalleryGrid({ pages, animate, ...props }: Omit<ListProps, "view">) {
   return (
-    <AnimatedList className="grid grid-cols-2 gap-3 sm:gap-[18px] sm:[grid-template-columns:repeat(auto-fill,minmax(15.5rem,1fr))]">
+    <AnimatedList enter={animate} className="grid grid-cols-2 gap-3 sm:gap-[18px] sm:[grid-template-columns:repeat(auto-fill,minmax(15.5rem,1fr))]">
       {pages.map((page) => (
         <MotionListItem key={page.id} className="min-w-0">
           <GalleryCard page={page} {...props} />
@@ -299,11 +301,11 @@ function SpineNode({ page, onSelectPage, onToggleFavorite }: ItemProps) {
   );
 }
 
-function SpineList({ pages, ...props }: Omit<ListProps, "view">) {
+function SpineList({ pages, animate, ...props }: Omit<ListProps, "view">) {
   return (
     <div className="relative">
       <span className="pointer-events-none absolute top-3 bottom-3 left-[7px] w-px bg-border" aria-hidden="true" />
-      <AnimatedList className="space-y-4">
+      <AnimatedList enter={animate} className="space-y-4">
         {pages.map((page) => (
           <MotionListItem key={page.id}>
             <SpineNode page={page} {...props} />

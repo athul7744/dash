@@ -5,7 +5,7 @@ import { History, Star } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 
 import { FadeIn } from "@/components/motion/FadeIn";
-import { OverviewSkeleton } from "@/components/notes/NotesPageSkeleton";
+import { NotesOverviewSkeleton, OverviewSkeleton } from "@/components/notes/NotesPageSkeleton";
 import { EmptyState } from "@/components/shell/EmptyState";
 import { Button } from "@/components/ui/button";
 import { useNotesOverviewView } from "@/hooks/use-notes-overview-view";
@@ -56,14 +56,28 @@ export function NotesOverview({
   const isAwaitingTagged = expected !== null && recent.length === 0 && expected > 0;
 
   const toggleCollapsed = (key: "favorites" | "recent") => setCollapsed((current) => ({ ...current, [key]: !current[key] }));
-  const listProps = { view, onSelectPage, onToggleFavorite };
+  // The screen has its own entrance, so the cards make one only for a change of layout.
+  const [layoutShown, setLayoutShown] = useState({ view, changed: false });
+  if (layoutShown.view !== view) setLayoutShown({ view, changed: true });
+  const animate = layoutShown.changed;
+  const listProps = { view, onSelectPage, onToggleFavorite, animate };
 
   if (!isLoading && favorites.length === 0 && recent.length === 0 && !hasMore && !isAwaitingTagged) {
     return <EmptyState>No notes yet. Search for a title to create the first one.</EmptyState>;
   }
 
+  // Neither group is drawn before both are read: cards placed under a stand-in for
+  // Favorites would jump up when there turn out to be none, or down for a long list.
+  if (isLoading) {
+    return (
+      <div className="skeleton-late">
+        <NotesOverviewSkeleton />
+      </div>
+    );
+  }
+
   // The layouts belong to both groups, so they sit on whichever comes first.
-  const hasFavorites = isLoading || favorites.length > 0;
+  const hasFavorites = favorites.length > 0;
 
   return (
     <div className="space-y-7">
@@ -78,15 +92,11 @@ export function NotesOverview({
           onToggleCollapse={() => toggleCollapsed("favorites")}
           accessory={<ViewSwitch />}
         >
-          {favorites.length === 0 ? (
-            <OverviewSkeleton view={view} section="favorites" />
-          ) : (
-            <AnimatePresence mode="wait">
-              <FadeIn key={view}>
-                <FavoritesList {...listProps} pages={visibleFavorites} />
-              </FadeIn>
-            </AnimatePresence>
-          )}
+          <AnimatePresence mode="wait" initial={animate}>
+            <FadeIn key={view}>
+              <FavoritesList {...listProps} pages={visibleFavorites} />
+            </FadeIn>
+          </AnimatePresence>
           {hiddenFavorites > 0 ? (
             <div className="mt-4 flex justify-center">
               <Button variant="outline" onClick={() => setFavoritesShown((shown) => shown + FAVORITES_PAGE_SIZE)}>
@@ -97,7 +107,7 @@ export function NotesOverview({
         </Section>
       ) : null}
 
-      {isLoading || recent.length > 0 || hasMore || isAwaitingTagged ? (
+      {recent.length > 0 || hasMore || isAwaitingTagged ? (
         <Section
           icon={History}
           label="Recently opened"
@@ -110,7 +120,7 @@ export function NotesOverview({
           {recent.length === 0 ? (
             <OverviewSkeleton view={view} section="recent" />
           ) : (
-            <AnimatePresence mode="wait">
+            <AnimatePresence mode="wait" initial={animate}>
               <FadeIn key={view}>
                 <RecentList {...listProps} pages={recent} />
               </FadeIn>

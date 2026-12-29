@@ -556,6 +556,10 @@ body[data-display-font="bricolage"] {
 .skeleton-late {
   animation: lateIn var(--motion-duration-base) var(--motion-ease-standard) 400ms backwards;
 }
+/* A note, shown once all of it is here. No movement: its menus are placed on the screen. */
+.note-arrive {
+  animation: lateIn var(--motion-duration-base) var(--motion-ease-standard) backwards;
+}
 @keyframes lateIn {
   from { opacity: 0; }
 }

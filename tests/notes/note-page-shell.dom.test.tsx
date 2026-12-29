@@ -19,11 +19,12 @@ import { serializeNoteDocument } from "@/lib/notes/notes-content";
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let mockPageData: { page: NotePageRow | null; blocks: NoteBlockRow[]; isLoading: boolean } = { page: null, blocks: [], isLoading: true };
+let mockAttachmentsLoading = false;
 const empty = { isLoading: false };
 
 vi.mock("@/hooks/use-notes", () => ({
   useNotePageWithBlocks: () => mockPageData,
-  usePageAttachments: () => ({ attachments: [], ...empty }),
+  usePageAttachments: () => ({ attachments: [], isLoading: mockAttachmentsLoading }),
   useLinkedNoteReferences: () => ({ references: [], ...empty }),
   usePageTagMentions: () => ({ tags: [], ...empty }),
 }));
@@ -91,6 +92,7 @@ async function renderShell() {
 }
 
 afterEach(() => {
+  mockAttachmentsLoading = false;
   mockPageData = { page: null, blocks: [], isLoading: true };
   liveEditor?.destroy();
   liveEditor = null;
@@ -125,6 +127,14 @@ describe("NotePageShell (single-editor)", () => {
     mockPageData = { page: null, blocks: [], isLoading: true };
     const { container, root } = await renderShell();
     expect(container.querySelector("[data-testid=skeleton]")).not.toBeNull();
+    expect(container.querySelector("[data-testid=editor-content]")).toBeNull();
+    await act(async () => { root.unmount(); });
+  });
+
+  it("waits for the files, whose banner would push the text down", async () => {
+    mockPageData = { page: page("page-1"), isLoading: false, blocks: [] };
+    mockAttachmentsLoading = true;
+    const { container, root } = await renderShell();
     expect(container.querySelector("[data-testid=editor-content]")).toBeNull();
     await act(async () => { root.unmount(); });
   });

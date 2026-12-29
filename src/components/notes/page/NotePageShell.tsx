@@ -11,8 +11,9 @@ import {
 } from "@/hooks/use-notes";
 import { useBacklinks } from "@/hooks/use-links";
 import { usePropertyDefinitions } from "@/hooks/use-property-definitions";
+import { useSettled } from "@/hooks/use-settled";
 import { useSettledTimestamp } from "@/hooks/use-settled-timestamp";
-import { useEntityTags, useOptimisticTagIds } from "@/hooks/use-entity-tags";
+import { useEntityTagsState, useOptimisticTagIds } from "@/hooks/use-entity-tags";
 
 import { NoteFoot } from "./NoteFoot";
 import { LINKED_FROM_ID, NoteOutlineMargin, NoteOutlineSheet, type OutlineTarget } from "./NoteOutline";
@@ -24,6 +25,7 @@ import { buildNoteBlockTree, flattenNoteBlockTree } from "@/lib/notes/notes-tree
 import { useNotePageActions, type CopyFormat } from "./useNotePageActions";
 import { buildOutlineEntries, formatTimestampLabel, normalizePageEmoji, parseProperties, resolveNoteTags } from "./utils";
 import { useAllTags } from "@/hooks/use-tags";
+import { cn } from "@/lib/shared/utils";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -74,14 +76,14 @@ export function NotePageShell({
   const linkedItems = useMemo(() => backlinks.filter((item) => item.kind !== "note"), [backlinks]);
   const linkedCount = linkedReferences.length + linkedItems.length;
   const { isLoading: isLoadingPropertyDefs } = usePropertyDefinitions();
-  const { tags: availableTags } = useAllTags();
+  const { tags: availableTags, isLoading: isLoadingTags } = useAllTags();
 
   // ─── Page-level derived state ──────────────────────────────────────────────
   const pageProperties = useMemo(
     () => parseProperties(page?.properties ?? null),
     [page?.properties]
   );
-  const entityTags = useEntityTags(useMemo(() => [pageId], [pageId]));
+  const { tagIds: entityTags, isLoading: isLoadingPageTags } = useEntityTagsState(useMemo(() => [pageId], [pageId]));
   const pageTagIds = useMemo(() => entityTags.get(pageId) ?? [], [entityTags, pageId]);
   const pageTags = useMemo(
     () => resolveNoteTags(pageTagIds, availableTags),
@@ -106,18 +108,15 @@ export function NotePageShell({
   const [selectedTagIdsDraft, setSelectedTagIdsDraft] = useOptimisticTagIds(pageTagIds);
 
   // ─── Hydration on page data arrival ────────────────────────────────────────
-  const hydratedPageIdRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (!page || page.id !== pageId) return;
-    if (hydratedPageIdRef.current === pageId) return;
-
-    hydratedPageIdRef.current = pageId;
+  // During render, so the note never shows a frame without its title.
+  const [hydratedPageId, setHydratedPageId] = useState<string | null>(null);
+  if (page && page.id === pageId && hydratedPageId !== pageId) {
+    setHydratedPageId(pageId);
     setPageTitleDraft(page.title ?? "");
     setPageTitleError(null);
     setPageEmojiDraft(undefined);
     setSummaryDraft(pageSummary ?? "");
-  }, [page, pageId, pageSummary]);
+  }
 
   // The draft stands in until the page has it, then gives way.
   if (page && pageEmojiDraft !== undefined && pageEmojiDraft === pageEmoji) setPageEmojiDraft(undefined);
@@ -267,7 +266,10 @@ export function NotePageShell({
   );
 
   // ─── Loading gate ──────────────────────────────────────────────────────────
-  const isReady = Boolean(page && page.id === pageId && !isLoadingPage && !isLoadingPropertyDefs);
+  // Everything drawn at or above the text, so nothing is pushed down by a part that
+  // comes late. Once only: these reads start over after each edit.
+  const isSettled = useSettled(isLoadingPage || isLoadingPropertyDefs || isLoadingAttachments || isLoadingPageTags || isLoadingTags);
+  const isReady = Boolean(page && page.id === pageId && isSettled);
 
   // ─── Global Ctrl+Z / Ctrl+Y keyboard shortcuts for page-level undo/redo ───
   useEffect(() => {
@@ -357,7 +359,7 @@ export function NotePageShell({
   }
   if (!isReady) {
     return (
-      <div className={NOTE_COLUMN}>
+      <div className={cn(NOTE_COLUMN, "skeleton-late")}>
         <NotesEditorMainSkeleton />
       </div>
     );
@@ -370,6 +372,7 @@ export function NotePageShell({
       <div className={NOTE_COLUMN}>
         <NotesEditorContent
           pageId={pageId}
+          blocks={selectedBlocks}
           attachments={attachments}
           pageProperties={pageProperties}
           selectedTagIdsDraft={selectedTagIdsDraft}

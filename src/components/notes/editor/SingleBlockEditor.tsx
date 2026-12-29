@@ -32,6 +32,7 @@ const SURFACE_CLASS = "notes-reading pt-2";
 
 export function SingleBlockEditor({
   pageId,
+  blocks: givenBlocks,
   handlers,
   onEditorChange,
   autoFocus = false,
@@ -45,6 +46,8 @@ export function SingleBlockEditor({
   extensions,
 }: {
   pageId: string;
+  /** The page's rows, loaded and live, from a parent that reads them anyway. Without them the editor reads its own. */
+  blocks?: NoteBlockRow[];
   handlers?: SingleBlockEditorHandlers;
   onEditorChange?: (editor: Editor | null) => void;
   autoFocus?: boolean;
@@ -70,9 +73,10 @@ export function SingleBlockEditor({
    */
   extensions: Extensions;
 }) {
-  const { blocks, isLoading } = useNoteBlocks(pageId);
+  const own = useNoteBlocks(givenBlocks ? null : pageId);
+  const blocks = givenBlocks ?? own.blocks;
 
-  if (isLoading) {
+  if (!givenBlocks && own.isLoading) {
     return <div className={SURFACE_CLASS}>{loadingFallback ?? <NotesEditorBodySkeleton />}</div>;
   }
   return <SingleBlockEditorInner key={pageId} pageId={pageId} blocks={blocks} handlers={handlers} onEditorChange={onEditorChange} autoFocus={autoFocus} enableSlash={enableSlash} slashScope={slashScope} debounceMs={debounceMs} ensurePage={ensurePage} deleteWhenEmpty={deleteWhenEmpty} animateEntrance={animateEntrance} extensions={extensions} />;

@@ -46,7 +46,7 @@ This folder holds the project's Vitest suites and lightweight test helpers.
   Covers context menu action generation for block types, including default actions and fallback behavior.
 
 - `tests/notes/note-page-shell.dom.test.tsx`
-  Runs jsdom-backed integration coverage for the (store-free) NotePageShell: with mocked data hooks it mounts the editor with the outline beside it and the foot under it, counts each thing that links here once, holds the foot back until the text is there, shows the skeleton only while loading, says when the page isn't on this device, and runs the phone's tools at the note's end until the caret has been in the text.
+  Runs jsdom-backed integration coverage for the (store-free) NotePageShell: with mocked data hooks it mounts the editor with the outline beside it and the foot under it, counts each thing that links here once, holds the foot back until the text is there, waits for the files a banner comes from, shows the skeleton only while loading, says when the page isn't on this device, and runs the phone's tools at the note's end until the caret has been in the text.
 
 - `tests/notes/slash-commands.test.ts`
   Covers slash command filtering, grouping, and query matching (a word that starts with the query first) used by the editor's slash-command palette.
@@ -94,7 +94,7 @@ This folder holds the project's Vitest suites and lightweight test helpers.
   Covers what stands under a note: notes that link here with the words around the link, items from other apps, a long list folded, the graph read only when close to view, files added, opened and deleted (the banner goes with its file; an image in the text is left to the text), and the log.
 
 - `tests/notes/page/notes-list.dom.test.tsx`
-  Covers the list of notes: the tag strip with true counts, narrowing to a tag and letting go, and the layout switch being remembered and sitting on the first group's heading.
+  Covers the list of notes: the tag strip with true counts, narrowing to a tag and letting go, and the layout switch being remembered and sitting on the first group's heading. Neither group is drawn until both are read, and then without an entrance of its own.
 
 - `tests/notes/page/page-search-popup.dom.test.tsx`
   Covers the popup that finds a note or starts one: the matches first when finding, creating first when asked for a new note, and starting without a title.

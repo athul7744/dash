@@ -448,7 +448,7 @@ export function NotesWorkspace() {
                   />
                 ) : (
                   // On the way from the list: the address hasn't changed yet.
-                  <div className="mx-auto max-w-[720px] pt-3.5 sm:pt-6">
+                  <div className="skeleton-late mx-auto max-w-[720px] pt-3.5 sm:pt-6">
                     <NotesEditorMainSkeleton />
                   </div>
                 )}

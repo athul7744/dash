@@ -42,6 +42,18 @@ const RECENT = [note("one", ["t-walks", "t-books"]), note("two", ["t-walks"]), n
 const PAGES = [...FAVORITES, ...RECENT];
 const DIRECTORY = buildTagDirectory(PAGES, TAGS, new Map(PAGES.map((page) => [page.id, page.tags.map((tag) => tag.id)])));
 
+it("draws neither group until both are read", () => {
+  const list = (isLoading: boolean) => (
+    <NotesOverview favoritePages={[]} recentPages={RECENT} selectedTag={null} isLoading={isLoading} recentHasMore={false} onLoadMoreRecent={() => {}} onSelectPage={() => {}} onToggleFavorite={() => {}} />
+  );
+  const { rerender } = render(list(true));
+  expect(screen.queryByText("Note one")).toBeNull();
+  rerender(list(false));
+  // In place at once: no fade or slide of their own.
+  const card = screen.getByText("Note one");
+  for (let el: HTMLElement | null = card; el; el = el.parentElement) expect(el.style.opacity || "1").toBe("1");
+});
+
 function List({ recentHasMore = false, onLoadMore = () => {} }: { recentHasMore?: boolean; onLoadMore?: () => void }) {
   const [tagId, setTagId] = useState<string | null>(null);
   const [ref] = useState(() => ({ current: null }));

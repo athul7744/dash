@@ -25,6 +25,11 @@ export function tagIdsByEntity(links: readonly TagLink[]): Map<string, string[]>
  * missing entity means no tags.
  */
 export function useEntityTags(entityIds: string[]): Map<string, string[]> {
+  return useEntityTagsState(entityIds).tagIds;
+}
+
+/** The same, for a screen that waits for them before it draws. */
+export function useEntityTagsState(entityIds: string[]): { tagIds: Map<string, string[]>; isLoading: boolean } {
   // Stabilize on the sorted distinct id set so the query doesn't re-run when the
   // caller passes a new array with the same members.
   const key = useMemo(
@@ -33,14 +38,15 @@ export function useEntityTags(entityIds: string[]): Map<string, string[]> {
   );
   const ids = useMemo(() => (key ? key.split(",") : []), [key]);
 
-  const { data = [] } = useCachedQuery<TagLink>(
+  const { data = [], isLoading } = useCachedQuery<TagLink>(
     ids.length
       ? `SELECT entity_id, tag_id FROM entity_tags WHERE entity_id IN (${ids.map(() => "?").join(",")})`
       : "SELECT NULL AS entity_id, NULL AS tag_id WHERE 0",
     ids,
   );
 
-  return useMemo(() => tagIdsByEntity(data), [data]);
+  const tagIds = useMemo(() => tagIdsByEntity(data), [data]);
+  return { tagIds, isLoading };
 }
 
 /**

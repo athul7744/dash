@@ -33,7 +33,7 @@ import { useQuery } from "@powersync/react";
  * How many result sets to keep. Comfortably more than the screens one session
  * touches, and bounded so a long session can't grow without limit.
  */
-const MAX_REMEMBERED = 48;
+const MAX_REMEMBERED = 200;
 
 const remembered = new Map<string, readonly unknown[]>();
 

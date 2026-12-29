@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo } from "react";
-import { useQuery, useStatus } from "@powersync/react";
+import { useStatus } from "@powersync/react";
 
+import { useCachedQuery } from "@/hooks/use-cached-query";
 import { missingStarters } from "@/lib/tracker/starters";
 
 /**
@@ -12,8 +13,8 @@ import { missingStarters } from "@/lib/tracker/starters";
  */
 export function useStarters() {
   const { hasSynced } = useStatus();
-  const activities = useQuery<{ name: string | null }>("SELECT name FROM activity_types");
-  const moods = useQuery<{ value: number | null }>("SELECT value FROM moods");
+  const activities = useCachedQuery<{ name: string | null }>("SELECT name FROM activity_types");
+  const moods = useCachedQuery<{ value: number | null }>("SELECT value FROM moods");
   const missing = useMemo(() => missingStarters(activities.data ?? [], moods.data ?? []), [activities.data, moods.data]);
   return {
     ready: Boolean(hasSynced) && !activities.isLoading && !moods.isLoading,

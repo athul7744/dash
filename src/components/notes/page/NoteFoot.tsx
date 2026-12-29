@@ -14,6 +14,7 @@ import type { useBacklinks } from "@/hooks/use-links";
 import type { LinkedNoteReferenceRow, NoteAttachmentRow } from "@/hooks/use-notes";
 import { REF_KIND_APP, REF_KIND_ICON, type RefKind } from "@/lib/links/tokens";
 import { readPageBanner, writePageBanner } from "@/lib/notes/banner";
+import { nearScreen } from "@/lib/shared/near-screen";
 import { formatRelativeTime } from "@/lib/shared/utils";
 import { attachFile, deleteAttachment, MAX_ATTACHMENT_BYTES } from "@/lib/storage/attachments";
 
@@ -169,7 +170,7 @@ function WhenNear({ className, children }: { className?: string; children: React
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) setNear(true);
       },
-      { rootMargin: "300px" },
+      nearScreen(300),
     );
     observer.observe(element);
     return () => observer.disconnect();

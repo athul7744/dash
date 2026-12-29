@@ -17,7 +17,18 @@ import { useCurrentUserId } from "@/hooks/use-current-user-id";
 import { useJournalEntryDays, journalDayKey } from "@/hooks/use-journal";
 import { useLinkedTargets } from "@/hooks/use-links";
 import { systemPageId } from "@/lib/notes/system-pages";
+import { nearScreen } from "@/lib/shared/near-screen";
 import { cn } from "@/lib/shared/utils";
+
+/** Runs once the page has a moment to spare, or half a second on if it never does. */
+function whenQuiet(run: () => void) {
+  if (typeof requestIdleCallback === "undefined") {
+    const timer = setTimeout(run, 50);
+    return () => clearTimeout(timer);
+  }
+  const id = requestIdleCallback(run, { timeout: 500 });
+  return () => cancelIdleCallback(id);
+}
 
 /**
  * The tracker's week journal: the days that have already happened, each a large
@@ -39,7 +50,7 @@ export function WeekJournalDiary({ weekStart }: { weekStart: Date }) {
 
   // Nothing below the fold is built until it is nearly on screen: on a phone the
   // diary sits under the grid and four widgets, and each entry with text mounts a
-  // whole editor. `rootMargin` keeps it warm enough that scrolling never waits.
+  // whole editor. The margin keeps it warm enough that scrolling never waits.
   const cardRef = useRef<HTMLDivElement | null>(null);
   const [nearby, setNearby] = useState(false);
   useEffect(() => {
@@ -52,11 +63,21 @@ export function WeekJournalDiary({ weekStart }: { weekStart: Date }) {
           observer.disconnect();
         }
       },
-      { rootMargin: "900px 0px" },
+      nearScreen(900),
     );
     observer.observe(card);
     return () => observer.disconnect();
   }, [nearby]);
+
+  // An editor takes long enough to build that seven at once hold up the scroll, so
+  // each waits for a quiet moment of its own.
+  const weekKey = journalDayKey(weekStart);
+  const [built, setBuilt] = useState({ weekKey, days: 0 });
+  if (built.weekKey !== weekKey) setBuilt({ weekKey, days: 0 });
+  useEffect(() => {
+    if (!nearby || built.days >= days.length) return;
+    return whenQuiet(() => setBuilt((now) => ({ ...now, days: now.days + 1 })));
+  }, [nearby, built, days.length]);
 
   const activeDays = nearby ? days : [];
   const entryDays = useJournalEntryDays(activeDays);
@@ -135,6 +156,7 @@ export function WeekJournalDiary({ weekStart }: { weekStart: Date }) {
               <DailyJournalEntry
                 date={d}
                 hasEntry={has}
+                waiting={i >= built.days}
                 isLinked={linkedDays.has(systemPageId(userId ?? "", "journal", key))}
                 placeholder={dayIsToday ? "How did today go?" : "Write about this day…"}
               />

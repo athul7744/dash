@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { useQuery } from "@powersync/react";
+import { useCachedQuery } from "@/hooks/use-cached-query";
 
 import type { AttachmentRecord } from "@/lib/powersync/AppSchema";
 import { useAttachmentUrl } from "./use-attachment-url";
@@ -37,7 +37,7 @@ export function useEntityImages(entityIds: string[]): Map<string, EntityImageRow
   const ids = useMemo(() => (key ? key.split(",") : []), [key]);
 
   const placeholders = ids.map(() => "?").join(",");
-  const { data = [] } = useQuery<EntityImageRow & { owner: string | null }>(
+  const { data = [] } = useCachedQuery<EntityImageRow & { owner: string | null }>(
     ids.length
       ? `SELECT ${COLUMNS}, block_id AS owner FROM attachments WHERE block_id IN (${placeholders}) AND mime_type LIKE 'image/%'
          UNION ALL

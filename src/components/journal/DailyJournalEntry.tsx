@@ -10,10 +10,11 @@ import { ensureJournalPage, journalDayKey } from "@/hooks/use-journal";
 import { systemPageId } from "@/lib/notes/system-pages";
 
 /** Compact two-line loader sized to a short journal entry, so the editor
- * settling in barely moves the page (unlike the full note block-tree skeleton). */
+ * settling in barely moves the page (unlike the full note block-tree skeleton).
+ * It shows only when the wait is long: most are over before a grey line could be read. */
 function JournalEntryLoading() {
   return (
-    <div className="space-y-2 py-1.5">
+    <div className="skeleton-late space-y-2 py-1.5">
       <Skeleton className="h-3.5 w-11/12" />
       <Skeleton className="h-3.5 w-2/3" />
     </div>
@@ -36,6 +37,7 @@ export function DailyJournalEntry({
   placeholder = "Write about this day…",
   hasEntry = false,
   isLinked = false,
+  waiting = false,
 }: {
   date: Date;
   placeholder?: string;
@@ -45,6 +47,8 @@ export function DailyJournalEntry({
    * a week of entries asked the same question seven times.
    */
   isLinked?: boolean;
+  /** Holds the editor back while others are being built. */
+  waiting?: boolean;
 }) {
   const dayKey = journalDayKey(date);
   const userId = useCurrentUserId();
@@ -67,7 +71,7 @@ export function DailyJournalEntry({
         // Reserve a few lines' height so the loader→content swap (and switching
         // between entries) doesn't collapse the area and jerk the page.
         <div className="min-h-[4.5rem]">
-          <SingleBlockEditor
+          {waiting && !opened ? <JournalEntryLoading /> : <SingleBlockEditor
             key={pageId}
             pageId={pageId}
             autoFocus={opened}
@@ -78,7 +82,7 @@ export function DailyJournalEntry({
             loadingFallback={<JournalEntryLoading />}
             animateEntrance={false}
             extensions={JOURNAL_EDITOR_EXTENSIONS}
-          />
+          />}
         </div>
       ) : (
         <button

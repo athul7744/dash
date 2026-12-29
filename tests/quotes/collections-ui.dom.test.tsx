@@ -167,7 +167,8 @@ describe("the bookmarks page", () => {
     expect(tagFilter()).not.toBeNull();
 
     fireEvent.change(field, { target: { value: "dog" } });
-    expect(cards()).toEqual(["Dogs"]);
+    // The ones filtered away fade out first.
+    await waitFor(() => expect(cards()).toEqual(["Dogs"]));
     fireEvent.change(field, { target: { value: "nothing" } });
     expect(screen.getByText("No bookmarks match.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));

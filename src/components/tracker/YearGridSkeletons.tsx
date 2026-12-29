@@ -33,7 +33,7 @@ export function YearActivityGridSkeleton({ headerLeft = <YearSelectBone /> }: { 
           {Array.from({ length: 42 }, (_, row) => (
             <div key={row} className="flex h-[14px] items-start sm:h-5">
               <span className="w-[30px] shrink-0 sm:w-11">
-                {row % 5 === 0 ? <Skeleton className="h-3 w-5" /> : null}
+                <Skeleton className="h-2.5 w-4" />
               </span>
               {/* One strip per day, cut into hours by a mask: 24 boxes a row would be a
                   thousand elements for a placeholder. */}

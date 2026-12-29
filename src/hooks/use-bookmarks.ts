@@ -1,5 +1,6 @@
 "use client";
 
+import { useCachedQuery } from "@/hooks/use-cached-query";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@powersync/react";
 
@@ -114,11 +115,11 @@ export function useBookmarkFacets(): { total: number; usedTagIds: Set<string> } 
   const userId = useCurrentUserId();
   const pageId = userId ? systemPageId(userId, "bookmark", BOOKMARKS_KEY) : null;
 
-  const { data: countRows = [] } = useQuery<{ c: number }>(
+  const { data: countRows = [] } = useCachedQuery<{ c: number }>(
     pageId ? "SELECT COUNT(*) AS c FROM blocks WHERE page_id = ? AND type = ? AND deleted_at IS NULL" : "SELECT 0 AS c WHERE 0",
     pageId ? [pageId, BOOKMARK_BLOCK_TYPE] : [],
   );
-  const { data: tagRows = [] } = useQuery<{ id: string | null }>(
+  const { data: tagRows = [] } = useCachedQuery<{ id: string | null }>(
     "SELECT DISTINCT tag_id AS id FROM entity_tags WHERE entity_kind = 'bookmark'",
   );
 

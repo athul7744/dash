@@ -9,6 +9,7 @@ import { AnimatedList, MotionListItem } from "@/components/motion/AnimatedList";
 import { useImageSource } from "@/hooks/use-image-source";
 import type { OverviewView } from "@/lib/notes/overview-view";
 import { SPRING_SOFT } from "@/lib/shared/motion";
+import { nearScreen } from "@/lib/shared/near-screen";
 import { cn } from "@/lib/shared/utils";
 import { getTagColorClasses, getTagDotClass } from "@/lib/tasks/colors";
 
@@ -110,7 +111,7 @@ export function InfiniteSentinel({ enabled, onVisible }: { enabled: boolean; onV
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) onVisible();
       },
-      { rootMargin: "240px" },
+      nearScreen(240),
     );
     observer.observe(element);
     return () => observer.disconnect();

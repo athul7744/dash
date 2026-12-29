@@ -11,7 +11,7 @@ vi.mock("@/lib/powersync/db", () => ({ db: {} }));
 vi.mock("@/hooks/use-current-user-id", () => ({ useCurrentUserId: () => "00000000-0000-4000-8000-000000000001" }));
 vi.mock("@/hooks/use-cached-query", () => ({
   useCachedQuery: (sql: string) => {
-    h.lists.push(sql);
+    if (sql.includes("LIMIT")) h.lists.push(sql);
     return { data: [], isLoading: false };
   },
 }));

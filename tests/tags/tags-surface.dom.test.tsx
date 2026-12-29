@@ -73,7 +73,7 @@ const open = (url: string) => {
   window.history.replaceState(null, "", url);
   return render(<ToastProvider><TagsSurface /></ToastProvider>);
 };
-const page = () => screen.getByRole("heading", { level: 1 }).closest("div.skeleton-settle-in") as HTMLElement;
+const page = () => screen.getByRole("heading", { level: 1 }).closest("div.slide-in-side") as HTMLElement;
 const group = (name: string) => screen.getByRole("region", { name });
 const groups = () => within(page()).getAllByRole("region").map((el) => el.getAttribute("aria-label"));
 const titles = (name: string) => within(group(name)).getAllByRole("listitem").map((el) => el.querySelector(".truncate")?.textContent);

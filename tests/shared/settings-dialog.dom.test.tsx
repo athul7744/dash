@@ -40,7 +40,7 @@ vi.mock("@/lib/notes/import/undo-import", () => ({
   toImportBatchSummary: (row?: unknown) => row ?? null,
   undoImportBatch: h.undo,
 }));
-vi.mock("@/hooks/use-cached-query", () => ({ clearRememberedQueries: vi.fn() }));
+vi.mock("@/hooks/use-cached-query", async (original) => ({ ...(await original<object>()), clearRememberedQueries: vi.fn() }));
 
 import { SettingsDialog } from "@/components/SettingsDialog";
 import { ToastProvider } from "@/components/toast/ToastProvider";

@@ -8,7 +8,7 @@
  */
 
 import { useMemo } from "react";
-import { useQuery } from "@powersync/react";
+import { useCachedQuery } from "@/hooks/use-cached-query";
 
 import { REF_TYPE_SQL, refTypeSql } from "@/lib/links/links";
 import {
@@ -25,7 +25,7 @@ export function useBacklinks(targetId?: string | null): ResolvedEntity[] {
   const query = targetId
     ? `SELECT ${ENTITY_JOIN_SQL} FROM edges e ${ENTITY_JOIN_FROM} WHERE e.target_id = ? AND ${refTypeSql("e")}`
     : EMPTY;
-  const { data = [] } = useQuery<EntityJoinRow>(query, targetId ? [targetId] : []);
+  const { data = [] } = useCachedQuery<EntityJoinRow>(query, targetId ? [targetId] : []);
 
   return useMemo(() => {
     const seen = new Set<string>();
@@ -50,7 +50,7 @@ export function useBacklinks(targetId?: string | null): ResolvedEntity[] {
  */
 export function useLinkedTargets(targetIds: readonly string[]): Set<string> {
   const ids = useMemo(() => [...new Set(targetIds.filter(Boolean))], [targetIds]);
-  const { data = [] } = useQuery<{ target_id: string }>(
+  const { data = [] } = useCachedQuery<{ target_id: string }>(
     ids.length
       ? `SELECT DISTINCT target_id FROM edges WHERE target_id IN (${ids.map(() => "?").join(",")}) AND ${REF_TYPE_SQL}`
       : "SELECT NULL AS target_id WHERE 0",

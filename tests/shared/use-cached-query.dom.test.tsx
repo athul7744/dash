@@ -126,10 +126,10 @@ describe("useCachedQuery", () => {
 
   it("bounds what it holds", () => {
     queryResult = { data: [{ id: "x" }], isLoading: false };
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 220; i++) {
       remount();
       render(`SELECT ${i}`);
     }
-    expect(rememberedQueryCount()).toBeLessThanOrEqual(48);
+    expect(rememberedQueryCount()).toBeLessThanOrEqual(200);
   });
 });

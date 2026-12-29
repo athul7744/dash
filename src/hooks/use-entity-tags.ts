@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, type Dispatch, type SetStateAction } from "react";
-import { useQuery } from "@powersync/react";
+import { useCachedQuery } from "@/hooks/use-cached-query";
 
 import { useDerivedState } from "@/hooks/use-derived-state";
 
@@ -33,7 +33,7 @@ export function useEntityTags(entityIds: string[]): Map<string, string[]> {
   );
   const ids = useMemo(() => (key ? key.split(",") : []), [key]);
 
-  const { data = [] } = useQuery<TagLink>(
+  const { data = [] } = useCachedQuery<TagLink>(
     ids.length
       ? `SELECT entity_id, tag_id FROM entity_tags WHERE entity_id IN (${ids.map(() => "?").join(",")})`
       : "SELECT NULL AS entity_id, NULL AS tag_id WHERE 0",
@@ -58,7 +58,7 @@ export type EntityByTag = { entity_id: string; entity_kind: string };
 
 /** Every entity carrying a tag, across all apps — the cross-app "under a tag" view. */
 export function useEntitiesByTag(tagId: string | null): EntityByTag[] {
-  const { data = [] } = useQuery<EntityByTag>(
+  const { data = [] } = useCachedQuery<EntityByTag>(
     tagId
       ? "SELECT entity_id, entity_kind FROM entity_tags WHERE tag_id = ?"
       : "SELECT NULL AS entity_id, NULL AS entity_kind WHERE 0",

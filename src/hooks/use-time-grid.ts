@@ -21,7 +21,6 @@
  * identity, so it costs no extra render pass.
  */
 
-import { useQuery } from "@powersync/react";
 
 import { useCachedQuery } from "@/hooks/use-cached-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -158,7 +157,7 @@ export function useTimeGrid(days: Date[]): TimeGridModel {
     return map;
   }, [dayKeys, gridData, optimisticTimeLogs]);
 
-  const { data: ratingRows } = useQuery<DailyRating & { id: string }>(
+  const { data: ratingRows } = useCachedQuery<DailyRating & { id: string }>(
     "SELECT * FROM daily_ratings WHERE rating_date >= ? AND rating_date <= ?",
     [localDateKey(days[0]), localDateKey(days[days.length - 1])],
   );

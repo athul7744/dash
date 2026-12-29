@@ -347,6 +347,9 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 - `tests/tracker/moods.test.ts`
   Covers the configurable mood-scale helpers (`src/lib/tracker/moods.ts`): `moodRange` (bounds + midpoint, empty fallback), `moodTier` (good/bad/neutral classified relative to the scale's range, for any scale length), and `moodByValue`.
 
+- `tests/tracker/year-activity-grid.dom.test.tsx`
+  Covers the year's Activity grid numbering every day, and every hour or every other one by the room it has.
+
 - `tests/tracker/year-view-controls.dom.test.tsx`
   Covers the year views' controls: the flag's count and name, and Insights opening from both sizes' buttons.
 
@@ -394,6 +397,9 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 - `tests/dashboard/day-ring.test.ts`
   Covers the ring's geometry (`src/lib/dashboard/day-ring.ts`): hours joined into arcs, noon on top and midnight at the bottom, a full-day arc, where "now" sits, and the ring's description in words.
 
+- `tests/dashboard/hero-return.dom.test.tsx`
+  Covers coming back to Dash later in the hour: the mood and nudge are known on the first render.
+
 - `tests/dashboard/dash.dom.test.tsx`
   Covers the ring, hero, tracking and tasks sections: empty hours plain, and not called empty until they are known, the mood row asking about yesterday late at night and not repeating the nudge, what is due today listed and not counted as upcoming, and adding a task.
 
@@ -401,7 +407,13 @@ This folder holds the project's Vitest suites and lightweight test helpers.
   Covers the dashboard page: its sections in order, the arrow that scrolls to them, one Settings dialog, capture from the phone's header, and `AppBootSkeleton` picking each route's skeleton.
 
 - `tests/tracker/week-journal.dom.test.tsx`
-  Covers the tracker's week journal: only days that have happened, each date a link to its day, and the dot that marks a written one.
+  Covers the tracker's week journal: only days that have happened, each date a link to its day, the dot that marks a written one, and its editors built one at a time, before it is in view.
+
+- `tests/motion/flourish.dom.test.ts`
+  Covers the small movements that answer an action: a burst centred on what was pressed and cleared after, one for a star lit but not for one put out, and none under reduced motion.
+
+- `tests/motion/screen-transition.dom.test.tsx`
+  Covers which screens fade and which come in from the right.
 
 - `tests/dashboard/journal.dom.test.tsx`
   Covers the journal's week: open on today, days ahead shut, dots on written days, and highlights named.

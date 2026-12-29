@@ -26,6 +26,7 @@ import { DashboardQuote } from "@/components/dashboard/DashboardQuote";
 import { DayRing } from "@/components/dashboard/DayRing";
 import { TodayTasks } from "@/components/dashboard/TodayTasks";
 import { TodayTracking } from "@/components/dashboard/TodayTracking";
+import { clearRememberedQueries } from "@/hooks/use-cached-query";
 import { ToastProvider } from "@/components/toast/ToastProvider";
 import type { TodayHours } from "@/hooks/use-today-hours";
 
@@ -39,6 +40,7 @@ const today = (over: Partial<TodayHours> = {}): TodayHours => ({
 });
 
 beforeEach(() => {
+  clearRememberedQueries();
   vi.clearAllMocks();
   state.rows = [];
   state.loading = false;

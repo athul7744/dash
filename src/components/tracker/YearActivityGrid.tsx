@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@powersync/react";
+import { useCachedQuery } from "@/hooks/use-cached-query";
 import { AnimatePresence, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMounted } from "@/hooks/use-mounted";
@@ -44,6 +44,8 @@ const CELL_SIZE_STEP_WIDTH = 56;
 const YEAR_VIEW_SHELL_CLASS = "w-full";
 /** Below this the framed grid stretches to the page's width instead of capping. */
 const FULL_WIDTH_BREAKPOINT = 768;
+/** Longer than the view takes to come in. */
+const REST_MS = 450;
 /** iOS draws nothing at all on a canvas past 16.7 million pixels. */
 const MAX_CANVAS_PIXELS = 16_000_000;
 
@@ -164,11 +166,11 @@ export function YearActivityGrid({ year, onDayClick, headerLeft, optimisticTimeL
   const yearStart = format(startOfYear(new Date(year, 0, 1)), "yyyy-MM-dd'T'00:00:00'+00:00'");
   const yearEnd = format(endOfYear(new Date(year, 0, 1)), "yyyy-MM-dd'T'23:59:59'+00:00'");
 
-  const { data: activityTypes, isLoading: loadingTypes } = useQuery<ActivityType & { id: string }>(
+  const { data: activityTypes, isLoading: loadingTypes } = useCachedQuery<ActivityType & { id: string }>(
     "SELECT * FROM activity_types ORDER BY created_at ASC"
   );
 
-  const { data: logs, isLoading: loadingLogs } = useQuery<TimeLog & { id: string }>(
+  const { data: logs, isLoading: loadingLogs } = useCachedQuery<TimeLog & { id: string }>(
     `SELECT activity_name, start_timestamp FROM time_logs
      WHERE start_timestamp >= ? AND start_timestamp <= ?
      ORDER BY start_timestamp ASC`,
@@ -549,10 +551,21 @@ function ActivityCanvas({ framed, allDays, cellMap, highlightPins, onPinSelect, 
     return { start: Math.floor(-top / cellStride) - 2, end: Math.ceil((window.innerHeight - top) / cellStride) + 2 };
   }, [cellStride]);
 
-  // Redraw immediately when data/dimensions change (filter is animated below).
+  // The whole year holds up the screen for a tenth of a second on a phone. So: what is
+  // on screen now, and all of it once the view has come in. Not a few rows a frame:
+  // each change to a canvas this tall sends all of it to the screen again.
+  const restRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const drawAll = useCallback(() => {
+    clearTimeout(restRef.current);
+    drawCanvas(getVisibleRange());
+    restRef.current = setTimeout(() => drawCanvas(), REST_MS);
+  }, [drawCanvas, getVisibleRange]);
+
+  // Redraw when data/dimensions change (filter is animated below).
   useEffect(() => {
-    drawCanvas();
-  }, [drawCanvas]);
+    drawAll();
+    return () => clearTimeout(restRef.current);
+  }, [drawAll]);
 
   // Animate the filter change: ease `progress` 0→1 over one short rAF loop,
   // redrawing the canvas each frame. One loop over the whole grid is far cheaper
@@ -568,7 +581,8 @@ function ActivityCanvas({ framed, allDays, cellMap, highlightPins, onPinSelect, 
     if (fromF === activeFilter || reduceMotion) {
       fromFilterRef.current = activeFilter;
       filterProgressRef.current = 1;
-      drawCanvas();
+      // Else the effect above has it.
+      if (fromF !== activeFilter) drawAll();
       return;
     }
     fromFilterRef.current = fromF;
@@ -589,14 +603,14 @@ function ActivityCanvas({ framed, allDays, cellMap, highlightPins, onPinSelect, 
         filterProgressRef.current = 1;
         fromFilterRef.current = activeFilter;
         filterRafRef.current = null;
-        drawCanvas(); // full redraw settles the off-screen rows too
+        drawAll(); // full redraw settles the off-screen rows too
       }
     };
     filterRafRef.current = requestAnimationFrame(tick);
     return () => {
       if (filterRafRef.current) cancelAnimationFrame(filterRafRef.current);
     };
-  }, [activeFilter, reduceMotion, drawCanvas, getVisibleRange]);
+  }, [activeFilter, reduceMotion, drawCanvas, drawAll, getVisibleRange]);
 
   // Redraw on hover change without triggering React state churn
   const scheduleHoverRedraw = useCallback(() => {
@@ -604,9 +618,9 @@ function ActivityCanvas({ framed, allDays, cellMap, highlightPins, onPinSelect, 
     needsRedrawRef.current = true;
     requestAnimationFrame(() => {
       needsRedrawRef.current = false;
-      drawCanvas();
+      drawAll();
     });
-  }, [drawCanvas]);
+  }, [drawAll]);
 
   // Hit detection on canvas (coords relative to canvas, not container)
   const getCell = useCallback((e: React.MouseEvent) => {
@@ -678,6 +692,8 @@ function ActivityCanvas({ framed, allDays, cellMap, highlightPins, onPinSelect, 
   }, [allDays, getCell, onDaySelect, scheduleHoverRedraw]);
 
   const selectedDateKey = selectedDay ? format(selectedDay, "yyyy-MM-dd") : null;
+  // Every other hour where two digits would touch the next two.
+  const hourStep = cellStride < 18 ? 2 : 1;
   /** What the pinned hours and days sit on, to hide the cells passing under them. */
   const surface = framed ? "bg-card" : "bg-background";
 
@@ -704,8 +720,8 @@ function ActivityCanvas({ framed, allDays, cellMap, highlightPins, onPinSelect, 
                     className={cn("sticky top-0 z-20 p-0 text-left font-medium text-muted-foreground tabular-nums", surface)}
                     style={{ width: cellStride, height: HEADER_HEIGHT }}
                   >
-                    {/* Out of the flow: two digits are wider than an hour's column. */}
-                    {h % 6 === 0 ? <span className="absolute top-1 left-0">{h}</span> : null}
+                    {/* Out of the flow and centred on the column, which can be narrower than two digits. */}
+                    {h % hourStep === 0 ? <span className="absolute top-1.5 -translate-x-1/2" style={{ left: cellSize / 2 }}>{h}</span> : null}
                   </th>
                 ))}
               </tr>
@@ -724,9 +740,10 @@ function ActivityCanvas({ framed, allDays, cellMap, highlightPins, onPinSelect, 
                         isFirstOfMonth ? "z-20 font-bold text-foreground" : "z-10 text-muted-foreground",
                         isSelected && "font-bold text-foreground"
                       )}
-                      style={isFirstOfMonth ? { top: HEADER_HEIGHT, left: frameInset, width: labelColWidth } : { left: frameInset, width: labelColWidth }}
+                      // Never taller than its row, which would push the days off the cells beside them.
+                      style={{ left: frameInset, width: labelColWidth, lineHeight: `${Math.min(12, cellStride)}px`, ...(isFirstOfMonth && { top: HEADER_HEIGHT }) }}
                     >
-                      {isFirstOfMonth ? MONTH_NAMES[getMonth(day)] : isSelected || day.getDate() % 5 === 0 ? day.getDate() : null}
+                      {isFirstOfMonth ? MONTH_NAMES[getMonth(day)] : day.getDate()}
                     </td>
                     <td colSpan={24} className="p-0 h-0" />
                   </tr>

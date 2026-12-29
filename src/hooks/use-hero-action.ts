@@ -1,11 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useQuery } from "@powersync/react";
-import { subDays } from "date-fns";
+import { useCachedQuery } from "@/hooks/use-cached-query";
+import { startOfHour, subDays } from "date-fns";
 
 import { useCurrentUserId } from "@/hooks/use-current-user-id";
-import { useNotePage } from "@/hooks/use-notes";
 import { journalDayKey } from "@/hooks/use-journal";
 import { chooseHeroAction, type HeroActionKind } from "@/lib/dashboard/hero-action";
 import { systemPageId } from "@/lib/notes/system-pages";
@@ -31,7 +30,7 @@ export function useHeroAction(): {
   const yesterdayKey = useMemo(() => localDateKey(subDays(now, 1)), [now]);
 
   // Pending top-level tasks, most-relevant first.
-  const { data: pending = [], isLoading: tasksLoading } = useQuery<TaskRow>(
+  const { data: pending = [], isLoading: tasksLoading } = useCachedQuery<TaskRow>(
     `SELECT * FROM tasks
      WHERE state = 'pending' AND parent_id IS NULL
      ORDER BY CASE WHEN due_date IS NULL OR due_date = '' THEN 1 ELSE 0 END,
@@ -40,19 +39,21 @@ export function useHeroAction(): {
   );
 
   // Any tracking in the last 2 hours (UTC-naive window matching the write format).
-  const recentArgs = useMemo(() => recentNaiveWindow(now), [now]);
-  const { data: recentLogs = [], isLoading: logsLoading } = useQuery<{ n: number }>(
+  // Hours are logged on the hour, so from the hour before this one says the same, and
+  // coming back to Dash asks what it asked before.
+  const recentArgs = useMemo(() => recentNaiveWindow(startOfHour(now), 1), [now]);
+  const { data: recentLogs = [], isLoading: logsLoading } = useCachedQuery<{ n: number }>(
     `SELECT COUNT(*) AS n FROM time_logs WHERE start_timestamp >= ? AND start_timestamp <= ?`,
     recentArgs,
   );
 
   const localKey = localDateKey(now);
-  const { data: ratingRows = [], isLoading: ratingLoading } = useQuery<{ id: string }>(
+  const { data: ratingRows = [], isLoading: ratingLoading } = useCachedQuery<{ id: string }>(
     `SELECT id FROM daily_ratings WHERE rating_date = ? LIMIT 1`,
     [localKey],
   );
 
-  const { data: yesterdayRatingRows = [], isLoading: yesterdayRatingLoading } = useQuery<{ id: string }>(
+  const { data: yesterdayRatingRows = [], isLoading: yesterdayRatingLoading } = useCachedQuery<{ id: string }>(
     `SELECT id FROM daily_ratings WHERE rating_date = ? LIMIT 1`,
     [yesterdayKey],
   );
@@ -60,7 +61,11 @@ export function useHeroAction(): {
   // Today's journal system page (exists once the user has written today).
   const userId = useCurrentUserId();
   const journalPageId = userId ? systemPageId(userId, "journal", journalDayKey(now)) : null;
-  const { page: journalPage, isLoading: journalLoading } = useNotePage(journalPageId);
+  const { data: journalPages, isLoading: journalLoading } = useCachedQuery<{ id: string }>(
+    "SELECT id FROM pages WHERE id = ? AND deleted_at IS NULL LIMIT 1",
+    [journalPageId ?? ""],
+  );
+  const journalWritten = journalPages.length > 0;
 
   // Only "ready" once every signal has settled, so the hero can stay empty until
   // the real action is known instead of flashing a default (e.g. mood) first.
@@ -91,9 +96,9 @@ export function useHeroAction(): {
       moodRatedYesterday: yesterdayRatingRows.length > 0,
       // Assume written until the user id resolves, so we never wrongly nudge the
       // journal on first paint.
-      journalWrittenToday: userId === null ? true : journalPage !== null,
+      journalWrittenToday: userId === null ? true : journalWritten,
     });
 
     return { kind, topTask: pending[0] ?? null, yesterdayKey, ready };
-  }, [now, pending, recentLogs, ratingRows, yesterdayRatingRows, yesterdayKey, userId, journalPage, ready]);
+  }, [now, pending, recentLogs, ratingRows, yesterdayRatingRows, yesterdayKey, userId, journalWritten, ready]);
 }

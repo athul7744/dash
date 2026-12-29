@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@powersync/react";
+import { useCachedQuery } from "@/hooks/use-cached-query";
 import { AnimatePresence } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMounted } from "@/hooks/use-mounted";
@@ -106,20 +106,20 @@ export function YearRatingGrid({ year, onDayClick, headerLeft, moods, optimistic
   const yearStart = format(startOfYear(new Date(year, 0, 1)), "yyyy-MM-dd");
   const yearEnd = format(endOfYear(new Date(year, 0, 1)), "yyyy-MM-dd");
 
-  const { data: ratings, isLoading } = useQuery<DailyRating & { id: string }>(
+  const { data: ratings, isLoading } = useCachedQuery<DailyRating & { id: string }>(
     "SELECT rating_date, score FROM daily_ratings WHERE rating_date >= ? AND rating_date <= ?",
     [yearStart, yearEnd]
   );
 
   // Activity data for day popover breakdown
-  const { data: logs } = useQuery<TimeLog & { id: string }>(
+  const { data: logs } = useCachedQuery<TimeLog & { id: string }>(
     `SELECT activity_name, start_timestamp FROM time_logs
      WHERE start_timestamp >= ? AND start_timestamp <= ?
      ORDER BY start_timestamp ASC`,
     [`${yearStart}T00:00:00+00:00`, `${yearEnd}T23:59:59+00:00`]
   );
 
-  const { data: activityTypes } = useQuery<ActivityType & { id: string }>(
+  const { data: activityTypes } = useCachedQuery<ActivityType & { id: string }>(
     "SELECT name, color FROM activity_types"
   );
 

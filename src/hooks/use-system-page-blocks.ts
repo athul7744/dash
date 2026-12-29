@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo } from "react";
-import { useQuery } from "@powersync/react";
 
 import { useCachedQuery } from "@/hooks/use-cached-query";
 
@@ -77,7 +76,7 @@ export function useSystemPageBlocksPaged<T>(
   const listArgs = pageId ? [pageId, blockType, ...whereArgs, opts.limit] : [];
   const { data, isLoading } = useCachedQuery<SystemPageBlockRow>(listQuery, listArgs);
 
-  const { data: countRows = [] } = useQuery<{ c: number }>(
+  const { data: countRows = [] } = useCachedQuery<{ c: number }>(
     pageId ? `SELECT COUNT(*) AS c FROM blocks WHERE page_id = ? AND type = ? AND deleted_at IS NULL${filter}` : COUNT_EMPTY,
     pageId ? [pageId, blockType, ...whereArgs] : [],
   );

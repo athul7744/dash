@@ -236,15 +236,15 @@ export function useSubjectLabels(subjects: { id: string; kind: RefKind }[]): Map
   }, [subjects]);
   const blockIds = useMemo(() => blockEntries.map(([id]) => id), [blockEntries]);
 
-  const { data: notes = [] } = useQuery<{ id: string; title: string | null }>(
+  const { data: notes = [] } = useCachedQuery<{ id: string; title: string | null }>(
     noteIds.length ? `SELECT id, title FROM pages WHERE id IN (${inClause(noteIds)})` : "SELECT NULL AS id, NULL AS title WHERE 1 = 0",
     noteIds,
   );
-  const { data: tasks = [] } = useQuery<{ id: string; title: string | null }>(
+  const { data: tasks = [] } = useCachedQuery<{ id: string; title: string | null }>(
     taskIds.length ? `SELECT id, title FROM tasks WHERE id IN (${inClause(taskIds)})` : "SELECT NULL AS id, NULL AS title WHERE 1 = 0",
     taskIds,
   );
-  const { data: blocks = [] } = useQuery<{ id: string; content: string | null }>(
+  const { data: blocks = [] } = useCachedQuery<{ id: string; content: string | null }>(
     blockIds.length ? `SELECT id, content FROM blocks WHERE id IN (${inClause(blockIds)})` : "SELECT NULL AS id, NULL AS content WHERE 1 = 0",
     blockIds,
   );

@@ -341,6 +341,49 @@ body[data-display-font="bricolage"] {
 ::view-transition-old(root) { display: none; }
 ::view-transition-new(root) { animation: none; }
 
+/* One screen for the next (`ScreenTransition`). Old and new are never both solid. */
+@keyframes screenOut {
+  to { opacity: 0; transform: translateX(var(--screen-shift, 0)); }
+}
+@keyframes screenIn {
+  from { opacity: 0; transform: translateX(var(--screen-shift, 0)); }
+}
+::view-transition-old(.screen),
+::view-transition-old(.screen-inside) {
+  animation: screenOut var(--motion-duration-fast) var(--motion-ease-exit) both;
+}
+::view-transition-new(.screen),
+::view-transition-new(.screen-inside) {
+  animation: screenIn var(--motion-duration-base) var(--motion-ease-standard) 50ms both;
+}
+::view-transition-old(.screen-inside),
+::view-transition-new(.screen-inside) { --screen-shift: 28px; }
+
+/* What both screens have (`SharedPart`): the browser's own cross-fade and move. On top,
+   as a screen that has just come is stacked last, and one with a background of its own
+   (Tasks, Tracker, Notes) would fade in over the bar and the button. */
+::view-transition-group(.shared-part) { z-index: 1; }
+::view-transition-group(.shared-part),
+::view-transition-old(.shared-part),
+::view-transition-new(.shared-part) {
+  animation-duration: var(--motion-duration-base);
+  animation-timing-function: var(--motion-ease-standard);
+}
+/* These two change width; both pictures fill the shape between. */
+::view-transition-old(app-pill-bar), ::view-transition-new(app-pill-bar),
+::view-transition-old(app-pill-header), ::view-transition-new(app-pill-header),
+::view-transition-old(main-button), ::view-transition-new(main-button) { height: 100%; }
+
+/* A tap during a transition goes to the page, not to its picture. */
+::view-transition { pointer-events: none; }
+
+/* What takes another's place in a row: a tracker tab, a week. `--slide-from` is 1
+   for the right, -1 for the left. */
+@keyframes slideInSide {
+  from { opacity: 0; transform: translateX(calc(var(--slide-from, 1) * 24px)); }
+}
+.slide-in-side { animation: slideInSide var(--motion-duration-base) var(--motion-ease-standard) backwards; }
+
 @keyframes daySlideOut {
   to { opacity: 0; transform: translateX(var(--day-shift)); }
 }
@@ -366,10 +409,9 @@ body[data-display-font="bricolage"] {
 ::view-transition-new(.day-prev) { --day-shift: -24px; }
 
 @media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(.day-prev),
-  ::view-transition-new(.day-prev),
-  ::view-transition-old(.day-next),
-  ::view-transition-new(.day-next) { animation: none; }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none !important; }
 }
 
 /* Fade-slide in for task cards and subtasks */
@@ -444,8 +486,8 @@ body[data-display-font="bricolage"] {
                           staggered wave (long scroll lists). Bones inside stay static.
    Reduced motion is handled by the global block below — both fall to static. */
 @keyframes skeletonSweep {
-  from { background-position: 130% 0; }
-  to { background-position: -30% 0; }
+  from { transform: translateX(-71%); }
+  to { transform: translateX(16%); }
 }
 @keyframes skeletonBreathe {
   0%, 100% { opacity: 0.45; }
@@ -456,9 +498,17 @@ body[data-display-font="bricolage"] {
    stays overridable — this rule is unlayered and would otherwise beat them. */
 .skeleton {
   background-color: var(--muted);
+  /* Clips the band, and is what it is placed against. */
+  contain: paint;
+}
+/* Moved by transform: a moving background repaints the page on every frame, for
+   bones scrolled out of sight too. */
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 220%;
   background-image: linear-gradient(100deg, transparent 30%, var(--skeleton-sheen) 50%, transparent 70%);
-  background-size: 220% 100%;
-  background-repeat: no-repeat;
   animation: skeletonSweep 1.7s var(--motion-ease-standard) infinite;
 }
 
@@ -476,9 +526,8 @@ body[data-display-font="bricolage"] {
 /* Bones nested inside a wave card don't shimmer — the parent carries the
    motion. A bone that is itself a direct wave child still breathes via the
    rule above. */
-.skeleton-wave > * .skeleton {
-  background-image: none;
-  animation: none;
+.skeleton-wave > * .skeleton::after {
+  content: none;
 }
 
 /* Dash's ring while the day loads: a light going round the band. The band's edges
@@ -493,9 +542,22 @@ body[data-display-font="bricolage"] {
   to { transform: rotate(1turn); }
 }
 
-/* Skeleton→content handoff: content settles in when it replaces the skeleton. */
+/* Content settles in when it replaces the skeleton. Also the only motion on the way
+   back: React shows a page reached by the back button at once. */
 .skeleton-settle-in {
-  animation: fadeSlideIn var(--motion-duration-slow) var(--motion-ease-standard) both;
+  animation: settleIn var(--motion-duration-slow) var(--motion-ease-standard) backwards;
+}
+/* No fade: the change of screen has one, and two make the content go dark between. */
+@keyframes settleIn {
+  from { transform: translateY(8px); }
+}
+
+/* Bones that stay hidden through a short wait, so they don't flash. */
+.skeleton-late {
+  animation: lateIn var(--motion-duration-base) var(--motion-ease-standard) 400ms backwards;
+}
+@keyframes lateIn {
+  from { opacity: 0; }
 }
 
 /* Smooth all property transitions by default on interactive elements */
@@ -536,6 +598,37 @@ body[data-display-font="bricolage"] {
 .note-ref-token {
   font-weight: 550;
 }
+
+/* A title just ticked: a pen stroke through the words, one line after another. Inline,
+   so the stroke follows the lines and not the box. `line-through` takes over after. */
+.just-done .ProseMirror p {
+  display: inline;
+  background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 100% 1.5px;
+  animation: strikeThrough 0.4s var(--motion-ease-standard) 0.12s backwards;
+}
+@keyframes strikeThrough {
+  from { background-size: 0% 1.5px; }
+}
+
+/* What an icon does as it arrives with its news. */
+@keyframes iconPop {
+  from { scale: 0.3; rotate: -25deg; }
+  55% { scale: 1.3; rotate: 8deg; }
+}
+@keyframes iconToss {
+  0%, 100% { rotate: 0deg; translate: 0 0; }
+  30% { rotate: -20deg; translate: 0 -4px; }
+  60% { rotate: 14deg; translate: 0 0; }
+  80% { rotate: -6deg; }
+}
+@keyframes iconShake {
+  0%, 100% { translate: 0 0; }
+  20%, 60% { translate: -3px 0; }
+  40%, 80% { translate: 3px 0; }
+}
+.icon-pop { animation: iconPop 0.45s ease-out 0.1s backwards; }
+.icon-toss { animation: iconToss 0.55s ease-out 0.1s; }
+.icon-shake { animation: iconShake 0.4s ease-in-out 0.1s; }
 
 /* RefField (card link inputs): empty-state placeholder via a node decoration. */
 .ref-field .ProseMirror .is-empty::before,
@@ -1160,10 +1253,12 @@ body[data-display-font="bricolage"] {
 .note-task-text {
   flex: 1 1 auto;
   min-width: 0;
+  text-decoration: line-through transparent;
+  transition: color 0.3s ease, text-decoration-color 0.3s ease;
 }
 .note-task-line.is-checked .note-task-text {
   color: var(--color-muted-foreground);
-  text-decoration: line-through;
+  text-decoration-color: currentColor;
 }
 /* Sticky section headings: stick the heading element itself (not the block
    wrapper, which spans the whole section incl. children) so only the heading

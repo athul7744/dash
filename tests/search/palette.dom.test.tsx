@@ -21,6 +21,9 @@ vi.mock("@/hooks/use-notes", () => ({ useAllNotePagesWithPreview: () => ({ pages
 vi.mock("@/hooks/use-bookmarks", () => ({ useBookmarks: () => ({ bookmarks: [] }) }));
 vi.mock("@/hooks/use-quotes", () => ({ useQuotes: () => ({ quotes: [] }) }));
 vi.mock("@/hooks/use-events", () => ({ useEvents: () => ({ events: [] }) }));
+vi.mock("@/hooks/use-journal", () => ({
+  useJournalEntries: (enabled: boolean) => (enabled ? [{ id: "j1", dateKey: "2025-03-04", label: "Tue, Mar 4, 2025", text: "Planted the lemon tree" }] : []),
+}));
 vi.mock("@/components/notes/page/ui", () => ({ PageIcon: () => null }));
 vi.mock("@/components/notes/page/useNotesPageDerivedState", () => ({
   useNotesPageDerivedState: ({ pageSearchQuery }: { pageSearchQuery: string }) => ({
@@ -97,6 +100,27 @@ describe("the search screen", () => {
     type("bank");
     fireEvent.click(screen.getByRole("option", { name: /Call the bank/ }));
     expect(screen.getByTestId("popup").textContent).toBe("t2");
+  });
+
+  it("finds a journal entry by its words, and opens its day", () => {
+    type("lemon");
+    expect(options()).toEqual(["Tue, Mar 4, 2025Planted the lemon tree"]);
+    type("");
+    fireEvent.click(pill("Journal"));
+    fireEvent.click(screen.getByRole("option", { name: /lemon/ }));
+    expect(mocks.push).toHaveBeenCalledWith("/day/2025-03-04");
+  });
+
+  it("shows a journal entry the index found", async () => {
+    vi.useFakeTimers();
+    mocks.ready = true;
+    mocks.search.mockResolvedValue([{ kind: "day", id: "j2", title: "Wed, Mar 5, 2025", snippet: "Watered it", dateKey: "2025-03-05" }]);
+    type("water");
+    await act(async () => vi.advanceTimersByTimeAsync(200));
+    vi.useRealTimers();
+    fireEvent.click(screen.getByRole("option", { name: /Watered it/ }));
+    expect(mocks.push).toHaveBeenCalledWith("/day/2025-03-05");
+    mocks.search.mockResolvedValue([]);
   });
 
   it("says so when nothing matches", () => {

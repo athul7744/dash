@@ -9,6 +9,7 @@
 
 import { db } from "@/lib/powersync/db";
 import type { RefKind } from "@/lib/links/tokens";
+import { dayLabelFromPageTitle } from "@/lib/notes/system-pages";
 import { isSearchIndexReady } from "./search-index";
 import {
   buildMatch,
@@ -24,7 +25,14 @@ import {
 export { toMatchQuery } from "./match-query";
 
 // Marked with HL_START/HL_END sentinels around matches; render via toHighlightSegments.
-export type SearchHit = { kind: RefKind; id: string; title: string; snippet?: string };
+export type SearchHit = {
+  kind: RefKind;
+  id: string;
+  title: string;
+  snippet?: string;
+  /** A `day`'s own date, `yyyy-MM-dd`. */
+  dateKey?: string;
+};
 
 export type SearchOptions = {
   kinds?: RefKind[];
@@ -58,6 +66,22 @@ function capPerKind(hits: SearchHit[], perKind: number): SearchHit[] {
     out.push(h);
   }
   return out;
+}
+
+/** Names each day by its date, which the index leaves out. */
+async function nameDays(hits: SearchHit[]): Promise<SearchHit[]> {
+  const ids = hits.filter((h) => h.kind === "day").map((h) => h.id);
+  if (!ids.length) return hits;
+  const rows = await db.getAll<{ id: string; title: string | null; key: string | null }>(
+    `SELECT id, title, json_extract(properties, '$.key') AS key FROM pages WHERE id IN (${ids.map(() => "?").join(",")})`,
+    ids,
+  );
+  const pages = new Map(rows.map((r) => [r.id, r]));
+  return hits.flatMap((hit) => {
+    if (hit.kind !== "day") return [hit];
+    const page = pages.get(hit.id);
+    return page?.key ? [{ ...hit, title: dayLabelFromPageTitle(page.title), dateKey: page.key }] : [];
+  });
 }
 
 type Row = { kind: RefKind; id: string; title: string; body_snip: string };
@@ -97,8 +121,8 @@ export async function searchEntities(query: string, opts: SearchOptions = {}): P
        LIMIT ?`,
       [like, like, like, ...kindFilter.params, ...exclude.params, limit],
     );
-    const hits = rows.map((r) => ({ kind: r.kind, id: r.id, title: markLike(r.title, term), snippet: undefined }));
-    return opts.perKind ? capPerKind(hits, opts.perKind) : hits;
+    const hits: SearchHit[] = rows.map((r) => ({ kind: r.kind, id: r.id, title: markLike(r.title, term), snippet: undefined }));
+    return nameDays(opts.perKind ? capPerKind(hits, opts.perKind) : hits);
   }
 
   const match = buildMatch(parsed);
@@ -130,7 +154,7 @@ export async function searchEntities(query: string, opts: SearchOptions = {}): P
     hits = await fuzzyFallback(parsed, kindFilter, exclude, limit);
   }
 
-  return opts.perKind ? capPerKind(hits, opts.perKind) : hits;
+  return nameDays(opts.perKind ? capPerKind(hits, opts.perKind) : hits);
 }
 
 /** Intersect caller kinds with parsed `kind:` kinds (either may be empty = no restriction). */

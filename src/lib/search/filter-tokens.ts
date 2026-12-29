@@ -12,6 +12,7 @@ const KIND_ALIASES: Record<string, string> = {
   bookmark: "bookmark", bookmarks: "bookmark", link: "bookmark", links: "bookmark",
   quote: "quote", quotes: "quote",
   event: "event", events: "event",
+  day: "day", days: "day", journal: "day", journals: "day",
 };
 
 /** A `kind:`/`type:`/`k:` token being typed at the very end (partial, uncommitted). */

@@ -14,7 +14,7 @@ import {
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery } from "@powersync/react";
-import { CalendarDays, ChevronDown, ChevronUp, Flag, Network, Plus, Tags, Trash2, X, Zap, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronUp, Flag, Network, NotebookPen, Plus, Tags, Trash2, X, Zap, type LucideIcon } from "lucide-react";
 
 import { useSearchIndexReady } from "@/hooks/use-search-index";
 import { formatDateLabel, parseDayQuery } from "@/lib/notes/date-tokens";
@@ -46,6 +46,7 @@ import { useAllNotePagesWithPreview } from "@/hooks/use-notes";
 import { useBookmarks } from "@/hooks/use-bookmarks";
 import { useQuotes } from "@/hooks/use-quotes";
 import { useEvents } from "@/hooks/use-events";
+import { useJournalEntries } from "@/hooks/use-journal";
 import type { Task } from "@/lib/powersync/AppSchema";
 import { APPS, getApp } from "@/lib/shared/apps";
 import { stripRefs } from "@/lib/links/tokens";
@@ -64,6 +65,7 @@ const KIND_OPTIONS = [
   { kind: "bookmark", appId: "bookmarks", label: "Bookmarks" },
   { kind: "quote", appId: "quotes", label: "Quotes" },
   { kind: "event", appId: "events", label: "Events" },
+  { kind: "day", appId: "journal", label: "Journal" },
 ] as const;
 
 /** The places that are not apps, as "Go to" rows. */
@@ -97,7 +99,7 @@ export const useCommandPalette = () => useContext(CommandContext);
 
 /**
  * Mounts the command palette once, app-wide, and registers ⌘/Ctrl+K. Searches
- * all five entities and runs navigation / create / capture commands. Modeled on
+ * all five entities and the journal, and runs navigation / create / capture commands. Modeled on
  * CaptureProvider; must live under it (uses useCapture) inside PowerSyncProvider.
  */
 export function CommandPaletteProvider({ children }: { children: React.ReactNode }) {
@@ -295,7 +297,7 @@ function Highlight({ text }: { text: string }) {
 }
 
 function AppTile({ appId, icon }: { appId: string; icon?: LucideIcon }) {
-  return <EntityTile app={appId} icon={icon ?? getApp(appId).icon} size={38} className="rounded-[11px]" />;
+  return <EntityTile app={appId} icon={icon ?? (appId === "journal" ? NotebookPen : getApp(appId).icon)} size={38} className="rounded-[11px]" />;
 }
 
 /**
@@ -537,6 +539,12 @@ function CommandPaletteResults({
   const quoteHits = resultsFor("quote", quotes, (qt) => `${qt.text} ${qt.author}`);
   const eventHits = resultsFor("event", events, (e) => e.title ?? "");
 
+  // Loaded here only to browse, or before the index is built; a ranked hit has all a row shows.
+  const journalEntries = useJournalEntries(wants("day") && !activeTagId && (kindOnly || (!useFts && terms.length > 0)));
+  const journal = useFts
+    ? hits.flatMap((h) => (h.kind === "day" && h.dateKey ? [{ id: h.id, dateKey: h.dateKey, label: h.title, text: h.snippet ?? "" }] : []))
+    : resultsFor("day", journalEntries, (entry) => `${entry.label} ${entry.text}`);
+
   // "Show all N in <App>" / "Show less" toggle, shown when a kind overflows the cap.
   const overflowRow = (kind: string, total: number) =>
     total > MAX_RESULTS ? (
@@ -565,7 +573,8 @@ function CommandPaletteResults({
     notes.length === 0 &&
     bookmarkHits.length === 0 &&
     quoteHits.length === 0 &&
-    eventHits.length === 0;
+    eventHits.length === 0 &&
+    journal.length === 0;
 
   return (
     <div ref={rowsRef}>
@@ -804,6 +813,23 @@ function CommandPaletteResults({
             />
           ))}
           {overflowRow("event", eventHits.length)}
+        </CommandGroup>
+      ) : null}
+
+      {journal.length > 0 ? (
+        <CommandGroup heading="Journal">
+          {journal.slice(0, capFor("day", journal)).map((entry) => (
+            <Row
+              key={entry.id}
+              app="journal"
+              value={`day:${entry.id}`}
+              onSelect={() => onNavigate(`/day/${entry.dateKey}`)}
+              tile={<AppTile appId="journal" />}
+              title={entry.label}
+              detail={entry.text ? <Highlight text={entry.text} /> : null}
+            />
+          ))}
+          {overflowRow("day", journal.length)}
         </CommandGroup>
       ) : null}
     </div>

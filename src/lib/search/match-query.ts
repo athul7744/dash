@@ -24,6 +24,7 @@ const KIND_ALIASES: Record<string, RefKind> = {
   bookmark: "bookmark", bookmarks: "bookmark", link: "bookmark", links: "bookmark",
   quote: "quote", quotes: "quote",
   event: "event", events: "event",
+  day: "day", days: "day", journal: "day", journals: "day",
 };
 
 export type ParsedQuery = { kinds: RefKind[]; phrases: string[]; terms: string[] };

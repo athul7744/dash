@@ -5,11 +5,10 @@
  * bookmarks, quotes, and events against a query and returns a flat, capped,
  * ordered list.
  *
- * Days are the exception: they aren't searched but *recognised*. A query that
- * reads as a date offers that day, whether or not anything has been written on
- * it — the day exists regardless, and linking one is how Tracker joins the
- * graph. Days are deliberately absent from the search index (365 mostly-empty
- * pages a year would swamp it), so this is computed, not queried.
+ * Days are also *recognised*. A query that reads as a date offers that day,
+ * whether or not anything has been written on it — the day exists regardless, and
+ * linking one is how Tracker joins the graph. The search index only has days with
+ * a journal, by what it says and not by date, so this is computed, not queried.
  *
  * When the FTS5 index is ready it runs a ranked, full-text query (finds text
  * inside note bodies, not just titles). Until then — or if FTS5 is unavailable —
@@ -149,7 +148,8 @@ export function useEntitySearch(query: string, excludeId?: string | null): Entit
             kind: h.kind,
             id: h.id,
             label: stripHighlight(h.title),
-            sublabel: h.snippet ? stripHighlight(h.snippet) : undefined,
+            // A day's second line is its date: inserting one reads it back.
+            sublabel: h.dateKey ?? (h.snippet ? stripHighlight(h.snippet) : undefined),
           })),
         );
       }
@@ -163,5 +163,5 @@ export function useEntitySearch(query: string, excludeId?: string | null): Entit
   // Ready + typing → ranked FTS. Empty query or not-yet-built → the fallback
   // list. A recognised day leads either, since it's the most literal match there is.
   const results = ready && q ? ftsResults : fallback;
-  return useMemo(() => [...dayHits, ...results], [dayHits, results]);
+  return useMemo(() => [...dayHits, ...results.filter((r) => r.id !== dayHits[0]?.id)], [dayHits, results]);
 }

@@ -45,6 +45,14 @@ export function deriveNotePage(page: { id: string; title: string | null }, block
   };
 }
 
+/**
+ * A day's journal. Its date is left out of the index, or "mon" would find every
+ * Monday; `searchEntities` puts it back as the title. No text, no row.
+ */
+export function deriveJournalPage(page: { id: string }, blockContents: Array<string | null>): SearchDoc {
+  return { kind: "day", id: page.id, title: "", body: join(blockContents.map((c) => stripRefs(extractNoteText(c)))), aux: "" };
+}
+
 export function deriveBlockEntity(kind: BlockEntityKind, row: { id: string; content: string | null }, tagNames = ""): SearchDoc {
   switch (kind) {
     case "bookmark": {

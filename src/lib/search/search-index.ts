@@ -4,7 +4,7 @@
  * It is never synced and never a source of truth: `resetLocalDatabase` or a
  * browser eviction wipes it and it rebuilds. Every path tolerates it being empty
  * or missing. One row per navigable entity (note page, task, bookmark, quote,
- * event). A single `db.onChange` reconciler is the sole maintainer — no per-write
+ * event, day with a journal). A single `db.onChange` reconciler is the sole maintainer — no per-write
  * hooks — so inserts/updates/deletes from local edits *and* remote sync all land.
  *
  * Note pages are special: their body lives in nested ProseMirror JSON across many
@@ -18,6 +18,7 @@ import { yieldToUI } from "@/lib/shared/utils";
 import { logger as log } from "@/lib/shared/logger";
 import {
   deriveBlockEntity,
+  deriveJournalPage,
   deriveNotePage,
   deriveOccurrence,
   deriveTask,
@@ -28,7 +29,7 @@ import {
 
 // Raise it when `derive-text.ts` or the tables change: a stored index with another
 // number is cleared and rebuilt on the next open.
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 const RECONCILE_DEBOUNCE_MS = 750;
 const NOTE_BATCH = 100;
 // Keep the "building" state on screen at least this long so a fast build still
@@ -86,6 +87,9 @@ function enqueue<T>(fn: () => Promise<T>): Promise<T> {
 // --- SQL fragments ---
 
 const NOTE_PAGE_FILTER = "json_extract(properties, '$.kind') IS NULL AND deleted_at IS NULL";
+const JOURNAL_PAGE_FILTER = "json_extract(properties, '$.kind') = 'journal' AND deleted_at IS NULL";
+const PAGE_FILTER = `((${NOTE_PAGE_FILTER}) OR (${JOURNAL_PAGE_FILTER}))`;
+const PAGE_SELECT = "SELECT id, title, json_extract(properties, '$.kind') = 'journal' AS journal FROM pages";
 // Top-level tasks only — subtasks aren't independently navigable and would leave
 // dangling hits in surfaces that list only parent tasks.
 const TASK_FILTER = "state != 'trashed' AND parent_id IS NULL";
@@ -100,7 +104,7 @@ const OCC_JOIN =
 
 type TaskRow = { id: string; title: string | null; link: string | null };
 type BlockRow = { id: string; content: string | null; kind: BlockEntityKind };
-type PageRow = { id: string; title: string | null };
+type PageRow = { id: string; title: string | null; journal: number | null };
 
 /** Space-joined tag names per entity, resolved from entity_tags → tags. Fed into
  * the derive functions so aux is searchable by tag name. */
@@ -150,6 +154,7 @@ async function upsertDocs(ctx: Executor, docs: SearchDoc[]): Promise<void> {
   for (const d of docs) {
     // fts5 has no UPSERT — delete the prior row (entity_id is a stored column) then insert.
     await ctx.execute("DELETE FROM search_index WHERE entity_id = ?", [d.id]);
+    if (!d.title && !d.body) continue;
     await ctx.execute(
       "INSERT INTO search_index (kind, entity_id, title, body, aux) VALUES (?, ?, ?, ?, ?)",
       [d.kind, d.id, d.title, d.body, d.aux],
@@ -171,6 +176,7 @@ async function upsertOccurrences(ctx: Executor, docs: OccurrenceDoc[]): Promise<
 async function pruneOrphans(ctx: Executor): Promise<void> {
   await ctx.execute(`DELETE FROM search_index WHERE kind = 'task' AND entity_id NOT IN (SELECT id FROM tasks WHERE ${TASK_FILTER})`);
   await ctx.execute(`DELETE FROM search_index WHERE kind = 'note' AND entity_id NOT IN (SELECT id FROM pages WHERE ${NOTE_PAGE_FILTER})`);
+  await ctx.execute(`DELETE FROM search_index WHERE kind = 'day' AND entity_id NOT IN (SELECT id FROM pages WHERE ${JOURNAL_PAGE_FILTER})`);
   await ctx.execute(`DELETE FROM search_index WHERE kind IN ('bookmark','quote','event') AND entity_id NOT IN (SELECT b.id FROM ${SYS_BLOCK_JOIN})`);
   await ctx.execute(`DELETE FROM occurrence_index WHERE occ_id NOT IN (SELECT b.id FROM ${OCC_JOIN})`);
 }
@@ -181,6 +187,11 @@ async function noteBlockContents(pageId: string): Promise<Array<string | null>> 
     [pageId],
   );
   return rows.map((r) => r.content);
+}
+
+async function derivePage(page: PageRow, tagNames: string): Promise<SearchDoc> {
+  const contents = await noteBlockContents(page.id);
+  return page.journal ? deriveJournalPage(page, contents) : deriveNotePage(page, contents, tagNames);
 }
 
 // --- DDL + probe ---
@@ -278,7 +289,7 @@ async function reconcileNow(): Promise<void> {
     since,
   );
   const pages = await db.getAll<PageRow>(
-    `SELECT id, title FROM pages WHERE ${changed("")} AND ${NOTE_PAGE_FILTER}`,
+    `${PAGE_SELECT} WHERE ${changed("")} AND ${PAGE_FILTER}`,
     since,
   );
   const occ = await db.getAll<{ id: string; content: string | null }>(
@@ -291,7 +302,7 @@ async function reconcileNow(): Promise<void> {
     ...tasks.map((t) => deriveTask(t, tagNames.get(t.id) ?? "")),
     ...blocks.map((b) => deriveBlockEntity(b.kind, b, tagNames.get(b.id) ?? "")),
   ];
-  for (const p of pages) docs.push(deriveNotePage(p, await noteBlockContents(p.id), tagNames.get(p.id) ?? ""));
+  for (const p of pages) docs.push(await derivePage(p, tagNames.get(p.id) ?? ""));
 
   const newW = await maxUpdatedAt();
   await db.writeTransaction(async (tx) => {
@@ -313,7 +324,7 @@ async function backfill(): Promise<void> {
   try {
     const startW = await maxUpdatedAt();
     const { names: tagNames } = await renamedTags();
-    const totalNotes = await count(`SELECT count(*) AS n FROM pages WHERE ${NOTE_PAGE_FILTER}`);
+    const totalNotes = await count(`SELECT count(*) AS n FROM pages WHERE ${PAGE_FILTER}`);
     const totalTasks = await count(`SELECT count(*) AS n FROM tasks WHERE ${TASK_FILTER}`);
     const totalBlocks = await count(`SELECT count(*) AS n FROM ${SYS_BLOCK_JOIN}`);
     const totalOcc = await count(`SELECT count(*) AS n FROM ${OCC_JOIN}`);
@@ -343,13 +354,13 @@ async function backfill(): Promise<void> {
     emit({ done });
     for (;;) {
       const pageRows = await db.getAll<PageRow>(
-        `SELECT id, title FROM pages WHERE ${NOTE_PAGE_FILTER} ORDER BY id LIMIT ? OFFSET ?`,
+        `${PAGE_SELECT} WHERE ${PAGE_FILTER} ORDER BY id LIMIT ? OFFSET ?`,
         [NOTE_BATCH, offset],
       );
       if (pageRows.length === 0) break;
       const pageTags = await tagNamesByEntity(pageRows.map((p) => p.id));
       const docs: SearchDoc[] = [];
-      for (const p of pageRows) docs.push(deriveNotePage(p, await noteBlockContents(p.id), pageTags.get(p.id) ?? ""));
+      for (const p of pageRows) docs.push(await derivePage(p, pageTags.get(p.id) ?? ""));
       await db.writeTransaction((tx) => upsertDocs(tx, docs));
       offset += pageRows.length;
       done += pageRows.length;

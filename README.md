@@ -15,7 +15,7 @@ The data in these pictures is made up.
 
 The home screen opens on today: a ring of its 24 hours, filled in the colors of what you logged, around a greeting for the time of day. Below it are a search field, a row of dots to rate your mood, and one suggestion for what to do next: a key task in the morning, a reminder to log time, the day's journal in the evening. Scroll down and each app has a section of its own: a quote, a bookmark to revisit, today's tasks with quick-add, the hours you logged, and the week's journal.
 
-Search covers everything (⌘K, or Ctrl K, anywhere): every task, note, bookmark, quote, and event, plus every page of the app and quick-create commands. It reads full text, including the words inside your notes, ranks the best matches first, and forgives a small typo. Tap an app's pill to look in that app alone, or type `tag:reading` to gather a tag. It all works offline.
+Search covers everything (⌘K, or Ctrl K, anywhere): every task, note, bookmark, quote, event, and journal entry, plus every page of the app and quick-create commands. It reads full text, including the words inside your notes, ranks the best matches first, and forgives a small typo. Tap an app's pill to look in that app alone, or type `tag:reading` to gather a tag. It all works offline.
 
 <p align="center">
   <img src="docs/screenshots/dash-sections-desktop.webp" width="76%" alt="The dashboard scrolled down to the quote of the day, a bookmark to revisit and today’s tasks, on a desktop">

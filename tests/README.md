@@ -299,7 +299,7 @@ This folder holds the project's Vitest suites and lightweight test helpers.
   Covers a tag rename reaching the index: the items that carry the tag are read again, and no others.
 
 - `tests/search/palette.dom.test.tsx`
-  Covers the search screen: going to every place, a pill browsing one app, the pill and a typed `kind:` token being the same filter, tag completion, tasks opening over the page and notes as their page, capture, and the arrow and Enter keys.
+  Covers the search screen: a journal entry opening its day, going to every place, a pill browsing one app, the pill and a typed `kind:` token being the same filter, tag completion, tasks opening over the page and notes as their page, capture, and the arrow and Enter keys.
 
 ## Current Tags Suites
 
@@ -307,6 +307,9 @@ This folder holds the project's Vitest suites and lightweight test helpers.
   Covers `setEntityTags` and `deleteEntityTags`: rows added and removed to match the new set, stable ids, and the owning row touched once per change so search reads it again.
 
 - `tests/tags/manage-tags.test.ts`
+- `tests/search/journal-search.test.ts`
+  Covers journal entries in the index, on real SQLite: found by their words and not by weekday, named by their date, the `kind:journal` filter, no row for an empty day, and an emptied entry leaving.
+
   Covers renaming, recoloring and deleting a tag on a real SQLite, and `restoreDeletedTag` putting the tag and every link back under the same ids.
 
 - `tests/tags/create-tag.test.ts`

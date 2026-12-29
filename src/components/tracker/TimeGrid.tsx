@@ -39,6 +39,8 @@ interface TimeGridProps {
   brush: string | null;
   /** Fill one hour with an activity, or clear it with null. */
   onPaint: (day: Date, hour: number, existing: GridCell | undefined, activity: string | null) => void;
+  /** Before the first hour of each stroke. */
+  onStroke?: () => void;
   /** Map from "YYYY-MM-DD" → mood value */
   ratings?: Map<string, number>;
   onRate?: (dateStr: string, score: number) => void;
@@ -78,7 +80,7 @@ const hourLabel = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
  *
  * Neighbouring hours of one activity join into a single block, labelled once.
  */
-export function TimeGrid({ days, data, colorMap, brush, onPaint, ratings, onRate, moods }: TimeGridProps) {
+export function TimeGrid({ days, data, colorMap, brush, onPaint, onStroke, ratings, onRate, moods }: TimeGridProps) {
   const isPhone = useMediaQuery("(max-width: 639px)");
   const layout: Layout = days.length === 1 ? "day-halves" : isPhone ? "week-columns" : "day-strips";
 
@@ -115,6 +117,7 @@ export function TimeGrid({ days, data, colorMap, brush, onPaint, ratings, onRate
 
   const bindHours = useHourPainting({
     brush,
+    onStroke,
     activityAt: (day, hour) => data.get(hourCellKey(localDateKey(day), hour))?.activityName,
     onPaint: (day, hour, ink) => {
       const cell = rootRef.current?.querySelector(`[data-day="${localDateKey(day)}"] [data-hour="${hour}"]`);

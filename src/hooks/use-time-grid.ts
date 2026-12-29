@@ -72,6 +72,8 @@ export interface TimeGridModel {
   setCell: (day: Date, hour: number, existing: GridCell | undefined, activity: string | null) => Promise<void>;
   /** Set the day's mood, or clear it by picking the one already set. */
   setRating: (dateKey: string, score: number) => void;
+  /** Set the day's mood to exactly this, or clear it with null. */
+  rateDay: (dateKey: string, score: number | null) => void;
 }
 
 /** A copy of the map with one entry set, or removed with null. */
@@ -82,6 +84,8 @@ function withEntry<T>(prev: Map<string, T>, key: string, entry: T | null): Map<s
   else next.set(key, entry);
   return next;
 }
+
+const NO_DAYS: ReadonlySet<string> = new Set();
 
 export function useTimeGrid(days: Date[]): TimeGridModel {
   const [optimisticTimeLogs, setOptimisticTimeLogs] = useState<Map<string, OptimisticTimeLogChange>>(new Map());
@@ -119,7 +123,7 @@ export function useTimeGrid(days: Date[]): TimeGridModel {
 
   // Cached per week, so stepping back to a week you were just looking at — or
   // returning to the tracker at all — shows it rather than rebuilding it.
-  const { data: logs, isLoading: loadingLogs } = useCachedQuery<TimeLog & { id: string }>(
+  const { data: logs, isLoading: loadingLogs, isStale: staleLogs } = useCachedQuery<TimeLog & { id: string }>(
     `SELECT id, activity_name, start_timestamp, duration_minutes
      FROM time_logs
      WHERE start_timestamp >= ? AND start_timestamp <= ?
@@ -157,7 +161,7 @@ export function useTimeGrid(days: Date[]): TimeGridModel {
     return map;
   }, [dayKeys, gridData, optimisticTimeLogs]);
 
-  const { data: ratingRows } = useCachedQuery<DailyRating & { id: string }>(
+  const { data: ratingRows, isLoading: loadingRatings, isStale: staleRatings } = useCachedQuery<DailyRating & { id: string }>(
     "SELECT * FROM daily_ratings WHERE rating_date >= ? AND rating_date <= ?",
     [localDateKey(days[0]), localDateKey(days[days.length - 1])],
   );
@@ -172,10 +176,11 @@ export function useTimeGrid(days: Date[]): TimeGridModel {
 
   // What has loaded by the time an awaited lookup returns, which may be newer than
   // what the click saw.
-  const loadedRef = useRef(gridData);
+  const loadedRef = useRef<{ cells: GridData; days: ReadonlySet<string> }>({ cells: gridData, days: NO_DAYS });
   useEffect(() => {
-    loadedRef.current = gridData;
-  }, [gridData]);
+    // Until these days' rows are in, the ones held are the last days'.
+    loadedRef.current = { cells: gridData, days: loadingLogs || staleLogs ? NO_DAYS : dayKeys };
+  }, [dayKeys, gridData, loadingLogs, staleLogs]);
 
   const mergedRatingsMap = useMemo(() => {
     const map = new Map(ratingsMap);
@@ -201,7 +206,8 @@ export function useTimeGrid(days: Date[]): TimeGridModel {
     keys: dayKeys,
     grid: gridData,
   });
-  if (logReconcileKey.keys !== dayKeys || logReconcileKey.grid !== gridData) {
+  // Not while these days' rows are still to come: no row yet isn't an empty hour.
+  if (!loadingLogs && !staleLogs && (logReconcileKey.keys !== dayKeys || logReconcileKey.grid !== gridData)) {
     setLogReconcileKey({ keys: dayKeys, grid: gridData });
     setOptimisticTimeLogs((prev) => {
       let didChange = false;
@@ -230,10 +236,7 @@ export function useTimeGrid(days: Date[]): TimeGridModel {
     keys: typeof dayKeys;
     scores: typeof ratingsMap;
   }>({ keys: dayKeys, scores: ratingsMap });
-  if (
-    ratingReconcileKey.keys !== dayKeys ||
-    ratingReconcileKey.scores !== ratingsMap
-  ) {
+  if (!loadingRatings && !staleRatings && (ratingReconcileKey.keys !== dayKeys || ratingReconcileKey.scores !== ratingsMap)) {
     setRatingReconcileKey({ keys: dayKeys, scores: ratingsMap });
     setOptimisticRatings((prev) => {
       let didChange = false;
@@ -268,16 +271,21 @@ export function useTimeGrid(days: Date[]): TimeGridModel {
     return map;
   }, [dayKeys, optimisticRatings]);
 
-  const setRating = useCallback(
-    (dateKey: string, score: number) => {
-      // Picking the score already set clears it — the toggle the grid expects.
-      const nextScore = mergedRatingsMap.get(dateKey) === score ? null : score;
-      // Nothing to stand in for once the row on screen already says it.
-      const shown = nextScore === (ratingsMap.get(dateKey) ?? null);
-      setOptimisticRatings((prev) => withEntry(prev, dateKey, shown ? null : { score: nextScore }));
-      void setDailyRating(dateKey, nextScore);
+  const rateDay = useCallback(
+    (dateKey: string, score: number | null) => {
+      // Nothing to stand in for once the row on screen already says it. A day that
+      // isn't on screen has no row loaded, which says nothing.
+      const shown = !loadingRatings && !staleRatings && dayKeys.has(dateKey) && score === (ratingsMap.get(dateKey) ?? null);
+      setOptimisticRatings((prev) => withEntry(prev, dateKey, shown ? null : { score }));
+      void setDailyRating(dateKey, score);
     },
-    [mergedRatingsMap, ratingsMap],
+    [dayKeys, loadingRatings, ratingsMap, staleRatings],
+  );
+
+  // Picking the score already set clears it — the toggle the grid expects.
+  const setRating = useCallback(
+    (dateKey: string, score: number) => rateDay(dateKey, mergedRatingsMap.get(dateKey) === score ? null : score),
+    [mergedRatingsMap, rateDay],
   );
 
   const setCell = useCallback(
@@ -292,8 +300,9 @@ export function useTimeGrid(days: Date[]): TimeGridModel {
       requestedCellsRef.current.set(cellKey, request);
       cancelExecute(insertKey);
       // Nothing to stand in for when what has loaded already says it.
-      const shownBy = (cells: GridData) => (cells.get(cellKey)?.activityName ?? null) === activity;
-      setOptimisticTimeLogs((prev) => withEntry(prev, cellKey, shownBy(gridData) ? null : request));
+      // A day that isn't on screen, which undo can reach, has loaded nothing.
+      const shown = () => loadedRef.current.days.has(dateKey) && (loadedRef.current.cells.get(cellKey)?.activityName ?? null) === activity;
+      setOptimisticTimeLogs((prev) => withEntry(prev, cellKey, shown() ? null : request));
 
       // The saved row is asked of the database. What has loaded can be the last
       // days' rows, or still hold one that was just deleted: trusting it would give
@@ -332,9 +341,9 @@ export function useTimeGrid(days: Date[]): TimeGridModel {
         cancelUpdate(saved.id, "activity_name", "time_logs");
         if (activity === null) debouncedExecute("DELETE FROM time_logs WHERE id = ?", [saved.id], deleteKey);
       }
-      setOptimisticTimeLogs((prev) => withEntry(prev, cellKey, shownBy(loadedRef.current) ? null : { rowId: saved.id, activityName: activity }));
+      setOptimisticTimeLogs((prev) => withEntry(prev, cellKey, shown() ? null : { rowId: saved.id, activityName: activity }));
     },
-    [gridData],
+    [],
   );
 
   return {
@@ -349,5 +358,6 @@ export function useTimeGrid(days: Date[]): TimeGridModel {
     optimisticRatings: scopedOptimisticRatings,
     setCell,
     setRating,
+    rateDay,
   };
 }

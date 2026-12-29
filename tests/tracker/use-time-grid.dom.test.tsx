@@ -12,7 +12,8 @@ import { createRoot, type Root } from "react-dom/client";
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 // One array for every render: the hook compares its rows by identity.
-const { executed, updated, rows, saved } = vi.hoisted(() => ({
+const { executed, updated, rows, saved, query } = vi.hoisted(() => ({
+  query: { data: null as unknown[] | null, isLoading: false, isStale: false },
   executed: vi.fn(),
   updated: vi.fn(),
   rows: [] as unknown[],
@@ -28,7 +29,7 @@ vi.mock("@/lib/shared/haptics", () => ({ haptic: () => {} }));
 vi.mock("@/hooks/use-moods", () => ({ useMoods: () => rows }));
 vi.mock("@powersync/react", () => ({ useQuery: () => ({ data: rows, isLoading: false }) }));
 vi.mock("@/hooks/use-cached-query", () => ({
-  useCachedQuery: () => ({ data: rows, isLoading: false }),
+  useCachedQuery: () => ({ data: query.data ?? rows, isLoading: query.isLoading, isStale: query.isStale }),
 }));
 vi.mock("@/lib/shared/debounced-update", () => ({
   cancelExecute: vi.fn(),
@@ -46,13 +47,16 @@ let container: HTMLDivElement;
 let root: Root;
 let grid: TimeGridModel;
 
-function Probe() {
+function Probe({ days = DAYS }: { days?: Date[] }) {
   // eslint-disable-next-line react-hooks/globals -- the test reads the hook's result from outside
-  grid = useTimeGrid(DAYS);
+  grid = useTimeGrid(days);
   return null;
 }
 
 beforeEach(() => {
+  query.isStale = false;
+  query.data = null;
+  query.isLoading = false;
   rows.length = 0;
   executed.mockClear();
   updated.mockClear();
@@ -81,6 +85,23 @@ it("writes every hour of a drag, though no render came between them", async () =
     ["Work", "2026-09-21T05:00:00.000Z"],
   ]);
   expect([...grid.data.values()].map((cell) => cell.activityName)).toEqual(["Work", "Work", "Work"]);
+});
+
+it.each(["isLoading", "isStale"] as const)("clears an hour on another day while going there, as undo does, and never shows it again (%s)", async (waiting) => {
+  const other = new Date(2026, 8, 14);
+  const log = { id: "log1", activity_name: "Work", start_timestamp: "2026-09-14T03:00:00.000Z" };
+  saved.logs = [log];
+  query[waiting] = true;
+  await act(async () => {
+    void grid.setCell(other, 3, { activityName: "Work" }, null);
+    root.render(<Probe days={[other]} />);
+  });
+  expect(executed.mock.calls).toEqual([["DELETE FROM time_logs WHERE id = ?", ["log1"], "time-log:log1"]]);
+  // Its rows come in before the delete has run.
+  query[waiting] = false;
+  query.data = [log];
+  act(() => root.render(<Probe days={[other]} />));
+  expect(grid.data.get("2026-09-14|03")?.activityName ?? null).toBeNull();
 });
 
 it("drops a write that a later one for the same hour overtook", async () => {

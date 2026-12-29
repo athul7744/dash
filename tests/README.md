@@ -372,7 +372,10 @@ This folder holds the project's Vitest suites and lightweight test helpers.
   Covers `src/lib/tracker/hour-runs.ts`: joining neighbouring hours into blocks, the hours a fast drag skipped, whether a stroke fills or clears, and which hour is under a point.
 
 - `tests/tracker/use-time-grid.dom.test.tsx`
-  Covers what painting writes: every hour of a drag reaches the database, and a write is dropped only when a later one for the same hour overtook it. The saved row is read from the database, whatever the screen has loaded, so an hour or a day never gets two rows and a deleted one is added afresh.
+  Covers what painting writes: every hour of a drag reaches the database, and a write is dropped only when a later one for the same hour overtook it. The saved row is read from the database, whatever the screen has loaded, so an hour or a day never gets two rows and a deleted one is added afresh. An hour undone on another day stays gone while that day loads.
+
+- `tests/tracker/grid-history.dom.test.tsx`
+  Covers undo and redo: a stroke is one step, moods and steps made elsewhere count, and the keys leave text fields alone.
 
 - `tests/tracker/pill-rows.test.ts`
   Covers `splitPillRows`: order kept, two rows balanced by width, a few items left on one row.

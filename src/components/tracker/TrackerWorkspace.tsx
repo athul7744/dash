@@ -14,6 +14,7 @@ import { TimeGrid } from "@/components/tracker/TimeGrid";
 import { ManageActivitiesDialog } from "@/components/tracker/ManageActivitiesDialog";
 import { ManageMoodsDialog } from "@/components/tracker/ManageMoodsDialog";
 import { WeekGridFrame } from "@/components/tracker/WeekGridFrame";
+import { UndoButton } from "@/components/tracker/UndoButton";
 import { WeekNavigator } from "@/components/tracker/WeekNavigator";
 import { WeekWidgets } from "@/components/tracker/widgets";
 import { WeekJournalDiary } from "@/components/journal/WeekJournalDiary";
@@ -29,8 +30,9 @@ import { flushAllBlockDocumentPersisters } from "@/lib/notes/editor/block-persis
 import { cn } from "@/lib/shared/utils";
 import { SPRING_SOFT } from "@/lib/shared/motion";
 import { useSwipe } from "@/hooks/use-swipe";
+import { useGridHistory, useUndoKeys } from "@/hooks/use-grid-history";
 import { useTimeGrid } from "@/hooks/use-time-grid";
-import { localDateKey } from "@/lib/tracker/day-keys";
+import { localDateKey, localDayFromKey } from "@/lib/tracker/day-keys";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 
 const trackerApp = getApp("tracker");
@@ -112,6 +114,12 @@ export function TrackerWorkspace() {
   // Cells, ratings and their writes — shared with the Day surface.
   const grid = useTimeGrid(days);
   const { activityTypes, colorMap: activityColorMap, categoryMap: activityCategoryMap, moods } = grid;
+
+  // A step may have been made on another week; going there shows what it changed.
+  const history = useGridHistory(grid, (dateKey) => {
+    if (!days.some((day) => localDateKey(day) === dateKey)) setCurrentDate(localDayFromKey(dateKey));
+  });
+  useUndoKeys(history, view === "week");
 
   // Keep widget props consistent: only update when gridData belongs to current days.
   // useQuery resolves a frame late on week change, so widgets would briefly see
@@ -198,7 +206,9 @@ export function TrackerWorkspace() {
           ))}
         </nav>
         {view === "week" ? (
-          <div className="hidden self-center sm:block">
+          <div className="hidden items-center self-center sm:flex">
+            <UndoButton enabled={history.canUndo} onClick={history.undo} />
+            <UndoButton redo enabled={history.canRedo} onClick={history.redo} />
             <WeekNavigator currentDate={currentDate} onDateChange={setCurrentDate} />
           </div>
         ) : null}
@@ -229,9 +239,10 @@ export function TrackerWorkspace() {
                       data={grid.data}
                       colorMap={activityColorMap}
                       brush={activeActivity}
-                      onPaint={grid.setCell}
+                      onPaint={history.setCell}
+                      onStroke={history.startStroke}
                       ratings={grid.ratings}
-                      onRate={grid.setRating}
+                      onRate={history.setRating}
                       moods={moods}
                     />
                   </WeekGridFrame>
@@ -288,7 +299,11 @@ export function TrackerWorkspace() {
 
       {view === "week" ? (
         <PhoneFloat align="center">
-          <WeekNavigator currentDate={currentDate} onDateChange={setCurrentDate} pill />
+          <div className="flex items-center gap-1.5">
+            <UndoButton floating enabled={history.canUndo} onClick={history.undo} />
+            <WeekNavigator currentDate={currentDate} onDateChange={setCurrentDate} pill />
+            <UndoButton floating redo enabled={history.canRedo} onClick={history.redo} />
+          </div>
         </PhoneFloat>
       ) : null}
     </div>

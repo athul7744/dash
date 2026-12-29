@@ -201,6 +201,7 @@ Important convention:
 - `src/components/tracker/TimeGrid.tsx` / `TimeGridSkeleton.tsx`
 - `src/components/tracker/ActivityToolbar.tsx` / `ActivityPillStrip.tsx` / `FilterPill.tsx`
 - `src/components/tracker/WeekNavigator.tsx` / `WeekViewSkeleton.tsx`
+- `src/components/tracker/UndoButton.tsx`
 - `src/components/tracker/YearActivityGrid.tsx` / `YearRatingGrid.tsx` / `YearGridSkeletons.tsx`
 - `src/components/tracker/YearViewControls.tsx` / `YearHighlightPins.tsx` / `YearSelect.tsx` / `year-insights.tsx`
 - `src/components/tracker/ManageActivitiesDialog.tsx` / `ManageMoodsDialog.tsx`
@@ -542,6 +543,7 @@ Responsibilities:
 
 **`src/hooks/use-time-grid.ts`** owns the grid itself — activity types, the day window's `time_logs` and `daily_ratings`, the optimistic overlay for both, and the two writers — for *any* set of days, so the week view and the Day surface paint the same cells through one implementation. It exposes `setCell` as an intent ("this hour becomes that activity, or nothing"); the brush stays with each surface. Optimistic entries are dropped by render-time reconciliation guarded on the source data's identity, so there's no extra render pass.
 
+**Undo and redo** (`src/hooks/use-grid-history.ts`): the week view and the Day surface paint through `useGridHistory(grid)`, which keeps the last 100 steps while the screen is open. A step is one stroke (`onStroke` marks its start), one mood, or one filled year. Undoing a step made on another week goes there; the Day page starts afresh for each day, and so do its steps. `UndoButton` draws both buttons: beside the week's pill on a phone, shown only when they have something to do, and in the tab row on a desktop. `useUndoKeys` adds Ctrl/Cmd+Z, Shift+Z and Y outside text fields.
 **The day is keyed two ways, and `src/lib/tracker/day-keys.ts` holds both.** `time_logs.start_timestamp` is UTC-naive — local wall-clock parts stamped into a UTC instant — so its day is the *UTC* date of that instant (`utcDateKey`, `utcDayBounds`), while `daily_ratings.rating_date`, the journal key and every other app's timestamp are the *local* day (`localDateKey`, `localDayBounds`). They coincide for tracker rows only because the write pre-shifts. Nothing should derive a day key outside that module: the UTC-naive storage is a known debt whose eventual migration wants one seam, not a scatter of `getUTCHours()` calls.
 
 **`src/lib/tracker/day-summary.ts`** rolls one day's cells up by activity, busiest first — shared by both year grids' popovers and the Day surface.
@@ -584,7 +586,7 @@ Important child components:
 - `src/components/tracker/TimeGrid.tsx`
   - The hours of one day or several, in three layouts: one day is its morning beside its afternoon, an hour to a row, each half painted on its own (`day-halves`); the week on a phone is columns, one day wide and paintable and the rest slim until tapped (`week-columns`); the week from `sm` is a strip per day with its hours across (`day-strips`)
   - Neighbouring hours of one activity draw as one labelled block (`joinHours`, `src/lib/tracker/hour-runs.ts`). On a strip a name breaks between words and fades at the block's edge, and a block of one or two hours shows its whole name above it on hover, key focus or tap (`BlockTag`)
-  - Takes a `brush` and calls `onPaint` for each hour. `useHourPainting` (`src/hooks/use-hour-painting.ts`) turns a drag, tap or key press into those calls: the first hour decides whether the stroke fills or clears, hours a fast drag jumped are filled in, and with no brush the touch scrolls the page. Arrow keys, Home and End move between hours
+  - Takes a `brush` and calls `onPaint` for each hour. `useHourPainting` (`src/hooks/use-hour-painting.ts`) turns a drag, tap or key press into those calls: the first hour decides whether the stroke fills or clears, hours a fast drag jumped are filled in, and with no brush the touch scrolls the page. `onStroke` comes before the first hour of each. Arrow keys, Home and End move between hours
   - Every hour has its number, in both of the week's layouts. On a phone the days' names stay in view under the brushes while the hours scroll
   - The day tile holds the mood picker, when `ratings` is passed, and the day's name opens `/day/<key>`
 

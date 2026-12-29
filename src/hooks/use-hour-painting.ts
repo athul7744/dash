@@ -21,6 +21,8 @@ interface HourPaintingOptions {
   activityAt: (day: Date, hour: number) => string | undefined;
   /** Fill one hour, or clear it with null. */
   onPaint: (day: Date, hour: number, ink: string | null) => void;
+  /** Before the first hour of each stroke, tap or key press. */
+  onStroke?: () => void;
 }
 
 interface HourAreaOptions {
@@ -47,7 +49,7 @@ interface HourAreaOptions {
  *
  * With no brush none of this starts, and a drag is an ordinary scroll.
  */
-export function useHourPainting({ brush, activityAt, onPaint }: HourPaintingOptions) {
+export function useHourPainting({ brush, activityAt, onPaint, onStroke }: HourPaintingOptions) {
   const strokeRef = useRef<Stroke | null>(null);
   // The browser follows a pointer press with a click; this tells that one from a
   // click made by a key or by assistive tech, which has no press before it.
@@ -84,6 +86,7 @@ export function useHourPainting({ brush, activityAt, onPaint }: HourPaintingOpti
         const hour = hourUnder(event);
         const ink = strokeInk(brush, activityAt(day, hour));
         if (ink === undefined) return;
+        onStroke?.();
 
         event.currentTarget.setPointerCapture?.(event.pointerId);
         const held = holdTouch && event.pointerType === "touch" ? hour : null;
@@ -123,7 +126,9 @@ export function useHourPainting({ brush, activityAt, onPaint }: HourPaintingOpti
         if (!cell) return;
         const hour = Number(cell.dataset.hour);
         const ink = strokeInk(brush, activityAt(day, hour));
-        if (ink !== undefined) onPaint(day, hour, ink);
+        if (ink === undefined) return;
+        onStroke?.();
+        onPaint(day, hour, ink);
       },
     };
   };

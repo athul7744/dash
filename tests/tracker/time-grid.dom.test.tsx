@@ -139,6 +139,7 @@ const setPhone = (phone: boolean) => {
 };
 
 let painted: string[];
+let strokes: number;
 
 /** Keeps the grid's data the way the hook does, and notes each write. */
 function Host({ days, brush, initial = {} }: { days: Date[]; brush: string | null; initial?: Record<string, string> }) {
@@ -151,6 +152,7 @@ function Host({ days, brush, initial = {} }: { days: Date[]; brush: string | nul
       brush={brush}
       moods={MOODS}
       ratings={new Map([["2026-09-22", 2]])}
+      onStroke={() => { strokes += 1; }}
       onPaint={(day, hour, _existing: GridCell | undefined, activity) => {
         painted.push(`${day.getDate()}@${hour}=${activity ?? "-"}`);
         const key = `2026-09-${day.getDate()}|${String(hour).padStart(2, "0")}`;
@@ -181,9 +183,22 @@ const pointer = (el: HTMLElement, type: string, x: number, y: number, init: Poin
 describe("painting hours", () => {
   beforeEach(() => {
     painted = [];
+    strokes = 0;
     setPhone(false);
   });
   afterEach(() => setPhone(false));
+
+  it("says when each stroke starts, once", () => {
+    mount({ days: WEEK, brush: "Work" });
+    const area = box(hoursOf("2026-09-23")!, 240, 42);
+    for (const from of [25, 105]) {
+      pointer(area, "pointerdown", from, 10);
+      pointer(area, "pointermove", from + 40, 10);
+      pointer(area, "pointerup", from + 40, 10);
+    }
+    expect(strokes).toBe(2);
+    expect(painted).toHaveLength(10);
+  });
 
   it("fills the hours a fast drag jumped over, each once", () => {
     mount({ days: WEEK, brush: "Work" });

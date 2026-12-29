@@ -30,11 +30,13 @@ import { EntityList, EntityRow } from "@/components/links/EntityRow";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ActivityToolbar } from "@/components/tracker/ActivityToolbar";
+import { UndoButton } from "@/components/tracker/UndoButton";
 import { DailyJournalEntry } from "@/components/journal/DailyJournalEntry";
 import { HighlightDialog } from "@/components/day/HighlightDialog";
 import { DayBodySkeleton } from "@/components/skeletons/DayLoadingSkeleton";
 import { MoodPicker } from "@/components/dashboard/MoodPicker";
 import { useCurrentUserId } from "@/hooks/use-current-user-id";
+import { useGridHistory, useUndoKeys } from "@/hooks/use-grid-history";
 import { useDayCaptures, useDayOccurrences, useDayTasks } from "@/hooks/use-day";
 import { useSubjectLabels } from "@/hooks/use-events";
 import { useDayHighlights } from "@/hooks/use-highlights";
@@ -61,10 +63,10 @@ const NAV_BUTTON =
   "relative grid h-11 w-[42px] place-items-center rounded-xl text-foreground/80 outline-none transition-[color,background-color,scale] hover:bg-accent active:scale-85 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
 /** One part of the day, headed in the accent of the app it comes from. */
-function Section({ title, app, count, children }: { title: string; app: string; count?: number; children: React.ReactNode }) {
+function Section({ title, app, count, action, children }: { title: string; app: string; count?: number; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section>
-      <SectionLabel app={app} count={count} className="mb-3">
+      <SectionLabel app={app} count={count} action={action} className="mb-3">
         {title}
       </SectionLabel>
       {children}
@@ -138,6 +140,8 @@ export function DaySurface() {
   const days = useMemo(() => [date], [date]);
 
   const grid = useTimeGrid(days);
+  const history = useGridHistory(grid);
+  useUndoKeys(history);
   const [activeActivity, setActiveActivity] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const isToday = dateKey === localDateKey(new Date());
@@ -334,7 +338,18 @@ export function DaySurface() {
           </div>
         </Section>
 
-        <Section title="Hours" app="tracker">
+        <Section
+          title="Hours"
+          app="tracker"
+          action={
+            history.canUndo || history.canRedo ? (
+              <span className="-my-3 -mr-2 flex">
+                <UndoButton enabled={history.canUndo} onClick={history.undo} />
+                <UndoButton redo enabled={history.canRedo} onClick={history.redo} />
+              </span>
+            ) : null
+          }
+        >
           <div data-app="tracker">
             {/* The same brush the week view paints with, so the gesture carries over. */}
             <div className="mb-3 max-sm:-mr-4">
@@ -354,7 +369,8 @@ export function DaySurface() {
               data={grid.data}
               colorMap={grid.colorMap}
               brush={activeActivity}
-              onPaint={(day, hour, existing, activity) => void grid.setCell(day, hour, existing, activity)}
+              onPaint={history.setCell}
+              onStroke={history.startStroke}
               moods={grid.moods}
             />
           </div>

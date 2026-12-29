@@ -1,10 +1,10 @@
 import {
   Calendar as CalendarIcon,
   Check,
-  ChevronDown,
   Clock,
   Globe,
   Hash,
+  List,
   Tag,
   Type,
 } from "lucide-react";
@@ -18,7 +18,7 @@ export const PROPERTY_TYPE_ICONS: Record<PropertyType | "title" | "date_meta" | 
   number: Hash,
   date: CalendarIcon,
   date_meta: Clock,
-  select: ChevronDown,
+  select: List,
   checkbox: Check,
   url: Globe,
   title: Type,

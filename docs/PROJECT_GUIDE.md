@@ -459,7 +459,7 @@ The notes app supports Notion-style custom properties per page:
 - **Per-page values**: Stored in `pages.properties.custom` as `{ [definitionId]: value }`.
 - **Supported types**: text, number, date, select, checkbox, url.
 - **UI**: `src/components/notes/page/NotePageProperties.tsx` renders a collapsible properties section below the page title with inline editors per type.
-- **Management**: `src/components/notes/ManagePropertiesDialog.tsx` provides workspace-wide property definition CRUD with emoji picker, type selector, and select-option editing. Opened from the notes list: Properties in the desktop header, Manage properties in the phone's More menu.
+- **Management**: `src/components/notes/ManagePropertiesDialog.tsx` provides workspace-wide property definition CRUD with emoji picker, type selector, and select-option editing. A new property is named and given its kind at the top; each of the others says its kind and how many notes have it (`PROPERTY_USES_QUERY`), and opens in place to be renamed, given an icon or options, or deleted. A new select opens at once, since it needs options. Opened from the notes list: Properties in the desktop header, Manage properties in the phone's More menu.
 - **Data flow**: `src/lib/notes/properties.ts` handles definition CRUD and value parsing. `src/hooks/use-property-definitions.ts` provides reactive query access.
 
 ## Dashboard Structure

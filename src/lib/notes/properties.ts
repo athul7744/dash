@@ -49,6 +49,11 @@ export async function updatePropertyDefinitionConfig(
   );
 }
 
+/** How many notes have each property. `custom` is an object, or on old notes the text of one. */
+export const PROPERTY_USES_QUERY = `SELECT used.key AS id, COUNT(*) AS n
+  FROM pages, json_each(CASE WHEN json_valid(json_extract(pages.properties, '$.custom')) THEN json_extract(pages.properties, '$.custom') ELSE '{}' END) AS used
+  WHERE pages.deleted_at IS NULL GROUP BY used.key`;
+
 export async function deletePropertyDefinition(definitionId: string) {
   await db.execute(
     `DELETE FROM property_definitions WHERE id = ?`,

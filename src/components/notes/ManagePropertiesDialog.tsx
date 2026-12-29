@@ -1,7 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { Calendar as CalendarIcon, Check, ChevronDown, Globe, Hash, Plus, Trash2, Type, X } from "lucide-react";
+import { useQuery } from "@powersync/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { ChevronDown, Columns3, Plus, Trash2, X } from "lucide-react";
 
 import {
   AlertDialog,
@@ -14,293 +16,238 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-
-import {
-  usePropertyDefinitions,
-  type PropertyDefinitionRow,
-} from "@/hooks/use-property-definitions";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { FORM_HEADLINE, FORM_TITLE, PILL, PILL_OFF, PILL_ON } from "@/components/ui/form-rows";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { FormHead } from "@/components/shell/FormHead";
+import { SectionLabel } from "@/components/shell/SectionLabel";
+import { usePropertyDefinitions, type PropertyDefinitionRow } from "@/hooks/use-property-definitions";
 import {
   createPropertyDefinition,
+  PROPERTY_USES_QUERY,
   deletePropertyDefinition,
   updatePropertyDefinitionName,
   updatePropertyDefinitionConfig,
 } from "@/lib/notes/properties";
-import {
-  PROPERTY_TYPES,
-  PROPERTY_TYPE_LABELS,
-  type PropertyType,
-  type PropertyDefinitionConfig,
-} from "@/components/notes/page/types";
+import { getOptionBadgeStyle, parseDefinitionConfig } from "@/lib/notes/property-helpers";
+import { DURATION, EASE } from "@/lib/shared/motion";
+import { cn } from "@/lib/shared/utils";
+import { PROPERTY_TYPES, PROPERTY_TYPE_LABELS, type PropertyType, type PropertyDefinitionConfig } from "@/components/notes/page/types";
 import { IconPicker } from "@/components/notes/IconPicker";
+import { PROPERTY_TYPE_ICONS } from "@/components/notes/query-block-helpers";
 import { SpriteIcon } from "@/components/notes/SpriteIcon";
 
-const PROPERTY_TYPE_ICONS: Record<PropertyType, typeof Type> = {
-  text: Type,
-  number: Hash,
-  date: CalendarIcon,
-  select: ChevronDown,
-  checkbox: Check,
-  url: Globe,
+/** What each kind holds, for someone who hasn't used one. */
+const TYPE_HINTS: Record<PropertyType, string> = {
+  text: "A few words, like an author or a place.",
+  number: "A number, like pages or a price.",
+  date: "A day, picked from a calendar.",
+  select: "One choice from a list you make.",
+  checkbox: "Yes or no.",
+  url: "A link you can open.",
 };
+
+const FIELD =
+  "h-11 min-w-0 flex-1 rounded-[12px] border border-input bg-field px-3 text-base text-foreground outline-none placeholder:text-muted-foreground focus:border-app sm:h-9 sm:text-sm";
 
 interface ManagePropertiesDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-/* ─── Emoji Picker Inline ─── */
-function EmojiPicker({
-  value,
-  onChange,
-  propertyType,
-}: {
-  value: string | undefined;
-  onChange: (emoji: string | undefined) => void;
-  propertyType: PropertyType;
-}) {
-  const [open, setOpen] = React.useState(false);
-  const FallbackIcon = PROPERTY_TYPE_ICONS[propertyType] ?? Type;
+const counted = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger className="flex size-7 shrink-0 items-center justify-center rounded-md text-base leading-none transition-colors hover:bg-muted">
-        {value ? <SpriteIcon name={value} size={14} /> : <FallbackIcon className="h-3.5 w-3.5 text-muted-foreground" />}
-      </PopoverTrigger>
-      <PopoverContent className="w-auto rounded-2xl p-2" side="bottom" align="start">
-        <IconPicker
-          value={value}
-          onSelect={(icon) => { onChange(icon); setOpen(false); }}
-          onClear={() => { onChange(undefined); setOpen(false); }}
-        />
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-/* ─── Select Options Editor ─── */
-function SelectOptionsEditor({
-  options,
-  onChange,
-}: {
-  options: string[];
-  onChange: (options: string[]) => void;
-}) {
-  const [newOption, setNewOption] = React.useState("");
-
-  const handleAdd = () => {
-    const trimmed = newOption.trim();
-    if (!trimmed || options.includes(trimmed)) return;
-    onChange([...options, trimmed]);
-    setNewOption("");
-  };
-
-  const handleRemove = (index: number) => {
-    onChange(options.filter((_, i) => i !== index));
+function SelectOptions({ options, onChange }: { options: string[]; onChange: (options: string[]) => void }) {
+  const [draft, setDraft] = React.useState("");
+  const add = () => {
+    const option = draft.trim();
+    setDraft("");
+    if (option && !options.some((known) => known.toLowerCase() === option.toLowerCase())) onChange([...options, option]);
   };
 
   return (
-    <div className="mt-1.5 space-y-1.5 border-l-2 border-muted pl-3">
-      <p className="text-xs font-medium text-muted-foreground">Options</p>
-      {options.length > 0 && (
-        <div className="flex flex-wrap gap-1">
-          {options.map((opt, i) => (
-            <span
-              key={i}
-              className="inline-flex items-center gap-0.5 rounded-full bg-muted px-2.5 py-1 text-[13px] font-medium text-foreground"
-            >
-              {opt}
+    <div className="space-y-2">
+      {options.length > 0 ? (
+        <ul aria-label="Options" className="flex flex-wrap gap-1.5">
+          {options.map((option) => (
+            <li key={option} className={cn("inline-flex h-9 items-center rounded-full pl-3 text-sm font-medium sm:h-8", getOptionBadgeStyle(option))}>
+              {option}
               <button
                 type="button"
-                onClick={() => handleRemove(i)}
-                className="relative ml-0.5 rounded-full p-0.5 text-muted-foreground transition-colors after:absolute after:-inset-2.5 hover:bg-background hover:text-foreground sm:after:hidden"
-                aria-label={`Remove ${opt}`}
+                onClick={() => onChange(options.filter((other) => other !== option))}
+                aria-label={`Remove ${option}`}
+                className="relative grid size-9 place-items-center rounded-full opacity-70 outline-none after:absolute after:-inset-y-1 after:inset-x-0 hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring sm:size-8"
               >
-                <X className="size-3" />
+                <X className="size-3.5" aria-hidden />
               </button>
-            </span>
+            </li>
           ))}
-        </div>
-      )}
-      <div className="flex items-center gap-1.5">
-        <Input
-          value={newOption}
-          onChange={(e) => setNewOption(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleAdd(); } }}
-          placeholder="New option"
-          className="h-11 flex-1 sm:h-9 sm:text-sm"
+        </ul>
+      ) : null}
+      <div className="flex items-center gap-2">
+        <input
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            add();
+          }}
+          aria-label="New option"
+          placeholder={options.length > 0 ? "Another option" : "First option, like To read"}
+          className={FIELD}
         />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="size-11 shrink-0 sm:size-9"
-          onClick={handleAdd}
-          disabled={!newOption.trim()}
-          aria-label="Add option"
-        >
-          <Plus className="size-4" />
+        <Button type="button" variant="outline" onClick={add} disabled={!draft.trim()} className="max-sm:h-11">
+          Add
         </Button>
       </div>
     </div>
   );
 }
 
-/* ─── Property Row ─── */
+/** One property: what it is, and everything that can change about it once pressed. */
 function PropertyRow({
   definition,
+  uses,
+  open,
+  onToggle,
   onDelete,
   onRename,
   onUpdateConfig,
 }: {
   definition: PropertyDefinitionRow;
+  /** How many notes have it. */
+  uses: number;
+  open: boolean;
+  onToggle: () => void;
   onDelete: (id: string) => void;
   onRename: (id: string, name: string) => void;
   onUpdateConfig: (id: string, config: PropertyDefinitionConfig) => void;
 }) {
-  const [isEditing, setIsEditing] = React.useState(false);
-  const [draft, setDraft] = React.useState(definition.name ?? "");
-  const [showOptions, setShowOptions] = React.useState(false);
+  const reduce = useReducedMotion();
+  const saved = definition.name ?? "";
+  const [draft, setDraft] = React.useState<string | null>(null);
+  const [isIconOpen, setIsIconOpen] = React.useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = React.useState(false);
-  const inputRef = React.useRef<HTMLInputElement>(null);
+  const panelId = React.useId();
 
-  React.useEffect(() => {
-    if (isEditing) inputRef.current?.focus();
-  }, [isEditing]);
+  const type = (definition.type ?? "text") as PropertyType;
+  const config = React.useMemo(() => parseDefinitionConfig(definition.config), [definition.config]);
+  const options = config.options ?? [];
+  const Icon = PROPERTY_TYPE_ICONS[type] ?? PROPERTY_TYPE_ICONS.text;
+  const icon = config.icon ? <SpriteIcon name={config.icon} size={18} /> : <Icon className="size-[18px] text-muted-foreground" aria-hidden />;
 
-  const config: PropertyDefinitionConfig = React.useMemo(() => {
-    try {
-      return typeof definition.config === "string"
-        ? JSON.parse(definition.config)
-        : definition.config ?? {};
-    } catch {
-      return {};
-    }
-  }, [definition.config]);
-
-  const handleBlur = () => {
-    setIsEditing(false);
-    const trimmed = draft.trim();
-    if (trimmed && trimmed !== definition.name) {
-      onRename(definition.id, trimmed);
-    } else {
-      setDraft(definition.name ?? "");
-    }
+  const commitName = () => {
+    const name = draft?.trim();
+    setDraft(null);
+    if (name && name !== saved) onRename(definition.id, name);
+  };
+  const setIcon = (next: string | undefined) => {
+    const { icon: _old, ...rest } = config;
+    onUpdateConfig(definition.id, next ? { ...rest, icon: next } : rest);
+    setIsIconOpen(false);
   };
 
-  const handleEmojiChange = (emoji: string | undefined) => {
-    const newConfig = { ...config, icon: emoji };
-    if (!emoji) delete newConfig.icon;
-    onUpdateConfig(definition.id, newConfig);
-  };
-
-  const handleOptionsChange = (options: string[]) => {
-    onUpdateConfig(definition.id, { ...config, options });
-  };
-
-  const isSelect = definition.type === "select";
+  const about = [
+    PROPERTY_TYPE_LABELS[type] ?? type,
+    ...(type === "select" ? [options.length > 0 ? counted(options.length, "option") : "no options yet"] : []),
+    uses > 0 ? `on ${counted(uses, "note")}` : "not used yet",
+  ].join(" · ");
 
   return (
-    <div className="rounded-lg px-2 py-1.5 transition-colors hover:bg-muted/50">
-      <div className="group flex items-center gap-2">
-        <EmojiPicker value={config.icon} onChange={handleEmojiChange} propertyType={definition.type as PropertyType} />
-
-        <div className="min-w-0 flex-1">
-          {isEditing ? (
-            <Input
-              ref={inputRef}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onBlur={handleBlur}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") handleBlur();
-                if (e.key === "Escape") { setIsEditing(false); setDraft(definition.name ?? ""); }
-              }}
-              className="h-11 sm:h-9 sm:text-sm"
-            />
-          ) : (
-            <button
-              type="button"
-              onClick={() => setIsEditing(true)}
-              className="block min-h-11 w-full truncate text-left text-[15px] font-medium text-foreground sm:min-h-8 sm:text-sm"
-            >
-              {definition.name || "Untitled"}
-            </button>
-          )}
-        </div>
-
-        {isSelect && (
-          <button
-            type="button"
-            onClick={() => setShowOptions((v) => !v)}
-            className="min-h-11 shrink-0 rounded-md px-1.5 text-xs text-muted-foreground sm:min-h-8 transition-colors hover:bg-muted hover:text-foreground"
-          >
-            {config.options?.length ?? 0} option{(config.options?.length ?? 0) === 1 ? "" : "s"}
-          </button>
-        )}
-
-        <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
-          {PROPERTY_TYPE_LABELS[definition.type as PropertyType] ?? definition.type}
+    <li className="border-t border-border first:border-t-0">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-controls={panelId}
+        className="flex min-h-15 w-full items-center gap-3 rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-muted">{icon}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-base font-semibold sm:text-[15px]">{saved || "Untitled"}</span>
+          <span className="block truncate text-[13px] text-muted-foreground">{about}</span>
         </span>
+        <ChevronDown className={cn("size-5 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden />
+      </button>
 
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="size-11 shrink-0 text-muted-foreground transition-opacity hover:text-red-700 focus-visible:opacity-100 sm:size-8 sm:opacity-0 sm:group-hover:opacity-100 dark:hover:text-red-300"
-          onClick={() => setIsDeleteOpen(true)}
-          aria-label={`Delete ${definition.name}`}
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-        </Button>
-        <AlertDialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Delete &ldquo;{definition.name}&rdquo;?</AlertDialogTitle>
-              <AlertDialogDescription>
-                This will permanently remove this property definition from all pages.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                destructive
-                onClick={() => onDelete(definition.id)}
-              >
-                Delete
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      </div>
+      <AnimatePresence initial={false}>
+        {open ? (
+          <motion.div
+            id={panelId}
+            initial={reduce ? false : { height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={reduce ? undefined : { height: 0, opacity: 0 }}
+            transition={{ duration: DURATION.base, ease: EASE.standard }}
+            className="overflow-hidden"
+          >
+            <div className="space-y-3 px-0.5 pt-1 pb-4">
+              <div className="flex items-center gap-2">
+                <Popover open={isIconOpen} onOpenChange={setIsIconOpen}>
+                  <PopoverTrigger
+                    aria-label={`Change the icon of ${saved}`}
+                    title="Change icon"
+                    className="grid size-11 shrink-0 place-items-center rounded-[12px] border border-input bg-field outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring sm:size-9"
+                  >
+                    {icon}
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto rounded-2xl p-2" side="bottom" align="start">
+                    <IconPicker value={config.icon} onSelect={setIcon} onClear={() => setIcon(undefined)} />
+                  </PopoverContent>
+                </Popover>
+                <input
+                  value={draft ?? saved}
+                  aria-label={`Rename ${saved}`}
+                  maxLength={60}
+                  onChange={(event) => setDraft(event.target.value)}
+                  onBlur={commitName}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") event.currentTarget.blur();
+                    if (event.key !== "Escape" || draft === null) return;
+                    // The first press gives the name back; the next closes the dialog.
+                    event.stopPropagation();
+                    setDraft(null);
+                  }}
+                  className={cn(FIELD, "font-semibold")}
+                />
+              </div>
 
-      {isSelect && showOptions && (
-        <SelectOptionsEditor options={config.options ?? []} onChange={handleOptionsChange} />
-      )}
-    </div>
+              {type === "select" ? <SelectOptions options={options} onChange={(next) => onUpdateConfig(definition.id, { ...config, options: next })} /> : null}
+
+              <Button type="button" variant="ghost" onClick={() => setIsDeleteOpen(true)} className="-ml-2.5 text-red-700 max-sm:h-11 dark:text-red-300">
+                <Trash2 aria-hidden />
+                Delete property
+              </Button>
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+
+      <AlertDialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete &ldquo;{saved}&rdquo;?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {uses > 0 ? `${counted(uses, "note")} ${uses === 1 ? "loses" : "lose"} what you filled in for it. ` : ""}It can&rsquo;t be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction destructive onClick={() => onDelete(definition.id)}>
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </li>
   );
 }
 
-export function ManagePropertiesDialog({ open, onOpenChange: setOpen }: ManagePropertiesDialogProps) {
-
+/**
+ * The properties notes can have: a new one is named and given its kind at the top,
+ * and each of the others opens in place to be renamed, given options or deleted.
+ */
+export function ManagePropertiesDialog({ open, onOpenChange }: ManagePropertiesDialogProps) {
   const { definitions: dbDefinitions } = usePropertyDefinitions();
 
   // Optimistic state overlays
@@ -366,22 +313,29 @@ export function ManagePropertiesDialog({ open, onOpenChange: setOpen }: ManagePr
     });
   }
 
+  const { data: useRows = [] } = useQuery<{ id: string; n: number }>(open ? PROPERTY_USES_QUERY : "SELECT NULL AS id, 0 AS n WHERE 0");
+  const uses = React.useMemo(() => new Map(useRows.map((row) => [row.id, row.n])), [useRows]);
+
+  const [openId, setOpenId] = React.useState<string | null>(null);
   const [newName, setNewName] = React.useState("");
   const [newType, setNewType] = React.useState<PropertyType>("text");
-  const newNameRef = React.useRef<HTMLInputElement>(null);
+  const name = newName.trim();
+  const taken = definitions.some((definition) => (definition.name ?? "").trim().toLowerCase() === name.toLowerCase());
+  const canAdd = name !== "" && !taken;
 
-  const handleCreate = async () => {
-    const trimmed = newName.trim();
-    if (!trimmed) return;
+  const handleCreate = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!canAdd) return;
     const type = newType;
     setNewName("");
-    setNewType("text");
 
-    const id = await createPropertyDefinition(trimmed, type);
+    const id = await createPropertyDefinition(name, type);
     setOptimisticAdds((prev) => [
       ...prev,
-      { id, user_id: "", name: trimmed, type, config: "{}", created_at: new Date().toISOString() } as PropertyDefinitionRow,
+      { id, user_id: "", name, type, config: "{}", created_at: new Date().toISOString() } as PropertyDefinitionRow,
     ]);
+    // A list to choose from is of no use until it has something in it.
+    if (type === "select") setOpenId(id);
   };
 
   const handleDelete = (id: string) => {
@@ -408,73 +362,75 @@ export function ManagePropertiesDialog({ open, onOpenChange: setOpen }: ManagePr
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Manage properties</DialogTitle>
-        </DialogHeader>
-
-        <div className="space-y-4">
-          {/* Create new property */}
-          <div className="space-y-2">
-            <p className="text-xs font-medium text-muted-foreground">
-              Create New Property
-            </p>
-            <div className="flex items-center gap-2">
-              <Input
-                ref={newNameRef}
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        onOpenChange(next);
+        if (!next) setOpenId(null);
+      }}
+    >
+      <DialogContent data-app="notes" className="grid max-h-[88dvh] grid-rows-[auto_minmax(0,1fr)] gap-5 sm:max-h-[80vh] sm:max-w-md">
+        <form onSubmit={handleCreate} className="min-w-0">
+          <FormHead mark={Columns3} title={<DialogTitle className={FORM_TITLE}>Properties</DialogTitle>}>
+            <div className="flex items-center gap-3">
+              <input
                 value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") void handleCreate(); }}
-                placeholder="Property name..."
-                className="h-8 flex-1 text-[13px]"
+                onChange={(event) => setNewName(event.target.value)}
+                aria-label="New property"
+                placeholder="New property"
+                maxLength={60}
+                className={FORM_HEADLINE}
               />
-              <Select value={newType} onValueChange={(v) => setNewType(v as PropertyType)}>
-                <SelectTrigger className="h-8 w-28 text-[12px]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {PROPERTY_TYPES.map((type) => (
-                    <SelectItem key={type} value={type} className="text-[12px]">
-                      {PROPERTY_TYPE_LABELS[type]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button
-                size="icon"
-                variant="ghost"
-                className="size-8 shrink-0"
-                onClick={() => void handleCreate()}
-                disabled={!newName.trim()}
-                aria-label="Create property"
-              >
-                <Plus className="h-4 w-4" />
+              <Button type="submit" disabled={!canAdd} className="font-heading font-bold max-sm:h-11">
+                <Plus aria-hidden />
+                Add
               </Button>
             </div>
-          </div>
+          </FormHead>
 
-          {/* Existing properties */}
-          <div className="space-y-1.5">
-            <p className="text-xs font-medium text-muted-foreground">
-              Existing Properties
-            </p>
+          <div role="radiogroup" aria-label="Kind" className="mt-4 flex flex-wrap gap-1.5">
+            {PROPERTY_TYPES.map((type) => {
+              const Icon = PROPERTY_TYPE_ICONS[type];
+              return (
+                <button
+                  key={type}
+                  type="button"
+                  role="radio"
+                  aria-checked={newType === type}
+                  onClick={() => setNewType(type)}
+                  className={cn(PILL, "gap-1.5 px-3.5", newType === type ? PILL_ON : PILL_OFF)}
+                >
+                  <Icon className="size-4" aria-hidden />
+                  {PROPERTY_TYPE_LABELS[type]}
+                </button>
+              );
+            })}
+          </div>
+          <p aria-live="polite" className="mt-2.5 text-sm text-muted-foreground">
+            {name && taken ? `You already have “${name}”.` : TYPE_HINTS[newType]}
+          </p>
+        </form>
+
+        <div className="flex min-h-0 min-w-0 flex-col">
+          <SectionLabel count={definitions.length} className="mb-1.5">Yours</SectionLabel>
+          <div className="-mx-2 min-h-24 flex-1 overflow-y-auto overscroll-contain px-2">
             {definitions.length === 0 ? (
-              <p className="px-2 py-4 text-center text-[13px] text-muted-foreground">
-                No properties created yet.
-              </p>
+              <p className="py-6 text-center font-serif text-base text-muted-foreground">No properties yet. Add one to note things like an author, a rating or a due date.</p>
             ) : (
-              <div className="max-h-64 space-y-0.5 overflow-y-auto">
-                {definitions.map((def) => (
+              <ul>
+                {definitions.map((definition) => (
                   <PropertyRow
-                    key={def.id}
-                    definition={def}
+                    key={definition.id}
+                    definition={definition}
+                    uses={uses.get(definition.id) ?? 0}
+                    open={openId === definition.id}
+                    onToggle={() => setOpenId((current) => (current === definition.id ? null : definition.id))}
                     onDelete={handleDelete}
                     onRename={handleRename}
                     onUpdateConfig={handleUpdateConfig}
                   />
                 ))}
-              </div>
+              </ul>
             )}
           </div>
         </div>

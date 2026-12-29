@@ -7,6 +7,7 @@ import {
   ChevronDown,
   Globe,
   Hash,
+  List,
   Plus,
   Smile,
   Trash2,
@@ -66,7 +67,7 @@ const PROPERTY_TYPE_ICONS: Record<PropertyType, typeof Type> = {
   text: Type,
   number: Hash,
   date: CalendarIcon,
-  select: ChevronDown,
+  select: List,
   checkbox: Check,
   url: Globe,
 };

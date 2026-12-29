@@ -91,7 +91,7 @@ export function NoteImageView({ node, updateAttributes, editor, selected }: Reac
             onClick={openAltEditor}
             title={alt ? `Description: ${alt}` : "Add a description"}
             aria-label={alt ? `Description: ${alt}` : "Add a description"}
-            className="note-image-alt-button"
+            className="note-image-alt-button not-in-picture"
           >
             <Type className="h-3.5 w-3.5" />
             {alt ? <span className="max-w-40 truncate">{alt}</span> : null}

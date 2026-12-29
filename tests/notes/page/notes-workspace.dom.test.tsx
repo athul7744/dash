@@ -10,6 +10,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 
 const mocks = vi.hoisted(() => ({ pathname: "/notes/b", deleted: [] as string[], loadingFavorites: false }));
 
+vi.mock("@/components/toast/ToastProvider", () => ({ useToast: () => ({ toast: () => {} }) }));
 vi.mock("next/navigation", () => ({ usePathname: () => mocks.pathname, useRouter: () => ({ push: () => {}, prefetch: () => {} }), useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/lib/powersync/db", () => ({ db: {} }));
 vi.mock("@/hooks/use-media-query", () => ({ useMediaQuery: () => true }));

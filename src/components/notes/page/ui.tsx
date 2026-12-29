@@ -8,7 +8,7 @@ import { SpriteIcon } from "@/components/notes/SpriteIcon";
 
 /** The quiet buttons that offer what a note doesn't have yet. */
 export const HEAD_CHIP =
-  "relative inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:-inset-y-1";
+  "not-in-picture relative inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:-inset-y-1";
 
 /**
  * Click handler for a page `<Link>`. A plain left-click opens in-app via

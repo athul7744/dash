@@ -1,10 +1,15 @@
 "use client";
 
 import { type Dispatch, type SetStateAction } from "react";
+import type { Editor } from "@tiptap/core";
 
 import type { NoteBlockRow, NotePageRow } from "@/hooks/use-notes";
 import { setEntityTags } from "@/lib/tags/entity-tags";
-import { extractNoteText } from "@/lib/notes/notes-content";
+import { useToast } from "@/components/toast/ToastProvider";
+import { isEmoji } from "@/components/notes/SpriteIcon";
+import { assembleDoc } from "@/lib/notes/editor/block-document";
+import { exportNote, type NoteFormat } from "@/lib/notes/note-export";
+import { copyPicture, NoteTooLongError, pictureOfNote } from "@/lib/notes/note-image";
 import { useTrashAction } from "@/hooks/use-trash-action";
 import {
   isNotePageTitleAvailable,
@@ -16,6 +21,9 @@ import {
 
 import type { NoteTag } from "./types";
 
+/** What a copied note can be. */
+export type CopyFormat = NoteFormat | "image";
+
 type UseNotePageActionsParams = {
   selectedPageId: string | null;
   selectedPage: NotePageRow | null | undefined;
@@ -24,8 +32,9 @@ type UseNotePageActionsParams = {
   selectedPageTags: NoteTag[];
   pageTitleDraft: string;
   activePageEmoji: string | null;
-  orderedVisibleBlockIds: string[];
-  selectedBlockMap: Map<string, NoteBlockRow>;
+  blocks: NoteBlockRow[];
+  /** The live editor, which holds what isn't saved yet. */
+  getEditor: () => Editor | null;
   setPageTitleDraft: Dispatch<SetStateAction<string>>;
   setPageTitleError: Dispatch<SetStateAction<string | null>>;
   setPageEmojiDraft: Dispatch<SetStateAction<string | null | undefined>>;
@@ -42,8 +51,8 @@ export function useNotePageActions({
   selectedPageTags,
   pageTitleDraft,
   activePageEmoji,
-  orderedVisibleBlockIds,
-  selectedBlockMap,
+  blocks,
+  getEditor,
   setPageTitleDraft,
   setPageTitleError,
   setPageEmojiDraft,
@@ -52,6 +61,7 @@ export function useNotePageActions({
   onDeleteSuccess,
 }: UseNotePageActionsParams) {
   const trash = useTrashAction();
+  const { toast } = useToast();
 
   const handleSummaryChange = (summary: string) => {
     if (selectedPageId) updateNotePageProperties(selectedPageId, { summary });
@@ -106,36 +116,39 @@ export function useNotePageActions({
     onCloseDeleteDialog();
   };
 
-  const handleCopyDocument = async () => {
-    if (!selectedPage) return;
+  const noteAs = (format: NoteFormat) =>
+    exportNote(
+      {
+        emoji: activePageEmoji && isEmoji(activePageEmoji) ? activePageEmoji : null,
+        title: pageTitleDraft || selectedPage?.title || "",
+        summary: selectedPageSummary,
+        tags: selectedPageTags.map((tag) => tag.name),
+        document:
+          getEditor()?.getJSON() ??
+          assembleDoc(blocks.map((row) => ({ id: row.id, parent_block_id: row.parent_block_id, sort_rank: row.sort_rank ?? "", type: row.type ?? "text", content: row.content ?? "" }))),
+      },
+      format,
+    );
 
-    const lines = [`${activePageEmoji ? `${activePageEmoji} ` : ""}${selectedPage.title?.trim() || "Untitled note"}`];
-
-    if (selectedPageSummary?.trim()) {
-      lines.push("", selectedPageSummary.trim());
+  const handleCopyDocument = async (format: CopyFormat) => {
+    try {
+      if (format === "image") {
+        const sheet = getEditor()?.view.dom.closest<HTMLElement>(".note-sheet");
+        if (!sheet) throw new Error("No open note");
+        await copyPicture(pictureOfNote(sheet));
+      } else {
+        await navigator.clipboard.writeText(noteAs(format));
+      }
+      toast({ message: { text: "Copied as text", markdown: "Copied as Markdown", image: "Copied as an image" }[format] });
+    } catch (error) {
+      toast({ message: error instanceof NoteTooLongError ? "This note is too long for one image" : "Couldn't copy the note", kind: "failed" });
     }
-
-    if (selectedPageTags.length > 0) {
-      lines.push("", `Tags: ${selectedPageTags.map((tag) => `#${tag.name}`).join(", ")}`);
-    }
-
-    const blockLines = orderedVisibleBlockIds
-      .map((blockId) => {
-        const serialized = selectedBlockMap.get(blockId)?.content ?? null;
-        return extractNoteText(serialized);
-      })
-      .filter((text) => text.length > 0);
-
-    if (blockLines.length > 0) {
-      lines.push("", ...blockLines.map((text) => `- ${text}`));
-    }
-
-    await navigator.clipboard.writeText(lines.join("\n"));
   };
 
   return {
     commitPageTitleDraft,
     handleCopyDocument,
+    noteAs,
     handleDeletePage,
     handleSelectPageEmoji,
     handleSummaryChange,

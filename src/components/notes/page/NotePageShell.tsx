@@ -21,7 +21,7 @@ import { EmptyState } from "@/components/shell/EmptyState";
 import { NotesEditorMainSkeleton } from "@/components/notes/NotesPageSkeleton";
 import { openInsertMenu, startLink, toggleChecklist } from "@/lib/notes/editor/note-tools";
 import { buildNoteBlockTree, flattenNoteBlockTree } from "@/lib/notes/notes-tree";
-import { useNotePageActions } from "./useNotePageActions";
+import { useNotePageActions, type CopyFormat } from "./useNotePageActions";
 import { buildOutlineEntries, formatTimestampLabel, normalizePageEmoji, parseProperties, resolveNoteTags } from "./utils";
 import { useAllTags } from "@/hooks/use-tags";
 
@@ -122,9 +122,9 @@ export function NotePageShell({
   // The draft stands in until the page has it, then gives way.
   if (page && pageEmojiDraft !== undefined && pageEmojiDraft === pageEmoji) setPageEmojiDraft(undefined);
 
-  // ─── Ordered blocks (read-only: outline, copy-document, block count) ─────────
+  // ─── Ordered blocks (read-only: outline, block count) ─────────
   // The single editor owns editing + undo; the shell only needs the page's
-  // blocks in document order for the outline and copy actions.
+  // blocks in document order for the outline.
   const selectedBlockMap = useMemo(
     () => new Map(selectedBlocks.map((block) => [block.id, block])),
     [selectedBlocks],
@@ -236,6 +236,7 @@ export function NotePageShell({
   const {
     commitPageTitleDraft,
     handleCopyDocument,
+    noteAs,
     handleDeletePage,
     handleSelectPageEmoji,
     handleSummaryChange,
@@ -249,8 +250,8 @@ export function NotePageShell({
     selectedPageTags: pageTags,
     pageTitleDraft,
     activePageEmoji,
-    orderedVisibleBlockIds,
-    selectedBlockMap,
+    blocks: selectedBlocks,
+    getEditor: () => singleEditorRef.current,
     setPageTitleDraft,
     setPageTitleError,
     setPageEmojiDraft,
@@ -304,14 +305,15 @@ export function NotePageShell({
   // The parent draws the bars from this handle, held in its state. The actions
   // are new functions on every render, so they go through a ref: passed straight
   // in, they would give the handle a new identity each time and loop.
-  const latestActionsRef = useRef({ handleToggleFavorite, handleCopyDocument, handleDeletePage, handleSelectedTagIdsChange });
+  const latestActionsRef = useRef({ handleToggleFavorite, handleCopyDocument, noteAs, handleDeletePage, handleSelectedTagIdsChange });
   useEffect(() => {
-    latestActionsRef.current = { handleToggleFavorite, handleCopyDocument, handleDeletePage, handleSelectedTagIdsChange };
+    latestActionsRef.current = { handleToggleFavorite, handleCopyDocument, noteAs, handleDeletePage, handleSelectedTagIdsChange };
   });
 
   const actions = useMemo(() => ({
     toggleFavorite: () => latestActionsRef.current.handleToggleFavorite(),
-    copyDocument: () => latestActionsRef.current.handleCopyDocument(),
+    copyDocument: (format: CopyFormat) => latestActionsRef.current.handleCopyDocument(format),
+    asText: () => latestActionsRef.current.noteAs("text"),
     deletePage: () => latestActionsRef.current.handleDeletePage(),
     setTagIds: (tagIds: string[]) => latestActionsRef.current.handleSelectedTagIdsChange(tagIds),
     insertBlock: () => runTool(openInsertMenu),
@@ -444,7 +446,9 @@ export type NotePageShellHandle = {
   tagIds: string[];
   updatedTimestamp: { relative: string; absolute: string } | null;
   toggleFavorite: () => void;
-  copyDocument: () => Promise<void>;
+  copyDocument: (format: CopyFormat) => Promise<void>;
+  /** The note as plain words, to share. */
+  asText: () => string;
   deletePage: () => void;
   setTagIds: (tagIds: string[]) => void;
   insertBlock: () => void;

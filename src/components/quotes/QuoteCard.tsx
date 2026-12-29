@@ -8,11 +8,13 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { LinkedFrom } from "@/components/links/LinkedFrom";
 import { RefField } from "@/components/links/RefField";
 import { quoteTextClass } from "@/components/quotes/look";
+import { ShareItem } from "@/components/shell/ShareItem";
 import { TaskLink } from "@/components/tasks/TaskLink";
 import { useDebouncedSave } from "@/hooks/use-debounced-save";
 import { reconcileEntityRefs } from "@/lib/links/links";
 import { toggleFavorite, updateQuote, type Quote } from "@/lib/quotes/quotes";
 import { useTrashAction } from "@/hooks/use-trash-action";
+import { quoteAsText } from "@/lib/shared/share-out";
 import { cn } from "@/lib/shared/utils";
 
 const ACTION =
@@ -138,6 +140,7 @@ export function QuoteCard({ quote }: { quote: Quote }) {
                 Add a link
               </DropdownMenuItem>
             )}
+            <ShareItem getText={() => quoteAsText({ text, author, link })} />
             <DropdownMenuItem variant="destructive" onClick={() => trash("quote", quote.id, quote.text)}>
               <Trash2 aria-hidden />
               Delete

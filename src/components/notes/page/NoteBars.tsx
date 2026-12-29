@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Copy, Ellipsis, Keyboard, Link2, ListChecks, List, PanelLeft, Plus, Redo2, Star, Tag, Timer, Trash2, Undo2 } from "lucide-react";
+import { Copy, Ellipsis, FileCode, Image as ImageIcon, Keyboard, Link2, ListChecks, List, PanelLeft, Plus, Redo2, Star, Tag, Timer, Trash2, Undo2 } from "lucide-react";
 
 import { SyncIndicator } from "@/components/SyncIndicator";
 import { EventComposeDialog } from "@/components/events/EventLogNow";
@@ -9,6 +9,8 @@ import { MarkdownCheatsheetDialog } from "@/components/notes/MarkdownCheatsheetD
 import { MoreMenu } from "@/components/shell/AppBar";
 import { TagSelector } from "@/components/tags/TagSelector";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ShareItem } from "@/components/shell/ShareItem";
+import type { CopyFormat } from "./useNotePageActions";
 import { cn } from "@/lib/shared/utils";
 
 /** A page holds this many tags at most. */
@@ -39,7 +41,9 @@ export type NoteBarProps = {
   onTogglePages: () => void;
   onOpenOutline: () => void;
   onToggleFavorite: () => void;
-  onCopyDocument: () => void;
+  onCopyDocument: (format: CopyFormat) => void;
+  /** The note as plain words, to share. */
+  getText: () => string;
   onDelete: () => void;
   onUndo: () => void;
   onRedo: () => void;
@@ -138,9 +142,10 @@ function NotePageMenu({
   pageId,
   isReady,
   onCopyDocument,
+  getText,
   onDelete,
   placement,
-}: Pick<NoteBarProps, "pageId" | "isReady" | "onCopyDocument" | "onDelete"> & { placement: "phone" | "desktop" }) {
+}: Pick<NoteBarProps, "pageId" | "isReady" | "onCopyDocument" | "getText" | "onDelete"> & { placement: "phone" | "desktop" }) {
   const [isCheatsheetOpen, setIsCheatsheetOpen] = useState(false);
   const [isLogOpen, setIsLogOpen] = useState(false);
 
@@ -157,10 +162,19 @@ function NotePageMenu({
         <Timer aria-hidden />
         Log an event
       </DropdownMenuItem>
-      <DropdownMenuItem disabled={!isReady} onClick={onCopyDocument}>
+      <DropdownMenuItem disabled={!isReady} onClick={() => onCopyDocument("text")}>
         <Copy aria-hidden />
-        Copy document
+        Copy as text
       </DropdownMenuItem>
+      <DropdownMenuItem disabled={!isReady} onClick={() => onCopyDocument("markdown")}>
+        <FileCode aria-hidden />
+        Copy as Markdown
+      </DropdownMenuItem>
+      <DropdownMenuItem disabled={!isReady} onClick={() => onCopyDocument("image")}>
+        <ImageIcon aria-hidden />
+        Copy as image
+      </DropdownMenuItem>
+      <ShareItem disabled={!isReady} getText={getText} />
       <DropdownMenuItem onClick={fromMenu(() => setIsCheatsheetOpen(true))}>
         <Keyboard aria-hidden />
         Shortcuts

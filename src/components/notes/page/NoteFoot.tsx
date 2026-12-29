@@ -45,7 +45,7 @@ export type NoteFootProps = {
  */
 export const NoteFoot = memo(function NoteFoot({ pageId, title, pageProperties, linkedReferences, linkedItems, attachments, isLoadingAttachments, createdAt, blockCount, onOpenPage }: NoteFootProps) {
   return (
-    <footer aria-label="About this note" className="mt-9 border-t border-border">
+    <footer aria-label="About this note" className="not-in-picture mt-9 border-t border-border">
       <LinkedFromSection pageId={pageId} title={title} references={linkedReferences} items={linkedItems} onOpenPage={onOpenPage} />
       <FilesSection pageId={pageId} pageProperties={pageProperties} attachments={attachments} isLoading={isLoadingAttachments} />
       <LoggedHereSection pageId={pageId} />

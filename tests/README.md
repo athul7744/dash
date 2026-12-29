@@ -27,6 +27,12 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 
 ## Current Notes Suites
 
+- `tests/notes/note-export.test.ts`
+  Covers a copied note as Markdown and as text: marks, links as their label, nested lines as list items, checkboxes, code, and a pasted list coming back out the same. Also how sharp its image is.
+
+- `tests/notes/note-image.dom.test.ts`
+  Covers what a note copied as a picture leaves out: its controls, the selection and its entrance.
+
 - `tests/notes/notes-content.test.ts`
   Covers note document normalization, legacy text fallback, serialization, plain-text extraction, merge edge cases, and markdown serialization (inline/block math, and single-block `taskLine` checkboxes).
 
@@ -229,6 +235,9 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 
 - `tests/shared/capture.test.ts`
   Covers the universal-capture classifier (`src/lib/shared/capture.ts`): `detectPlatform` host recognition (YouTube/Instagram/X/Reddit/GitHub, null otherwise), `looksLikeQuote`, and `classifyShare` picking the smart default target (URL → bookmark + platform, short text → quote, prose → note, empty → note; URL-in-text extraction). Also `captureFields` / `fitCaptureFields` (the words around a link become its note, a task gets its title from the text, a link is never titled with its own address) and the one field each target needs before it can be saved.
+
+- `tests/shared/share-out.test.ts`
+  Covers what a shared quote and bookmark read like.
 
 - `tests/shared/capture-flow.test.ts`
   Covers the capture write path below the UI (`src/lib/shared/capture-actions.ts`): a share payload read from search params, classified, projected onto each target by `buildCaptureInput` (and the fields each target drops), persisted by `saveCapture` with that app's spelling — a URL is a bookmark's address, a quote's source, a task's link, and a line of a note — the bookmark metadata refetch choosing `setTitle` from whether a title was given, and the deep link each result returns.

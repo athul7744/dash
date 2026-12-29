@@ -765,7 +765,7 @@ export function NotePageProperties({
 
   return (
     <div
-      className="mt-1"
+      className="not-in-picture mt-1"
     >
       <div className="flex items-center justify-between group/header">
         <button

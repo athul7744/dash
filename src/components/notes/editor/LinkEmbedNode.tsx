@@ -151,7 +151,7 @@ function LinkEmbedCard({ node, deleteNode, updateAttributes, editor, getPos }: R
       {/* A card's own actions. The editor's link toolbar can't serve one: that
           edits a link *mark*, and a card is a node — there is no mark to change,
           and removing it means removing the block. */}
-      <div className="note-link-embed-actions">
+      <div className="note-link-embed-actions not-in-picture">
         <button
           type="button"
           title="Open in browser"

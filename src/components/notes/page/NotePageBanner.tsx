@@ -44,7 +44,7 @@ type BannerProps = {
 
 /** Icon-only, so three controls sit lightly on top of the image. */
 const CONTROL_CLASS =
-  "inline-flex size-7 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white backdrop-blur-sm transition-colors hover:bg-black/75 disabled:opacity-60";
+  "not-in-picture inline-flex size-7 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white backdrop-blur-sm transition-colors hover:bg-black/75 disabled:opacity-60";
 
 /** The one thing an icon can't say: that the image is now draggable. */
 const HINT_CLASS =

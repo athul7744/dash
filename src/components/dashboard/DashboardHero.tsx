@@ -1,6 +1,6 @@
 "use client";
 
-import { motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
 import { useGreeting } from "@/hooks/use-greeting";
 import { useHeroAction } from "@/hooks/use-hero-action";
@@ -43,6 +43,8 @@ export function DashboardHero({ today, onOpenSearch }: { today: TodayHours; onOp
       <HeroSearch onOpen={onOpenSearch} />
 
       <div className="flex min-h-[100px] flex-col items-center gap-2">
+        {/* What is known on arrival comes in with the screen; what comes later fades in. */}
+        <AnimatePresence initial={false}>
         {ready ? (
           <motion.div key={kind === "moodYesterday" ? yesterdayKey : "today"} {...fade}>
             {kind === "moodYesterday" ? (
@@ -52,13 +54,14 @@ export function DashboardHero({ today, onOpenSearch }: { today: TodayHours; onOp
             )}
           </motion.div>
         ) : (
-          <MoodBones />
+          <MoodBones key="bones" />
         )}
         {ready && kind !== "none" && kind !== "mood" && kind !== "moodYesterday" ? (
           <motion.div key={kind} {...fade}>
             <HeroAction kind={kind} topTask={topTask} />
           </motion.div>
         ) : null}
+        </AnimatePresence>
       </div>
     </div>
   );

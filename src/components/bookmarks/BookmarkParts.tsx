@@ -14,6 +14,7 @@ import { useTrashAction } from "@/hooks/use-trash-action";
 import { markRead, type Bookmark } from "@/lib/bookmarks/bookmarks";
 import { refreshBookmarkTitle } from "@/lib/bookmarks/fetch-metadata";
 import { bookmarkAsText } from "@/lib/shared/share-out";
+import { DONE_COLOR, burst, move } from "@/lib/shared/flourish";
 import { cn } from "@/lib/shared/utils";
 import { deleteEntityAttachments } from "@/lib/storage/attachments";
 
@@ -61,7 +62,11 @@ export function ReadButton({ bookmark }: { bookmark: Bookmark }) {
   return (
     <button
       type="button"
-      onClick={() => void markRead(bookmark.id, bookmark.unread)}
+      onClick={(event) => {
+        move(event.currentTarget, "pop");
+        if (bookmark.unread) burst(event.currentTarget, { color: DONE_COLOR, size: 0.7 });
+        void markRead(bookmark.id, bookmark.unread);
+      }}
       aria-label={label}
       aria-pressed={bookmark.unread}
       title={label}

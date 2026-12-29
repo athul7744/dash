@@ -8,6 +8,7 @@ import { NewItemDialog } from "@/components/capture/NewItemDialog";
 import { CollectionHeading } from "@/components/CollectionHeading";
 import { DashboardQuote } from "@/components/dashboard/DashboardQuote";
 import { EmptyState } from "@/components/shell/EmptyState";
+import { LeavingItem, LeavingItems } from "@/components/motion/LeavingItems";
 import { LoadMoreSentinel } from "@/components/shell/LoadMoreSentinel";
 import { HeroPanel } from "@/components/shell/HeroPanel";
 import { Button } from "@/components/ui/button";
@@ -72,12 +73,14 @@ export default function QuotesPage() {
 
               {/* Masonry — variable-height cards pack tightly into columns. content-visibility
                   keeps off-screen cards from costing layout/paint, so the DOM stays flat. */}
-              <div className="columns-1 gap-[18px] md:columns-2 lg:columns-3">
+              <div className="relative columns-1 gap-[18px] md:columns-2 lg:columns-3">
+                <LeavingItems>
                 {quotes.map((quote) => (
-                  <div key={quote.id} className="mb-3.5 break-inside-avoid sm:mb-[18px] [content-visibility:auto] [contain-intrinsic-size:auto_180px]">
+                  <LeavingItem key={quote.id} className="mb-3.5 break-inside-avoid sm:mb-[18px] [content-visibility:auto] [contain-intrinsic-size:auto_180px]">
                     <QuoteCard quote={quote} />
-                  </div>
+                  </LeavingItem>
                 ))}
+                </LeavingItems>
               </div>
 
               {hasMore ? (

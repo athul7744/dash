@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useQuery } from "@powersync/react";
+import { useCachedQuery } from "@/hooks/use-cached-query";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowRight, Plus } from "lucide-react";
 import { v4 as uuidv4 } from "uuid";
@@ -19,6 +19,8 @@ import { logger } from "@/lib/shared/logger";
 import { getDueDateInfo, setTaskState } from "@/lib/tasks/tasks";
 import { logLinkedEvents, recordTaskState, trackTaskCompletion } from "@/lib/tasks/undo-state";
 import { haptic } from "@/lib/shared/haptics";
+import { DONE_COLOR, burst, move } from "@/lib/shared/flourish";
+import { DrawnCheck } from "@/components/motion/DrawnCheck";
 
 import { TaskBones } from "./DashBones";
 import { DASH_LINK, DashSection } from "./DashSection";
@@ -26,6 +28,8 @@ import { DASH_LINK, DashSection } from "./DashSection";
 type TaskRow = Task & { id: string };
 
 const MAX_VISIBLE = 5;
+/** How long a ticked task stays to be seen. Its write waits longer (`setTaskState`), so the row is still there. */
+const TICKED_MS = 600;
 
 export function TodayTasks() {
   const reduce = useReducedMotion();
@@ -34,7 +38,7 @@ export function TodayTasks() {
   // Pending, top-level, dated tasks — bucketed in JS via getDueDateInfo so the
   // labels match the Tasks page exactly (local-midnight comparison avoids the
   // ISO/UTC off-by-one a raw SQL date() filter would introduce).
-  const { data: dated = [], isLoading } = useQuery<TaskRow>(
+  const { data: dated = [], isLoading } = useCachedQuery<TaskRow>(
     `SELECT * FROM tasks
      WHERE state = 'pending' AND parent_id IS NULL
        AND due_date IS NOT NULL AND due_date != ''
@@ -42,6 +46,7 @@ export function TodayTasks() {
   );
 
   const [completedIds, setCompletedIds] = useState<Set<string>>(new Set());
+  const [tickedIds, setTickedIds] = useState<Set<string>>(new Set());
   const [title, setTitle] = useState("");
 
   const { due, upcomingCount } = useMemo(() => {
@@ -61,16 +66,33 @@ export function TodayTasks() {
   const visible = due.slice(0, MAX_VISIBLE);
   const hidden = due.length - visible.length;
 
-  const showAgain = (id: string) =>
-    setCompletedIds((prev) => {
-      const next = new Set(prev);
-      next.delete(id);
-      return next;
-    });
+  const without = (id: string) => (prev: Set<string>) => {
+    const next = new Set(prev);
+    next.delete(id);
+    return next;
+  };
+  const leaving = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
-  const complete = (task: TaskRow) => {
+  const showAgain = (id: string) => {
+    clearTimeout(leaving.current.get(id));
+    setTickedIds(without(id));
+    setCompletedIds(without(id));
+  };
+
+  const complete = (task: TaskRow, button: Element) => {
+    if (tickedIds.has(task.id)) return;
     haptic();
-    setCompletedIds((prev) => new Set(prev).add(task.id));
+    move(button.firstElementChild, "pop");
+    burst(button, { color: DONE_COLOR });
+    const leave = () => {
+      setCompletedIds((prev) => new Set(prev).add(task.id));
+      setTickedIds(without(task.id));
+    };
+    if (reduce) leave();
+    else {
+      setTickedIds((prev) => new Set(prev).add(task.id));
+      leaving.current.set(task.id, setTimeout(leave, TICKED_MS));
+    }
     const undo = db
       .getAll<Task>("SELECT * FROM tasks WHERE parent_id = ?", [task.id])
       .then((subtasks) => {
@@ -130,6 +152,7 @@ export function TodayTasks() {
           <ul>
             <AnimatePresence initial={false}>
               {visible.map((task) => {
+                const ticked = tickedIds.has(task.id);
                 const info = getDueDateInfo(task.due_date ? new Date(task.due_date) : undefined);
                 return (
                   <motion.li
@@ -143,17 +166,24 @@ export function TodayTasks() {
                   >
                     <button
                       type="button"
-                      onClick={() => complete(task)}
+                      onClick={(event) => complete(task, event.currentTarget)}
                       aria-label="Mark complete"
                       className="group grid h-12 w-11 shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <span className="size-6 rounded-full border-2 border-app/70 transition-colors group-hover:border-emerald-500 group-hover:bg-emerald-500/20" />
+                      <span
+                        className={cn(
+                          "grid size-6 place-items-center rounded-full border-2 transition-colors",
+                          ticked ? "border-emerald-500 bg-emerald-500 text-white" : "border-app/70 group-hover:border-emerald-500 group-hover:bg-emerald-500/20",
+                        )}
+                      >
+                        <DrawnCheck on={ticked} className="size-3.5" />
+                      </span>
                     </button>
                     <Link
                       href="/tasks"
                       className="ml-1 flex min-h-12 min-w-0 flex-1 items-center rounded-lg text-[17px] font-medium text-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <span className="truncate">{stripRefs(task.title || "") || "Untitled task"}</span>
+                      <span className={cn("truncate line-through transition-[color,text-decoration-color] duration-300", ticked ? "text-foreground/60 decoration-current" : "decoration-transparent")}>{stripRefs(task.title || "") || "Untitled task"}</span>
                     </Link>
                     <span className={cn("ml-2 shrink-0 rounded-full px-2.5 py-1 text-xs", info.bg, info.text)}>{info.label}</span>
                   </motion.li>

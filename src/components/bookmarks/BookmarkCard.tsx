@@ -17,6 +17,7 @@ import {
   updateBookmark,
 } from "@/lib/bookmarks/bookmarks";
 import { reconcileEntityRefs } from "@/lib/links/links";
+import { starred } from "@/lib/shared/flourish";
 import { cn } from "@/lib/shared/utils";
 
 import { ACTION_BTN, BookmarkMenu, BookmarkPicture, ReadButton, useRefetch, type BookmarkItemProps } from "./BookmarkParts";
@@ -144,7 +145,10 @@ export function BookmarkCard({ bookmark, loading = false, tagIds = [], image = n
             />
             <button
               type="button"
-              onClick={() => void toggleFavorite(bookmark.id)}
+              onClick={(event) => {
+                starred(event.currentTarget, !bookmark.favorite);
+                void toggleFavorite(bookmark.id);
+              }}
               aria-label={bookmark.favorite ? "Unstar bookmark" : "Star bookmark"}
               aria-pressed={bookmark.favorite}
               className={cn(ACTION_BTN, bookmark.favorite ? "text-amber-500" : "text-muted-foreground hover:text-amber-500")}

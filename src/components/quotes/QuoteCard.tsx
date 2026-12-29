@@ -15,6 +15,7 @@ import { reconcileEntityRefs } from "@/lib/links/links";
 import { toggleFavorite, updateQuote, type Quote } from "@/lib/quotes/quotes";
 import { useTrashAction } from "@/hooks/use-trash-action";
 import { quoteAsText } from "@/lib/shared/share-out";
+import { starred } from "@/lib/shared/flourish";
 import { cn } from "@/lib/shared/utils";
 
 const ACTION =
@@ -122,7 +123,10 @@ export function QuoteCard({ quote }: { quote: Quote }) {
         <EventLogNow subjectId={quote.id} subjectKind="quote" variant="icon" inCard />
         <button
           type="button"
-          onClick={() => void toggleFavorite(quote.id)}
+          onClick={(event) => {
+            starred(event.currentTarget, !quote.favorite);
+            void toggleFavorite(quote.id);
+          }}
           aria-label={quote.favorite ? "Unstar quote" : "Star quote"}
           aria-pressed={quote.favorite}
           className={cn(ACTION, quote.favorite ? "text-amber-600 dark:text-amber-400" : "text-foreground/65 hover:text-foreground")}

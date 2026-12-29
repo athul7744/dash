@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { KeyboardEvent } from "react";
+import type { CSSProperties, KeyboardEvent } from "react";
 import Link from "next/link";
 import { format } from "date-fns";
 
@@ -12,6 +12,7 @@ import { useHourPainting } from "@/hooks/use-hour-painting";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useAllTags } from "@/hooks/use-tags";
 import { summarizeDayHighlights } from "@/lib/highlights/highlights";
+import { move } from "@/lib/shared/flourish";
 import { cn } from "@/lib/shared/utils";
 import { tagColors } from "@/lib/tasks/colors";
 import { ACTIVITY_CELL_CLASSES } from "@/lib/tracker/activities";
@@ -82,6 +83,12 @@ export function TimeGrid({ days, data, colorMap, brush, onPaint, ratings, onRate
   const layout: Layout = days.length === 1 ? "day-halves" : isPhone ? "week-columns" : "day-strips";
 
   const dayKeys = useMemo(() => days.map((day) => localDateKey(day)), [days]);
+
+  // The next days come in from the right, earlier ones from the left.
+  const [shown, setShown] = useState({ first: dayKeys[0], from: 0 });
+  if (shown.first !== dayKeys[0]) setShown({ first: dayKeys[0], from: dayKeys[0] > shown.first ? 1 : -1 });
+  const slide = shown.from ? "slide-in-side" : "animate-fade-slide-in";
+  const slideStyle = { "--slide-from": shown.from } as CSSProperties;
   // The week's highlights, for the mark beside each day's name: one pass over the
   // registry answers every day.
   const eventsByDay = useHighlightsForDays(dayKeys);
@@ -109,7 +116,11 @@ export function TimeGrid({ days, data, colorMap, brush, onPaint, ratings, onRate
   const bindHours = useHourPainting({
     brush,
     activityAt: (day, hour) => data.get(hourCellKey(localDateKey(day), hour))?.activityName,
-    onPaint: (day, hour, ink) => onPaint(day, hour, data.get(hourCellKey(localDateKey(day), hour)), ink),
+    onPaint: (day, hour, ink) => {
+      const cell = rootRef.current?.querySelector(`[data-day="${localDateKey(day)}"] [data-hour="${hour}"]`);
+      move(cell, ink === null ? "shrink" : "paint");
+      onPaint(day, hour, data.get(hourCellKey(localDateKey(day), hour)), ink);
+    },
   });
 
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -220,7 +231,7 @@ export function TimeGrid({ days, data, colorMap, brush, onPaint, ratings, onRate
 
   if (layout === "week-columns") {
     return (
-      <div key={dayKeys[0]} ref={rootRef} onKeyDown={handleKeyDown} className="flex animate-fade-slide-in gap-[3px]">
+      <div key={dayKeys[0]} ref={rootRef} onKeyDown={handleKeyDown} style={slideStyle} className={cn("flex gap-[3px]", slide)}>
         <div aria-hidden className="w-[22px] shrink-0 text-center text-xs leading-[21px] text-muted-foreground tabular-nums">
           <div className={cn(STICKY_DAY, "h-[88px]")} />
           {Array.from({ length: 24 }, (_, hour) => (
@@ -326,7 +337,7 @@ export function TimeGrid({ days, data, colorMap, brush, onPaint, ratings, onRate
   }
 
   return (
-    <div key={dayKeys[0]} ref={rootRef} onKeyDown={handleKeyDown} className="animate-fade-slide-in">
+    <div key={dayKeys[0]} ref={rootRef} onKeyDown={handleKeyDown} style={slideStyle} className={slide}>
       <div aria-hidden className="mb-1.5 ml-[138px] flex text-xs text-muted-foreground tabular-nums">
         {Array.from({ length: 24 }, (_, hour) => (
           <span key={hour} className="min-w-0 flex-1 pl-[3px] max-lg:pl-px">{hour}</span>
@@ -461,9 +472,18 @@ function MoodSelect({
   onAccent?: boolean;
   className?: string;
 }) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
   return (
-    <Select value={score} onValueChange={(value: number | null) => value != null && onRate?.(localDateKey(day), Number(value))}>
+    <Select
+      value={score}
+      onValueChange={(value: number | null) => {
+        if (value == null) return;
+        move(triggerRef.current?.firstElementChild, "hop");
+        onRate?.(localDateKey(day), Number(value));
+      }}
+    >
       <SelectTrigger
+        ref={triggerRef}
         aria-label={`Mood on ${format(day, "EEEE d MMMM")}: ${mood?.label ?? "not rated"}`}
         className={cn(
           "justify-center gap-0 rounded-xl border-none bg-transparent p-0 dark:bg-transparent dark:hover:bg-transparent [&>svg]:hidden",

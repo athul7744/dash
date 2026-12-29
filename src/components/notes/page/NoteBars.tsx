@@ -11,6 +11,7 @@ import { TagSelector } from "@/components/tags/TagSelector";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ShareItem } from "@/components/shell/ShareItem";
 import type { CopyFormat } from "./useNotePageActions";
+import { starred } from "@/lib/shared/flourish";
 import { cn } from "@/lib/shared/utils";
 
 /** A page holds this many tags at most. */
@@ -75,7 +76,10 @@ function FavoriteButton({ isFavorite, isReady, onToggleFavorite }: Pick<NoteBarP
       label={isFavorite ? "Remove from favorites" : "Add to favorites"}
       aria-pressed={isFavorite}
       disabled={!isReady}
-      onClick={onToggleFavorite}
+      onClick={(event) => {
+        starred(event.currentTarget, !isFavorite);
+        onToggleFavorite();
+      }}
       className={cn(isFavorite && "text-app hover:text-app")}
     >
       <Star className={cn("size-5 sm:size-[18px]", isFavorite && "fill-current")} aria-hidden />

@@ -154,6 +154,32 @@ describe("completing a task from its card", () => {
   });
 });
 
+describe("a tick is seen before its row goes", () => {
+  it("in a card's subtasks", async () => {
+    add("a");
+    add("s1", { parent_id: "a" });
+    add("s2", { parent_id: "a" });
+    showCard("a");
+    click("Complete s1");
+    await wait(300);
+    expect(screen.getByRole("button", { name: "Reopen s1" })).toBeTruthy();
+    await wait(900);
+    expect(screen.queryByRole("button", { name: "Reopen s1" })).toBeNull();
+  });
+
+  it("on Dash, where an Undo in that moment keeps it", async () => {
+    add("a", { due_date: day(10) });
+    render(<ToastProvider><TodayTasks /></ToastProvider>);
+    click("Mark complete");
+    await wait(300);
+    expect(screen.getByRole("button", { name: "Mark complete" })).toBeTruthy();
+    click("Undo");
+    await wait(2000);
+    expect(screen.getByRole("button", { name: "Mark complete" })).toBeTruthy();
+    expect(task("a").state).toBe("pending");
+  });
+});
+
 describe("completing a task from Dash", () => {
   it("does and undoes all that the card does", async () => {
     add("a", { title: "Cut hair [[Haircut|event:3f2504e0-4f89-41d3-9a0c-0305e82c3301]]", due_date: day(10) });

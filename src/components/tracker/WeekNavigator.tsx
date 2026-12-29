@@ -29,7 +29,7 @@ interface WeekNavigatorProps {
 }
 
 const STEP =
-  "grid size-[46px] shrink-0 place-items-center rounded-full outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring sm:size-10";
+  "grid size-[46px] shrink-0 place-items-center rounded-full outline-none transition-[background-color,scale] hover:bg-accent active:scale-85 focus-visible:ring-2 focus-visible:ring-ring sm:size-10";
 /** A select that reads as the words it sits among. */
 const PLAIN_SELECT =
   "gap-0 rounded-md border-none bg-transparent px-1 py-0 dark:bg-transparent dark:hover:bg-transparent hover:underline hover:underline-offset-4 data-[size=default]:h-11 data-[size=default]:sm:h-9 [&>svg]:hidden";

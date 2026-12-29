@@ -1,4 +1,9 @@
+import type { ReactNode } from "react";
 import { MotionGlobalConfig } from "motion/react";
+import { vi } from "vitest";
+
+// Next ships the React build that has it; the one installed for tests does not.
+vi.mock("react", async (original) => ({ ...(await original<object>()), ViewTransition: ({ children }: { children: ReactNode }) => children }));
 
 /**
  * jsdom setup shared by the DOM test project. jsdom does not implement

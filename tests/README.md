@@ -307,6 +307,9 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 - `tests/search/tag-rename.test.ts`
   Covers a tag rename reaching the index: the items that carry the tag are read again, and no others.
 
+- `tests/search/journal-search.test.ts`
+  Covers journal entries in the index, on real SQLite: found by their words and not by weekday, named by their date, the `kind:journal` filter, no row for an empty day, and an emptied entry leaving.
+
 - `tests/search/palette.dom.test.tsx`
   Covers the search screen: a journal entry opening its day, going to every place, a pill browsing one app, the pill and a typed `kind:` token being the same filter, tag completion, tasks opening over the page and notes as their page, capture, and the arrow and Enter keys.
 
@@ -316,9 +319,6 @@ This folder holds the project's Vitest suites and lightweight test helpers.
   Covers `setEntityTags` and `deleteEntityTags`: rows added and removed to match the new set, stable ids, and the owning row touched once per change so search reads it again.
 
 - `tests/tags/manage-tags.test.ts`
-- `tests/search/journal-search.test.ts`
-  Covers journal entries in the index, on real SQLite: found by their words and not by weekday, named by their date, the `kind:journal` filter, no row for an empty day, and an emptied entry leaving.
-
   Covers renaming, recoloring and deleting a tag on a real SQLite, and `restoreDeletedTag` putting the tag and every link back under the same ids.
 
 - `tests/tags/create-tag.test.ts`
@@ -496,7 +496,7 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 
 - `bun run test` — one-shot run of both layers: the node-based suites, then the jsdom integration suites.
 - `bun run test:node` — only the node-based suites.
-- `bun run test:dom` — only the jsdom-backed integration run. Uses `tests/setup/dom.ts` (via `setupFiles`) to stub `window.matchMedia`, `ResizeObserver`, `IntersectionObserver`, and `PointerEvent` (without it a fired pointer event loses its coordinates and every drag measures NaN), and to set `MotionGlobalConfig.skipAnimations` so Motion components mount and `AnimatePresence` exits resolve synchronously under jsdom.
+- `bun run test:dom` — only the jsdom-backed integration run. Uses `tests/setup/dom.ts` (via `setupFiles`) to stub `window.matchMedia`, `ResizeObserver`, `IntersectionObserver`, and `PointerEvent` (without it a fired pointer event loses its coordinates and every drag measures NaN), to stand in for React's `ViewTransition`, and to set `MotionGlobalConfig.skipAnimations` so Motion components mount and `AnimatePresence` exits resolve synchronously under jsdom.
 - `bun run test:watch` — watch mode while developing.
 - `bunx vitest run tests/notes` — focused node-based notes test run when working on notes behavior.
 - `bunx vitest run --config vitest.dom.config.ts tests/notes/editor/block-commands.dom.test.ts` — focused DOM integration run for editor block-command behavior.

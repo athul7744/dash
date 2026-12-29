@@ -9,6 +9,7 @@ import { useQuotes } from "@/hooks/use-quotes";
 import { pickDailyQuote } from "@/lib/quotes/daily";
 import { stripRefs } from "@/lib/links/tokens";
 import { getLinkHost, normalizeUrl } from "@/lib/tasks/tasks";
+import { move } from "@/lib/shared/flourish";
 import { cn } from "@/lib/shared/utils";
 
 import { QuoteBones } from "./DashBones";
@@ -59,9 +60,10 @@ export function DashboardQuote({ variant = "card" }: { variant?: "card" | "hero"
   if (isLoading && variant === "card") return <QuoteBones />;
   if (isLoading || !current) return null;
 
-  const showAnother = () => {
+  const showAnother = (button: Element) => {
     if (quotes.length < 2) return;
     const others = quotes.filter((q) => q.id !== current.id);
+    move(button.querySelector("svg"), "tumble");
     setOverrideId(others[Math.floor(Math.random() * others.length)].id);
   };
 
@@ -75,7 +77,7 @@ export function DashboardQuote({ variant = "card" }: { variant?: "card" | "hero"
           &ldquo;
         </span>
         <h2 className="mb-4 font-heading text-lg leading-tight font-bold text-app">Quote of the day</h2>
-        <figure>
+        <figure key={current.id} className={cn(overrideId && "animate-fade-slide-in")}>
           {/* A line reads large; a paragraph at that size would push the list off the screen. */}
           <blockquote
             className={cn(
@@ -90,7 +92,7 @@ export function DashboardQuote({ variant = "card" }: { variant?: "card" | "hero"
           <Attribution author={current.author} link={current.link} className="mt-3.5 text-base text-foreground/75 italic" />
         </figure>
         {quotes.length > 1 ? (
-          <Button variant="outline" onClick={showAnother} className="mt-4.5 border-app/50 bg-transparent text-[15px] sm:mt-5 sm:h-[42px] sm:px-5 dark:border-app/50 dark:bg-transparent">
+          <Button variant="outline" onClick={(event) => showAnother(event.currentTarget)} className="mt-4.5 border-app/50 bg-transparent text-[15px] sm:mt-5 sm:h-[42px] sm:px-5 dark:border-app/50 dark:bg-transparent">
             <Shuffle aria-hidden />
             Show another
           </Button>
@@ -108,7 +110,7 @@ export function DashboardQuote({ variant = "card" }: { variant?: "card" | "hero"
         <span className="absolute top-2.5 right-3.5 h-[100px] font-serif text-[170px] leading-none text-app opacity-[0.28]">&ldquo;</span>
       }
     >
-      <figure>
+      <figure key={current.id} className={cn(overrideId && "animate-fade-slide-in")}>
         <blockquote className="mt-4 mb-2.5 whitespace-pre-line sm:pr-20 font-serif text-[27px] leading-[1.35] text-balance text-foreground">
           {stripRefs(current.text)}
         </blockquote>
@@ -117,7 +119,7 @@ export function DashboardQuote({ variant = "card" }: { variant?: "card" | "hero"
 
       <div className="mt-2 flex items-center gap-[22px]">
         {quotes.length > 1 ? (
-          <button type="button" onClick={showAnother} className={DASH_LINK}>
+          <button type="button" onClick={(event) => showAnother(event.currentTarget)} className={DASH_LINK}>
             <Shuffle aria-hidden />
             Show another
           </button>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { format, isToday, isYesterday, subDays } from "date-fns";
 import { Check, ChevronDown, Clock, MapPin, Plus, StickyNote, Timer } from "lucide-react";
 
@@ -14,6 +14,7 @@ import { FormHead } from "@/components/shell/FormHead";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { logOccurrence, updateOccurrence, type Occurrence } from "@/lib/events/events";
 import type { RefKind } from "@/lib/links/tokens";
+import { burst, move } from "@/lib/shared/flourish";
 import { cn } from "@/lib/shared/utils";
 
 /** Stopwatch mark — the app's identity for "log a moment" (distinct from Plus/History). */
@@ -69,6 +70,13 @@ export function EventLogNow({ subjectId, subjectKind = "event", defaultPlace = "
   const [seq, setSeq] = useState(0);
   const isDesktop = useMediaQuery("(min-width: 640px)");
   const asPopover = inCard && isDesktop;
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  // Once the form is out of the way.
+  const celebrate = () =>
+    setTimeout(() => {
+      move(triggerRef.current?.querySelector("svg"), "wiggle");
+      burst(triggerRef.current);
+    }, 180);
 
   const name = label ?? (variant === "main" ? "Log now" : "Log an event");
   // Logging is always the Events app's action, so it keeps that accent on a
@@ -98,7 +106,7 @@ export function EventLogNow({ subjectId, subjectKind = "event", defaultPlace = "
           if (next) setSeq((n) => n + 1); // fresh Compose state each open
         }}
       >
-        <PopoverTrigger {...trigger} />
+        <PopoverTrigger ref={triggerRef} {...trigger} />
         <PopoverContent data-app="events" align="end" className="w-[352px] gap-0 rounded-[28px] p-6">
           <ComposeForm
             key={seq}
@@ -106,9 +114,10 @@ export function EventLogNow({ subjectId, subjectKind = "event", defaultPlace = "
             submitLabel="Log"
             initial={{ place: defaultPlace }}
             placeSuggestions={placeSuggestions}
-            onSubmit={({ action, at, place, note }) =>
-              void logOccurrence(subjectId, { at, action, place, note, source: "manual", subjectKind })
-            }
+            onSubmit={({ action, at, place, note }) => {
+              void logOccurrence(subjectId, { at, action, place, note, source: "manual", subjectKind });
+              celebrate();
+            }}
             onDone={() => setOpen(false)}
           />
         </PopoverContent>
@@ -118,7 +127,7 @@ export function EventLogNow({ subjectId, subjectKind = "event", defaultPlace = "
 
   return (
     <>
-      <button type="button" {...trigger} onClick={() => setOpen(true)} />
+      <button ref={triggerRef} type="button" {...trigger} onClick={() => setOpen(true)} />
       <EventComposeDialog
         subjectId={subjectId}
         subjectKind={subjectKind}
@@ -126,6 +135,7 @@ export function EventLogNow({ subjectId, subjectKind = "event", defaultPlace = "
         placeSuggestions={placeSuggestions}
         open={open}
         onOpenChange={setOpen}
+        onLogged={celebrate}
       />
     </>
   );
@@ -142,7 +152,8 @@ export function EventComposeDialog({
   placeSuggestions = [],
   open,
   onOpenChange,
-}: Omit<LogProps, "variant" | "label" | "inCard"> & { open: boolean; onOpenChange: (open: boolean) => void }) {
+  onLogged,
+}: Omit<LogProps, "variant" | "label" | "inCard"> & { open: boolean; onOpenChange: (open: boolean) => void; onLogged?: () => void }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent data-app="events" className="gap-0">
@@ -152,9 +163,10 @@ export function EventComposeDialog({
             submitLabel="Log"
             initial={{ place: defaultPlace }}
             placeSuggestions={placeSuggestions}
-            onSubmit={({ action, at, place, note }) =>
-              void logOccurrence(subjectId, { at, action, place, note, source: "manual", subjectKind })
-            }
+            onSubmit={({ action, at, place, note }) => {
+              void logOccurrence(subjectId, { at, action, place, note, source: "manual", subjectKind });
+              onLogged?.();
+            }}
             onDone={() => onOpenChange(false)}
           />
         ) : null}
@@ -346,7 +358,7 @@ function ComposeForm({
       </button>
 
       {whenOpen ? (
-        <div className="pb-3">
+        <div className="animate-fade-slide-in pb-3">
           <div className="mb-2 flex flex-wrap gap-1.5">
             {CHIPS.map((c) => (
               <button

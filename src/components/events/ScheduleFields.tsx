@@ -89,7 +89,7 @@ export function ScheduleFields({
       </button>
 
       {open ? (
-        <div>
+        <div className="animate-fade-slide-in">
           <div className="flex flex-wrap gap-1.5 pt-0.5 pb-3">
             {onClear ? (
               <button type="button" onClick={onClear} aria-pressed={!s} className={cn(PILL, s ? PILL_OFF : PILL_ON)}>

@@ -32,6 +32,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { DrawnCheck } from "@/components/motion/DrawnCheck";
+import { tickedBox } from "@/lib/shared/flourish";
 import { cn } from "@/lib/shared/utils";
 
 import {
@@ -268,7 +270,10 @@ function PropertyValueEditor({
         <div className="flex items-center h-11 sm:h-8 px-1.5">
           <button
             type="button"
-            onClick={() => handleChange(!(localValue === true))}
+            onClick={(event) => {
+              tickedBox(event.currentTarget, localValue !== true);
+              handleChange(localValue !== true);
+            }}
             onFocus={() => setIsFocused(true)}
             onBlur={() => setIsFocused(false)}
             className={cn(
@@ -279,7 +284,7 @@ function PropertyValueEditor({
             )}
             aria-label="Toggle checkbox"
           >
-            {localValue === true ? <Check className="h-2.5 w-2.5 stroke-[3]" /> : null}
+            <DrawnCheck on={localValue === true} className="size-3" />
           </button>
         </div>
       );

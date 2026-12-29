@@ -150,7 +150,7 @@ export function CaptureTriage({
 
   const handleDone = () => {
     if (mode === "modal") onClose?.();
-    else router.push("/");
+    else router.replace("/");
   };
 
   const captureAnother = () => {
@@ -170,7 +170,7 @@ export function CaptureTriage({
     return (
       <>
         {heading}
-        <CaptureSaved result={saved} onOpen={mode === "modal" ? onClose : undefined} onAnother={captureAnother} onDone={handleDone} />
+        <CaptureSaved result={saved} onOpen={mode === "modal" ? onClose : undefined} onAnother={captureAnother} replace={mode !== "modal"} onDone={handleDone} />
       </>
     );
   }

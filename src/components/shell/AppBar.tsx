@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { Logs, MoreHorizontal, MoreVertical, Search, Settings } from "lucide-react";
 
 import { LogViewerDialog } from "@/components/LogViewerDialog";
+import { SharedPart } from "@/components/motion/ScreenTransition";
 import { useCommandPalette } from "@/components/command/CommandPaletteProvider";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { dispatchOpenSettings } from "@/components/shell/open-settings";
@@ -42,7 +43,7 @@ export function AppLinks({ current, placement }: { current?: string; placement: 
     <nav aria-label="Apps" className={cn("flex items-center", bar ? "w-full" : "gap-0.5")}>
       {items.map(({ id, name, href, Icon }) => {
         const active = id === current;
-        return (
+        const link = (
           <Link
             key={id}
             href={href}
@@ -51,7 +52,7 @@ export function AppLinks({ current, placement }: { current?: string; placement: 
             aria-current={active ? "page" : undefined}
             title={bar ? undefined : name}
             className={cn(
-              "flex items-center justify-center gap-1.5 rounded-full text-app outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+              "flex items-center justify-center gap-1.5 rounded-full text-app outline-none transition-[color,background-color,scale] active:scale-92 focus-visible:ring-2 focus-visible:ring-ring",
               bar ? "h-[46px] min-w-0" : "h-[42px] min-w-[42px]",
               active ? "bg-app-tint" : "hover:bg-accent",
               // On a phone the named app takes the slack; with none named (Day,
@@ -69,6 +70,8 @@ export function AppLinks({ current, placement }: { current?: string; placement: 
             ) : null}
           </Link>
         );
+        // The named pill travels to the next app.
+        return active ? <SharedPart key={id} name={`app-pill-${placement}`}>{link}</SharedPart> : link;
       })}
     </nav>
   );
@@ -90,7 +93,7 @@ export function PhoneAppBar({ current, tools }: { current?: string; tools?: Reac
   const shell = "flex h-14 items-center rounded-full border border-foreground/14 bg-popover p-1 shadow-lg";
 
   return (
-    <>
+    <SharedPart name="app-bar">
       {/* Lets a list fade out behind the bar instead of being cut by it. */}
       <div
         aria-hidden
@@ -116,7 +119,7 @@ export function PhoneAppBar({ current, tools }: { current?: string; tools?: Reac
           </div>
         )}
       </div>
-    </>
+    </SharedPart>
   );
 }
 

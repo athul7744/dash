@@ -1,5 +1,6 @@
 import { Eraser } from "lucide-react";
 
+import { move } from "@/lib/shared/flourish";
 import { cn } from "@/lib/shared/utils";
 import { ERASER_BRUSH } from "@/lib/tracker/hour-runs";
 import { splitPillRows } from "@/lib/tracker/pill-rows";
@@ -28,7 +29,10 @@ export function ActivityToolbar({ activities, active, onSelect, phoneRows = 2 }:
       {/* Outside the strip, so it stays put while the pills scroll. */}
       <button
         type="button"
-        onClick={() => onSelect(erasing ? null : ERASER_BRUSH)}
+        onClick={(event) => {
+          if (!erasing) move(event.currentTarget.firstElementChild, "rub");
+          onSelect(erasing ? null : ERASER_BRUSH);
+        }}
         aria-pressed={erasing}
         aria-label="Erase"
         title="Erase"

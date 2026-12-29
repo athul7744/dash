@@ -8,6 +8,7 @@ import { MapPin, Plus, Search } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
 import { CollectionHeading } from "@/components/CollectionHeading";
 import { EmptyState } from "@/components/shell/EmptyState";
+import { LeavingItem, LeavingItems } from "@/components/motion/LeavingItems";
 import { LoadMoreSentinel } from "@/components/shell/LoadMoreSentinel";
 import { TagFilterButton } from "@/components/tags/TagFilterButton";
 import { Button } from "@/components/ui/button";
@@ -325,16 +326,18 @@ export default function EventsPage() {
             ) : null}
 
             {/* content-visibility keeps off-screen cards from costing layout/paint. */}
-            <div className="columns-1 gap-[18px] md:columns-2 lg:columns-3">
+            <div key={tab} className="relative animate-fade-slide-in columns-1 gap-[18px] md:columns-2 lg:columns-3">
+              <LeavingItems>
               {visibleCards.map((c) => (
-                <div key={c.key} className="mb-3 break-inside-avoid [content-visibility:auto] [contain-intrinsic-size:auto_160px] sm:mb-[18px]">
+                <LeavingItem key={c.key} className="mb-3 break-inside-avoid [content-visibility:auto] [contain-intrinsic-size:auto_160px] sm:mb-[18px]">
                   {c.type === "event" ? (
                     <EventCard event={c.event} aggregate={c.agg} months={months.get(c.event.subjectId ?? c.event.id) ?? NO_MONTHS} placeSuggestions={placeSuggestions} tagIds={cardTags.get(c.event.id) ?? []} />
                   ) : (
                     <SubjectCard subjectId={c.subjectId} subjectKind={c.subjectKind} label={subjectLabels.get(c.subjectId) ?? ""} aggregate={c.agg} months={months.get(c.subjectId) ?? NO_MONTHS} placeSuggestions={placeSuggestions} />
                   )}
-                </div>
+                </LeavingItem>
               ))}
+              </LeavingItems>
             </div>
 
             {hasMoreCards ? (
@@ -342,7 +345,7 @@ export default function EventsPage() {
             ) : null}
           </>
         ) : (
-          <div className="mx-auto max-w-2xl">
+          <div className="mx-auto max-w-2xl animate-fade-slide-in">
             <div className="relative mb-6">
               <Search className="pointer-events-none absolute top-1/2 left-4 size-[18px] -translate-y-1/2 text-muted-foreground" aria-hidden />
               <Input

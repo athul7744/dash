@@ -7,6 +7,7 @@ import { AppHeader } from "@/components/AppHeader";
 import { EmptyState } from "@/components/shell/EmptyState";
 import { EntityTile } from "@/components/shell/EntityTile";
 import { SectionLabel } from "@/components/shell/SectionLabel";
+import { FoldingRow, FoldingRows } from "@/components/motion/LeavingItems";
 import { TRASH_LIST, TRASH_PAGE, TRASH_ROW, TrashListSkeleton } from "@/components/skeletons/TrashLoadingSkeleton";
 import { useToast } from "@/components/toast/ToastProvider";
 import {
@@ -264,9 +265,10 @@ export default function TrashPage() {
                   {group.label}
                 </SectionLabel>
                 <div className={TRASH_LIST}>
+                  <FoldingRows>
                   {group.items.map((item) => (
+                    <FoldingRow key={item.id}>
                     <TrashRow
-                      key={item.id}
                       item={item}
                       selecting={selecting}
                       checked={selectedIds.has(item.id)}
@@ -274,7 +276,9 @@ export default function TrashPage() {
                       onRestore={() => restoreOne(item)}
                       onDelete={() => askDelete("one", [item])}
                     />
+                    </FoldingRow>
                   ))}
+                  </FoldingRows>
                 </div>
               </section>
             ))}

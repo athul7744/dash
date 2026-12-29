@@ -32,14 +32,14 @@ export function MainButton({ action, placement }: { action: MainAction; placemen
       disabled={action.disabled}
       title={phone ? undefined : action.label}
       className={cn(
-        "items-center rounded-full bg-app font-heading font-bold text-on-app outline-none transition-[bottom,background-color,opacity] duration-200 hover:bg-app/85 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-60",
+        "items-center rounded-full bg-app font-heading font-bold text-on-app outline-none transition-[bottom,background-color,opacity,scale] duration-200 active:scale-95 hover:bg-app/85 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-60",
         phone
           ? "fixed right-3 z-40 flex h-12 gap-2 pr-5 pl-4 text-base shadow-lg sm:hidden"
           : "hidden h-10 shrink-0 gap-1.5 pr-4 pl-3 text-[15px] sm:flex sm:max-lg:w-10 sm:max-lg:justify-center sm:max-lg:p-0",
       )}
       style={phone ? { bottom: "calc(var(--main-button-bottom) + var(--toast-lift, 0px))" } : undefined}
     >
-      <Icon className={phone ? "size-5" : "size-[18px]"} strokeWidth={2.6} aria-hidden />
+      <Icon className={cn("transition-[rotate] duration-200", action.icon ? "in-active:-rotate-12" : "in-active:rotate-90", phone ? "size-5" : "size-[18px]")} strokeWidth={2.6} aria-hidden />
       <span className={phone ? undefined : "max-lg:sr-only"}>{action.label}</span>
     </button>
   );

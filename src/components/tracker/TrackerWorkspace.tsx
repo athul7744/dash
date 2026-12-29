@@ -2,6 +2,7 @@
 
 import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
+import type { CSSProperties } from "react";
 import { addWeeks, format, startOfWeek, endOfWeek, eachDayOfInterval, getYear } from "date-fns";
 import { Timer, CalendarDays, Activity, Smile, SmilePlus } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
@@ -82,6 +83,13 @@ export function TrackerWorkspace() {
   // the app already had, on every switch.
   const [visited, setVisited] = useState<Set<ViewMode>>(() => new Set([view]));
   if (!visited.has(view)) setVisited(new Set(visited).add(view));
+
+  // A view comes in from the side its tab is on. None on arrival.
+  const tabOf = (id: ViewMode) => TRACKER_TABS.findIndex((tab) => tab.id === id);
+  const [shown, setShown] = useState({ view, from: 0 });
+  if (shown.view !== view) setShown({ view, from: tabOf(view) > tabOf(shown.view) ? 1 : -1 });
+  const panel = shown.from ? "slide-in-side" : undefined;
+  const panelStyle = { "--slide-from": shown.from } as CSSProperties;
 
   useEffect(() => {
     void getCurrentUserId();
@@ -196,11 +204,11 @@ export function TrackerWorkspace() {
         ) : null}
       </div>
 
-      <div className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-[var(--mobile-bottom-fab-clearance)] sm:pb-10">
+      <div className="skeleton-settle-in min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-[var(--mobile-bottom-fab-clearance)] sm:pb-10">
         <div className="mx-auto max-w-7xl px-3 pt-4 sm:px-6 sm:pt-5">
           {/* Week View */}
           {visited.has("week") && (
-            <div className={cn(view !== "week" && "hidden")}>
+            <div className={cn(panel, view !== "week" && "hidden")} style={panelStyle}>
               {grid.isLoading ? (
                 <WeekViewSkeleton />
               ) : (
@@ -246,7 +254,7 @@ export function TrackerWorkspace() {
 
           {/* Year Activity Heatmap */}
           {visited.has("activity") && (
-            <div className={cn(view !== "activity" && "hidden")}>
+            <div className={cn(panel, view !== "activity" && "hidden")} style={panelStyle}>
               <YearActivityGrid
                 active={view === "activity"}
                 year={selectedYear}
@@ -261,7 +269,7 @@ export function TrackerWorkspace() {
 
           {/* Year Rating Heatmap */}
           {visited.has("mood") && (
-            <div className={cn(view !== "mood" && "hidden")}>
+            <div className={cn(panel, view !== "mood" && "hidden")} style={panelStyle}>
               <YearRatingGrid
                 active={view === "mood"}
                 year={selectedYear}

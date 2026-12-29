@@ -12,6 +12,7 @@ import { pickDailyBookmark } from "@/lib/bookmarks/daily";
 import { stripRefs } from "@/lib/links/tokens";
 import { getLinkHost } from "@/lib/tasks/tasks";
 import { cn, formatRelativeTime } from "@/lib/shared/utils";
+import { move } from "@/lib/shared/flourish";
 
 import { RevisitBones } from "./DashBones";
 import { DASH_LINK, DashSection } from "./DashSection";
@@ -38,9 +39,10 @@ export function DashboardBookmarks({ variant = "card" }: { variant?: "card" | "h
 
   const host = getLinkHost(current.url) ?? current.url;
 
-  const showAnother = () => {
+  const showAnother = (button: Element) => {
     if (bookmarks.length < 2) return;
     const others = bookmarks.filter((b) => b.id !== current.id);
+    move(button.querySelector("svg"), "tumble");
     setOverrideId(others[Math.floor(Math.random() * others.length)].id);
   };
 
@@ -51,10 +53,11 @@ export function DashboardBookmarks({ variant = "card" }: { variant?: "card" | "h
       <section id="revisit-bookmark" className="scroll-mt-20 px-1.5 pt-3 pb-6.5 text-center sm:px-12 sm:py-10">
         <h2 className="mb-3.5 font-heading text-lg leading-tight font-bold text-app">Revisit</h2>
         <a
+          key={current.id}
           href={current.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="mx-auto line-clamp-4 max-w-[760px] rounded-lg font-serif text-[28px] leading-[1.25] text-balance text-foreground decoration-1 underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring sm:text-[40px]"
+          className={cn("mx-auto line-clamp-4 max-w-[760px] rounded-lg font-serif text-[28px] leading-[1.25] text-balance text-foreground decoration-1 underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring sm:text-[40px]", overrideId && "animate-fade-slide-in")}
         >
           {current.title}
         </a>
@@ -73,7 +76,7 @@ export function DashboardBookmarks({ variant = "card" }: { variant?: "card" | "h
           {bookmarks.length > 1 ? (
             <Button
               variant="outline"
-              onClick={showAnother}
+              onClick={(event) => showAnother(event.currentTarget)}
               className="border-app/50 bg-transparent px-[18px] text-[15px] sm:h-[42px] dark:border-app/50 dark:bg-transparent"
             >
               <Shuffle aria-hidden />
@@ -89,8 +92,9 @@ export function DashboardBookmarks({ variant = "card" }: { variant?: "card" | "h
     <DashSection app="bookmarks" id="revisit-bookmark" label="Revisit">
       <button
         type="button"
+        key={current.id}
         onClick={() => dispatchOpenEntity("bookmark", current.id)}
-        className="mt-4 flex w-full items-center gap-3.5 rounded-[15px] text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className={cn("mt-4 flex w-full items-center gap-3.5 rounded-[15px] text-left outline-none focus-visible:ring-2 focus-visible:ring-ring", overrideId && "animate-fade-slide-in")}
       >
         <span className="grid size-[52px] shrink-0 place-items-center rounded-[15px] bg-app/20 text-app">
           <Favicon url={current.url} className="size-7" />
@@ -103,7 +107,7 @@ export function DashboardBookmarks({ variant = "card" }: { variant?: "card" | "h
 
       <div className="mt-2 flex items-center gap-[22px]">
         {bookmarks.length > 1 ? (
-          <button type="button" onClick={showAnother} className={DASH_LINK}>
+          <button type="button" onClick={(event) => showAnother(event.currentTarget)} className={DASH_LINK}>
             <Shuffle aria-hidden />
             Show another
           </button>

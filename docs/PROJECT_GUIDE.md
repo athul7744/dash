@@ -122,7 +122,7 @@ Every screen uses the same parts, so start from these before writing new chrome.
   - Cold-start fallback (shown by `powersync-provider` while the local DB opens) that picks the route-shaped skeleton by pathname (`/tracker/<view>` for the tracker; `/graph`, `/notes/<id>` and bare `/notes` for the graph, editor and notes overview; `/tags` and `/tags/<id>`; `/year` and `/trash`), so a refresh boots into the matching skeleton with no blank gap. It sits in a box as tall as the screen, like the shell it stands in for. A route with no skeleton of its own (sign-in, share) gets `BrandLoader` (`src/components/skeletons/BrandLoader.tsx`), the wordmark over three dots
 
 - `src/components/ui/skeleton.tsx`
-  - The one skeleton vocabulary: `Skeleton` (a shimmer bone — the default, for detail pages/editors) and `SkeletonWave` (wraps a long scroll list; direct children breathe in a staggered top-down wave). Animation lives in `globals.css` (`.skeleton*`) and falls back to a static box under `prefers-reduced-motion`; content fades in over the skeleton it replaces (`.skeleton-settle-in`)
+  - The one skeleton vocabulary: `Skeleton` (a shimmer bone — the default, for detail pages/editors) and `SkeletonWave` (wraps a long scroll list; direct children breathe in a staggered top-down wave). Animation lives in `globals.css` (`.skeleton*`) and falls back to a static box under `prefers-reduced-motion`; content slides up a little in place of the skeleton (`.skeleton-settle-in`), without a fade of its own, since the change of screen has one. `.skeleton-late` hides bones for the first 400 ms, for waits that are nearly always shorter
 
 Important convention:
 
@@ -163,7 +163,7 @@ Important convention:
 - `src/components/ui/color-swatches.tsx` — the named-colour dot strip, used by `ManageNamedColorItemsDialog` and `TagEditor`, so a palette or selected-ring change lands in both.
 - `src/components/tracker/YearSelect.tsx` — the outlined year picker at the head of the tracker's two year views.
 - `src/components/ui/calendar.tsx` — the single date picker every date field renders (tasks, notes properties, query cells and filters, events, the day surface, the `/` date command). For single-date calendars it appends a quick-pick row — Today, Tomorrow, Next week — from `DATE_PRESETS`, with the matching day highlighted. The row is sized `w-0 min-w-full` so it takes its width from the grid instead of setting it; without that, the label row widened the calendar and stretched every day cell with it. Consumers that treat "no date" as a real value pass `clearable` to get a `×` at the end of the row (task due dates and the three notes date fields do); the rest omit it, since they require a date. Pass `presets={false}` to suppress the row, or an array of `{ label, date }` to replace it — an event log wants "Yesterday" where a due date does not. A caller that passes its own `footer` keeps it: the preset row renders above it rather than replacing it.
-- `src/components/motion/*` — the shared Motion primitives (see **Motion system** below): `Reveal` (scroll reveal), `FadeIn` (entrance wrapper), `AnimatedList` + `MotionListItem` (staggered enter/exit lists). All honor reduced-motion.
+- `src/components/motion/*` — the shared Motion primitives (see **Motion system** below): `Reveal` (scroll reveal), `FadeIn` (entrance wrapper), `AnimatedList` + `MotionListItem` (staggered enter/exit lists), `ScreenTransition` + `SharedPart` (one screen to the next), `LeavingItems` + `FoldingRows` (what goes when something is deleted). All honor reduced-motion.
 - `src/components/journal/*` — the day journal, shared by the dashboard and the tracker: `DailyJournalEntry` (one day's inline editor over a lazily-created per-day page) and `WeekJournalDiary` (the tracker's week-of-days diary). See [Journal](#journal).
 
 ### Dashboard components
@@ -519,8 +519,8 @@ Important child components:
   - The list's order control: a pinned icon button showing the active order's glyph plus its label from `sm` up, opening a radio menu of `TASK_SORT_OPTIONS` with an icon per order. `SORT_ICONS` is a `Record<TaskSort, LucideIcon>`, so adding an order without an icon fails to compile
 
 Tasks page loading model:
-
 - Route navigation into `/tasks` uses `src/app/tasks/loading.tsx`
+
 - In-page initial query loading uses `TasksFilterRowSkeleton` and `TasksContentSkeleton`
 - The header remains real chrome instead of being skeletonized
 
@@ -553,8 +553,8 @@ Responsibilities:
 - **Date header** — the weekday opens a calendar; beside it Today, the highlight flag, and the previous/next arrows
 - **Highlights** — a banner per highlight in its tag's color: press to edit, X to remove with an Undo (see [Highlights](#highlights))
 - **Journal** — first, because it is the one thing here you come to write (`DailyJournalEntry`, which materializes its page on the first keystroke). The page passes `hasEntry` from `useJournalEntryDays`, which tests for *blocks*, not for the page: linking a day creates its page, and a day you have only mentioned should still read as unwritten
-- **The day** — `MoodPicker`, the hours tracked, and one bar of the day's shares with the rest hatched (`summarizeDay`)
 - **On this day** — the same date in earlier years, newest first: its highlights, mood and the start of its journal (`useOnThisDay`, `OnThisDay`). A year with none of these is left out, and so is the section when no year has any
+- **The day** — `MoodPicker`, the hours tracked, and one bar of the day's shares with the rest hatched (`summarizeDay`)
 - **Hours** — the same `ActivityToolbar` and `TimeGrid` as the week; given one day, the grid lays it out as two halves with every block named
 - **Tasks** due or completed that day, **Logged** (events), **Saved** (notes, bookmarks and quotes kept that day), and **Linked from** (`useBacklinks` on the day's journal page id, the anchor a `[[day]]` reference resolves against)
 
@@ -703,9 +703,9 @@ Two entry points:
 - holds one shared field model (title / text / url / author / due date / tags), so fetched metadata and edits persist when the user switches the target; a URL auto-fetches its title/description via `/api/bookmark-metadata` into the active fields
 - maps those fields to the chosen target with `buildCaptureInput` (`src/lib/shared/capture-actions.ts`) — the one url is a bookmark's address, a task's link, a quote's source link, and a last line in a note's text. It's a pure function so the mapping is covered by tests: a field the user filled going missing for one target is invisible otherwise
 
-Both save through `saveCapture` (same module) → `createBookmark` / `createQuote` / `createTask` / `createNoteFromText`, then show `CaptureSaved`: "Saved to X", with Open, Capture another and Done. `NewItemDialog` shows the same form with `fixed` (one type, no type pills) and `onSaved` (a toast in place of `CaptureSaved`).
 **Sharing out** — `ShareItem` (`src/components/shell/`) is in the menus of quotes, bookmarks and notes. `shareText` (`src/lib/shared/share-out.ts`) opens the browser's own list of apps; where it has none the item isn't shown.
 
+Both save through `saveCapture` (same module) → `createBookmark` / `createQuote` / `createTask` / `createNoteFromText`, then show `CaptureSaved`: "Saved to X", with Open, Capture another and Done. `NewItemDialog` shows the same form with `fixed` (one type, no type pills) and `onSaved` (a toast in place of `CaptureSaved`).
 
 All writes are local (offline-safe). The proxy (`src/proxy.ts`) preserves `/share?...` across a login round-trip via `sanitizeNextPath`.
 
@@ -902,7 +902,6 @@ Animation is standardized on the [Motion](https://motion.dev) library (`motion/r
 
 **Primitives (`src/components/motion/`):** `Reveal` (scroll-triggered `whileInView`), `FadeIn` (mount entrance), and `AnimatedList` + `MotionListItem` (staggered enter/exit lists; pass `layout={false}` inside CSS `columns` containers where FLIP is unreliable). Prefer these over new bespoke animation code.
 
-**Reduced motion:** every primitive gates on `useReducedMotion()` and renders a static element when reduced motion is preferred. `globals.css` also has a global `@media (prefers-reduced-motion: reduce)` block that neutralizes all CSS animations/transitions, so both mechanisms are covered.
 **From one screen to the next:** `src/app/template.tsx` wraps each screen in `ScreenTransition` (React's `<ViewTransition>`, which Next's React has and the installed one doesn't, so `tests/setup/dom.ts` stands in for it). Apps fade into each other; a screen inside an app (`/day/<date>`, `/events/<id>`) comes in from the right and leaves that way. Every screen draws its own header and app bar, so each is a `SharedPart`: named the same on both screens, it stays put while the rest changes, the named pill travels to the next app, and the main button changes shape. `events/template.tsx` does the same between the list and one event; days slide by `day-prev`/`day-next`. The CSS is under "Smooth Transitions" in `globals.css`.
 
 - A `SharedPart` is stacked above the screens (`z-index` on its group), or a screen with a background of its own would fade in over it.
@@ -921,6 +920,7 @@ Animation is standardized on the [Motion](https://motion.dev) library (`motion/r
 
 **What scrolling must not pay for:** a loop that moves a background repaints every frame, even off screen, so `.skeleton` sweeps by `transform`. An observer that builds something early takes `nearScreen(px)`: `rootMargin` alone counts for nothing where the page scrolls inside an element. The tracker's journal builds its editors one at a time, each in an idle moment.
 
+**Reduced motion:** every primitive gates on `useReducedMotion()` and renders a static element when reduced motion is preferred. `globals.css` also has a global `@media (prefers-reduced-motion: reduce)` block that neutralizes all CSS animations/transitions, so both mechanisms are covered.
 
 **Where it's applied:** dashboard sections (`Reveal`), task list add/remove/complete (`AnimatePresence` on the tasks masonry + `TaskCard` exit — the DB delete is immediate and the card animates out as it unmounts), subtask and complete-toggle/mood micro-interactions, toasts, custom popover exits (`PagePeekPopover`, `DayPopover`), the tracker view tabs (a `layoutId` underline), and skeleton→content fade-in. The Base UI / vaul / cmdk overlays keep their own CSS `data-open`/`data-closed` enter/exit (converting them would fight the libraries' own mount control), and the notes list↔note swap has its own crossfade (an `AnimatePresence` there would remount the Tiptap editor).
 

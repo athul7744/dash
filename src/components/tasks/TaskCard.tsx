@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Task } from "@/lib/powersync/AppSchema";
 import { usePowerSync } from "@powersync/react";
 import { Check, Trash2, CornerDownRight, Undo2, ListPlus, Plus, Tag as TagIcon, Ellipsis } from "lucide-react";
-import { DURATION, EASE, SPRING_SOFT } from "@/lib/shared/motion";
+import { DURATION, EASE } from "@/lib/shared/motion";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -18,6 +18,8 @@ import { debouncedUpdate, debouncedExecute, flushUpdate, cancelExecute } from "@
 import { cn } from "@/lib/shared/utils";
 import { cancelTaskStateWrite, setTaskState, PRIORITY_COLORS, PRIORITY_LEVELS } from "@/lib/tasks/tasks";
 import { haptic } from "@/lib/shared/haptics";
+import { DONE_COLOR, burst, move, moveEach } from "@/lib/shared/flourish";
+import { DrawnCheck } from "@/components/motion/DrawnCheck";
 import { LinkedFrom } from "@/components/links/LinkedFrom";
 import { RefField } from "@/components/links/RefField";
 import { reconcileEntityRefs } from "@/lib/links/links";
@@ -53,16 +55,22 @@ interface TaskCardProps {
 const TOOL =
   "relative flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none transition-[color,background-color,opacity] after:absolute after:-inset-1 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:size-9";
 
+/** How long a tick is left to be seen: the stroke through the words takes most of it. */
+const JUST_DONE_MS = 750;
+
 /** More segments than this are too thin to count, so the bar becomes one piece. */
 const MAX_SEGMENTS = 20;
 
 /** The round tick, in a 44px target. */
 function CheckButton({ done, label, small, onToggle }: { done: boolean; label: string; small?: boolean; onToggle: () => void }) {
-  const reduce = useReducedMotion();
   return (
     <button
       type="button"
-      onClick={onToggle}
+      onClick={(event) => {
+        move(event.currentTarget.firstElementChild, done ? "shrink" : "pop");
+        if (!done) burst(event.currentTarget, { color: DONE_COLOR, size: small ? 0.75 : 1 });
+        onToggle();
+      }}
       aria-label={`${done ? "Reopen" : "Complete"} ${label}`}
       aria-pressed={done}
       className="group/check grid size-11 shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -74,36 +82,25 @@ function CheckButton({ done, label, small, onToggle }: { done: boolean; label: s
           done ? "border-emerald-500 bg-emerald-500 text-white" : "border-foreground/40 group-hover/check:border-emerald-500",
         )}
       >
-        <AnimatePresence>
-          {done && (
-            <motion.span
-              initial={reduce ? false : { scale: 0, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={reduce ? { opacity: 0 } : { scale: 0, opacity: 0 }}
-              transition={SPRING_SOFT}
-            >
-              <Check className={small ? "size-[13px]" : "size-4"} strokeWidth={3.4} aria-hidden />
-            </motion.span>
-          )}
-        </AnimatePresence>
+        <DrawnCheck on={done} className={small ? "size-[13px]" : "size-4"} />
       </span>
     </button>
   );
 }
 
 /** How far along the subtasks are: one segment each, and the count. */
-function SubtaskProgress({ done, total }: { done: number; total: number }) {
+function SubtaskProgress({ done, total, barRef }: { done: number; total: number; barRef: React.Ref<HTMLSpanElement> }) {
   return (
     <div className="flex items-center gap-2.5" role="img" aria-label={`${done} of ${total} subtasks done`}>
       {total <= MAX_SEGMENTS ? (
-        <span className="flex flex-1 gap-[3px]">
+        <span ref={barRef} className="flex flex-1 gap-[3px]">
           {Array.from({ length: total }, (_, i) => (
-            <span key={i} className={cn("h-2 flex-1 rounded-[3px] transition-colors", i < done ? "bg-emerald-500" : "bg-foreground/12")} />
+            <span key={i} className={cn("h-2 flex-1 rounded-[3px] transition-colors duration-300", i < done ? "bg-emerald-500" : "bg-foreground/12")} />
           ))}
         </span>
       ) : (
         <span className="h-2 flex-1 overflow-hidden rounded-[3px] bg-foreground/12">
-          <span className="block h-full bg-emerald-500" style={{ width: `${(done / total) * 100}%` }} />
+          <span className="block h-full bg-emerald-500 transition-[width] duration-300" style={{ width: `${(done / total) * 100}%` }} />
         </span>
       )}
       <span className="font-heading text-base leading-none font-bold tabular-nums">{done} of {total}</span>
@@ -126,6 +123,17 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNe
   const taskTrashToast = useTaskTrashToast();
   const completedToast = useCompletedToast();
   const [showFinished, setShowFinished] = React.useState(false);
+  // What was ticked a moment ago: a subtask stays put for its tick before it folds away.
+  const [justDone, setJustDone] = React.useState<ReadonlySet<string>>(new Set());
+  const priorityRef = React.useRef<HTMLButtonElement>(null);
+  const barRef = React.useRef<HTMLSpanElement>(null);
+  const markJustDone = (id: string, on: boolean) =>
+    setJustDone((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
   // A task without subtasks has no subtask panel until one is asked for.
   const [composing, setComposing] = React.useState(false);
 
@@ -264,6 +272,12 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNe
     const currentState = t.parent_id ? (optimisticSubtaskStates[t.id] ?? persistedState) : optimisticState;
     const newState = currentState === 'completed' ? 'pending' : 'completed';
 
+    markJustDone(t.id, newState === 'completed' && !reduce);
+    if (newState === 'completed') {
+      setTimeout(() => markJustDone(t.id, false), JUST_DONE_MS);
+      if (t.parent_id && finishedCount === combinedSubtasks.length - 1) moveEach(barRef.current, "hop");
+    }
+
     const before = t.parent_id ? [] : recordFamily(currentState);
 
     // Cross-app tie: completing a task that links an Event logs an occurrence.
@@ -363,7 +377,7 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNe
   const stateOf = (st: Task) => optimisticSubtaskStates[st.id] || st.state;
   const finishedCount = combinedSubtasks.filter((st) => stateOf(st) === 'completed').length;
   // The trash has no fold: it shows all that would come back.
-  const shownSubtasks = combinedSubtasks.filter((st) => isTrashed || showFinished || stateOf(st) !== 'completed');
+  const shownSubtasks = combinedSubtasks.filter((st) => isTrashed || showFinished || justDone.has(st.id) || stateOf(st) !== 'completed');
   const showSubtaskPanel = !isNew && (combinedSubtasks.length > 0 || (composing && !isTrashed));
 
   const swipe = useSwipeAction(!isNew && !isTrashed, () => void toggleTaskState(task));
@@ -420,13 +434,14 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNe
               className={cn(
                 "block min-w-0 flex-1 bg-transparent",
                 isNew ? "font-heading text-[22px] leading-[1.25] font-bold tracking-tight" : "text-[17px] leading-[1.35] font-semibold",
-                isDone || isTrashed ? "text-muted-foreground line-through" : "text-card-foreground",
+                justDone.has(task.id) ? "just-done text-muted-foreground" : isDone || isTrashed ? "text-muted-foreground line-through" : "text-card-foreground",
               )}
             />
 
             {!isTrashed && (
               <DropdownMenu>
                 <DropdownMenuTrigger
+                  ref={priorityRef}
                   aria-label={`Priority: ${priority}`}
                   title={`Priority: ${priority}`}
                   className="relative grid size-6 shrink-0 place-items-center rounded-full outline-none after:absolute after:-inset-2.5 focus-visible:ring-2 focus-visible:ring-ring"
@@ -437,7 +452,7 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNe
                   {PRIORITY_LEVELS.map((p) => (
                     <DropdownMenuItem
                       key={p}
-                      onClick={() => { setPriority(p); if (!isNew) handleUpdate("priority", p); }}
+                      onClick={() => { setPriority(p); move(priorityRef.current?.firstElementChild, "pop"); if (!isNew) handleUpdate("priority", p); }}
                       className="cursor-pointer capitalize"
                     >
                       <span className={cn("size-2.5 rounded-full", PRIORITY_COLORS[p].bg)} />
@@ -527,7 +542,7 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNe
 
       {showSubtaskPanel && (
         <div data-no-swipe className="border-t border-border bg-muted/40 px-3.5 pt-3.5 pb-1.5 dark:bg-black/45">
-          {combinedSubtasks.length > 0 && !isTrashed ? <SubtaskProgress done={finishedCount} total={combinedSubtasks.length} /> : null}
+          {combinedSubtasks.length > 0 && !isTrashed ? <SubtaskProgress done={finishedCount} total={combinedSubtasks.length} barRef={barRef} /> : null}
 
           <div className={cn(combinedSubtasks.length > 0 && !isTrashed && "pt-1.5")}>
             <AnimatePresence initial={false}>
@@ -559,7 +574,7 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNe
                       className={cn(
                         "block min-w-0 flex-1 bg-transparent py-1 text-[15px] leading-snug",
                         isTrashed && "pl-3",
-                        done || isTrashed ? "text-muted-foreground line-through" : "text-card-foreground",
+                        justDone.has(st.id) ? "just-done text-muted-foreground" : done || isTrashed ? "text-muted-foreground line-through" : "text-card-foreground",
                       )}
                     />
 

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { TagFilterButton } from "@/components/tags/TagFilterButton";
 import { EmptyState } from "@/components/shell/EmptyState";
 import { LoadMoreSentinel } from "@/components/shell/LoadMoreSentinel";
+import { LeavingItem, LeavingItems } from "@/components/motion/LeavingItems";
 import { HeroPanel } from "@/components/shell/HeroPanel";
 import { BOOKMARKS_DRIFT, BOOKMARKS_HERO_HEIGHT } from "@/components/bookmarks/hero";
 import { BookmarkCard } from "@/components/bookmarks/BookmarkCard";
@@ -26,6 +27,7 @@ import { useNewItemParam } from "@/hooks/use-new-item-param";
 import { createBookmark } from "@/lib/bookmarks/bookmarks";
 import { refreshBookmarkTitle } from "@/lib/bookmarks/fetch-metadata";
 import { getApp } from "@/lib/shared/apps";
+import { cn } from "@/lib/shared/utils";
 import { useAllTags } from "@/hooks/use-tags";
 
 const bookmarksApp = getApp("bookmarks");
@@ -217,17 +219,19 @@ export default function BookmarksPage() {
                 )
               ) : (
                 <>
-                  <div className={BOOKMARK_VIEW_CLASS[view]}>
+                  <div key={view} className={cn("relative animate-fade-slide-in", BOOKMARK_VIEW_CLASS[view])}>
+                    <LeavingItems>
                     {bookmarks.map((bookmark) => (
-                      <div key={bookmark.id} className={itemClass}>
+                      <LeavingItem key={bookmark.id} className={itemClass}>
                         <Item
                           bookmark={bookmark}
                           loading={fetchingIds.includes(bookmark.id)}
                           tagIds={bookmarkTags.get(bookmark.id) ?? []}
                           image={bookmarkImages.get(bookmark.id) ?? null}
                         />
-                      </div>
+                      </LeavingItem>
                     ))}
+                    </LeavingItems>
                   </div>
 
                   {hasMore ? (

@@ -1,10 +1,8 @@
 "use client";
 
-import { useQuery } from '@powersync/react';
-
 import { useCachedQuery } from '@/hooks/use-cached-query';
 import { useSettled } from '@/hooks/use-settled';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence } from 'motion/react';
 import { Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useState, useRef, useCallback } from 'react';
@@ -13,7 +11,6 @@ import { Task } from '@/lib/powersync/AppSchema';
 import { TaskCard } from '@/components/tasks/TaskCard';
 import { v4 as uuidv4 } from 'uuid';
 import { cn } from '@/lib/shared/utils';
-import { DURATION, EASE } from '@/lib/shared/motion';
 import { AppHeader } from "@/components/AppHeader";
 import { CollectionHeading } from "@/components/CollectionHeading";
 import { EmptyState } from "@/components/shell/EmptyState";
@@ -39,7 +36,6 @@ const PAGE_SIZE = 20;
 const GROUP_PAGE_SIZE = 12;
 
 export default function Home() {
-  const reduce = useReducedMotion();
 
   const [filterStates, setFilterStates] = useState<string[]>(['pending']);
   const [filterPriorities, setFilterPriorities] = useState<string[]>([]);
@@ -110,7 +106,7 @@ export default function Home() {
   const { data: topLevelTasks, isLoading: loadingTasks } = useCachedQuery<Task>(listQuery.sql, listQuery.params);
 
   // Total matching top-level tasks — drives "load more?" without counting in JS.
-  const { data: countRows = [] } = useQuery<{ c: number }>(
+  const { data: countRows = [] } = useCachedQuery<{ c: number }>(
     `SELECT COUNT(*) AS c FROM tasks WHERE ${whereClause}`,
     filterArgs,
   );
@@ -263,12 +259,9 @@ export default function Home() {
         )}
       </AppHeader>
 
-      {isInitialLoading ? <TasksContentSkeleton /> : <motion.main
+      {isInitialLoading ? <TasksContentSkeleton /> : <main
         ref={mainRef}
-        initial={reduce ? false : { opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: DURATION.base, ease: EASE.standard }}
-        className="flex-1 overflow-x-hidden overflow-y-auto px-[var(--app-gutter-x)] pt-[22px] pb-[var(--mobile-bottom-fab-clearance)] sm:pt-7 sm:pb-15">
+        className="skeleton-settle-in flex-1 overflow-x-hidden overflow-y-auto px-[var(--app-gutter-x)] pt-[22px] pb-[var(--mobile-bottom-fab-clearance)] sm:pt-7 sm:pb-15">
         <div className="mx-auto max-w-7xl">
           {topLevelTasks.length === 0 && !draft ? (
             hasAnyTask ? (
@@ -335,7 +328,7 @@ export default function Home() {
             </>
           )}
         </div>
-      </motion.main>}
+      </main>}
 
     </div>
   );

@@ -43,9 +43,9 @@ export function useToast(): ToastContextValue {
 }
 
 const KIND_ICON: Record<ToastKind, { Icon: LucideIcon; className: string }> = {
-  done: { Icon: Check, className: "text-emerald-600 dark:text-emerald-400" },
-  gone: { Icon: Trash2, className: "text-muted-foreground" },
-  failed: { Icon: CircleAlert, className: "text-red-600 dark:text-red-300" },
+  done: { Icon: Check, className: "icon-pop text-emerald-600 dark:text-emerald-400" },
+  gone: { Icon: Trash2, className: "icon-toss text-muted-foreground" },
+  failed: { Icon: CircleAlert, className: "icon-shake text-red-600 dark:text-red-300" },
   update: { Icon: RefreshCw, className: "text-app" },
 };
 

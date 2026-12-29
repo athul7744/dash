@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { useMemo, useRef, useState } from "react";
 import { defaultFilter } from "cmdk";
-import { Check, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 
 import { PlainTagPills, TagPill } from "@/components/tags/TagPill";
 import { useToast } from "@/components/toast/ToastProvider";
@@ -13,6 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useTagUsage } from "@/hooks/use-tagged-items";
 import { useAllTags, type TagRow } from "@/hooks/use-tags";
+import { DrawnCheck } from "@/components/motion/DrawnCheck";
 import { cn } from "@/lib/shared/utils";
 import { TAG_NAME_MAX } from "@/lib/tags/manage-tags";
 import { thingCount } from "@/lib/tags/tagged-items";
@@ -224,14 +225,8 @@ function TagPicker({
                 <span className="flex-1 text-[13px] whitespace-nowrap text-muted-foreground">
                   {usageLoading ? null : count > 0 ? `on ${thingCount(count)}` : "not used yet"}
                 </span>
-                {isSelected ? (
-                  <>
-                    <span className="sr-only">, picked</span>
-                    <span aria-hidden className="grid place-items-center">
-                      <Check className="size-[18px]" strokeWidth={2.6} />
-                    </span>
-                  </>
-                ) : null}
+                {isSelected ? <span className="sr-only">, picked</span> : null}
+                <DrawnCheck on={isSelected} className="size-[18px]" strokeWidth={2.6} />
               </CommandItem>
             );
           })}

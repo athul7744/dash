@@ -374,7 +374,7 @@ export function NotesWorkspace() {
               onSelectTag={setSelectedTagId}
             />
           </AppHeader>
-          <main className="flex-1 overflow-x-hidden overflow-y-auto px-4 pt-2.5 pb-[var(--mobile-bottom-fab-clearance)] sm:px-6 sm:pt-4 sm:pb-12">
+          <main className="skeleton-settle-in flex-1 overflow-x-hidden overflow-y-auto px-4 pt-2.5 pb-[var(--mobile-bottom-fab-clearance)] sm:px-6 sm:pt-4 sm:pb-12">
             <div className="mx-auto max-w-7xl">
               <NotesOverview
                 favoritePages={favoritePages}

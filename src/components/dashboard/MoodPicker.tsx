@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
 
@@ -7,6 +8,8 @@ import { useCachedQuery } from "@/hooks/use-cached-query";
 import { useMoods } from "@/hooks/use-moods";
 import { useStarters } from "@/hooks/use-starters";
 import { useOptimisticValue } from "@/hooks/use-optimistic-value";
+import { burst, move } from "@/lib/shared/flourish";
+import { haptic } from "@/lib/shared/haptics";
 import { SPRING_SOFT } from "@/lib/shared/motion";
 import { cn } from "@/lib/shared/utils";
 import { localDateKey } from "@/lib/tracker/day-keys";
@@ -14,6 +17,7 @@ import { moodByValue, moodHex } from "@/lib/tracker/moods";
 import { setDailyRating } from "@/lib/tracker/ratings";
 
 import { MoodBones } from "./DashBones";
+import { MoodFace } from "./MoodFace";
 
 /**
  * A day's mood as a row of dots — one per configured mood (worst→best). Writes
@@ -43,10 +47,21 @@ export function MoodPicker({
   const reduce = useReducedMotion();
   const activeMood = moodByValue(moods, score);
 
-  const pick = (value: number) => {
+  // The mood picked here just now, whose face draws itself.
+  const [picked, setPicked] = useState<number | null>(null);
+
+  const pick = (value: number, good: number, button: Element, hex: string) => {
     // Picking the mood already set clears it.
     const next = score === value ? null : value;
     setScore(next);
+    setPicked(next);
+    haptic();
+    const dot = button.firstElementChild;
+    if (next === null) move(dot, "shrink");
+    else {
+      move(dot, good < 0.34 ? "droop" : good < 0.67 ? "sway" : "hop");
+      if (good >= 0.67) burst(button, { color: hex });
+    }
     void setDailyRating(localKey, next);
   };
 
@@ -61,14 +76,15 @@ export function MoodPicker({
 
   return (
     <div role="group" aria-label={prompt} className={cn("flex flex-wrap items-center gap-1", className)}>
-      {moods.map((mood) => {
+      {moods.map((mood, index) => {
+        const good = moods.length > 1 ? index / (moods.length - 1) : 1;
         const active = score === mood.value;
         const hex = moodHex(mood);
         return (
           <motion.button
             key={mood.id}
             type="button"
-            onClick={() => pick(mood.value)}
+            onClick={(event) => pick(mood.value, good, event.currentTarget, hex)}
             title={mood.label}
             aria-label={mood.label}
             aria-pressed={active}
@@ -85,7 +101,7 @@ export function MoodPicker({
               )}
               style={active ? { backgroundColor: hex } : undefined}
             >
-              <span className="size-[15px] rounded-full" style={{ backgroundColor: active ? "#fff" : hex }} />
+              {active ? <MoodFace good={good} draw={picked === mood.value} /> : <span className="size-[15px] rounded-full" style={{ backgroundColor: hex }} />}
             </span>
           </motion.button>
         );

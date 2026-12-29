@@ -9,6 +9,7 @@ import { SearchIndexProgressBar } from "@/components/SearchIndexProgressBar";
 import { SettingsDialog } from "@/components/SettingsDialog";
 import { useCommandPalette } from "@/components/command/CommandPaletteProvider";
 import { ImportLogseqDialog } from "@/components/notes/page/ImportLogseqDialog";
+import { SharedPart } from "@/components/motion/ScreenTransition";
 import { AppLinks, MoreMenu, PhoneAppBar } from "@/components/shell/AppBar";
 import { EntityTile } from "@/components/shell/EntityTile";
 import { MainButton, type MainAction } from "@/components/shell/MainButton";
@@ -138,6 +139,7 @@ export function AppHeader({
 
   return (
     <>
+      <SharedPart name="app-header">
       <header
         data-app={app.id}
         className={cn(
@@ -203,8 +205,13 @@ export function AppHeader({
         {/* One-time search-index build indicator (renders nothing when idle). */}
         <SearchIndexProgressBar />
       </header>
+      </SharedPart>
 
-      {mainAction ? <MainButton action={mainAction} placement="phone" /> : null}
+      {mainAction ? (
+        <SharedPart name="main-button">
+          <MainButton action={mainAction} placement="phone" />
+        </SharedPart>
+      ) : null}
       <PhoneAppBar current={inBar ? app.id : undefined} tools={phoneTools} />
 
       <SettingsDialog

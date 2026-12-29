@@ -90,7 +90,7 @@ export default function YearPage() {
         actions={<ManageTagsLink />}
       />
 
-      <main className="flex-1 overflow-x-hidden overflow-y-auto px-[var(--app-gutter-x)] pt-5 pb-[var(--mobile-bottom-fab-clearance)] sm:pt-8 sm:pb-16">
+      <main className="skeleton-settle-in flex-1 overflow-x-hidden overflow-y-auto px-[var(--app-gutter-x)] pt-5 pb-[var(--mobile-bottom-fab-clearance)] sm:pt-8 sm:pb-16">
         <div className="mx-auto flex max-w-4xl gap-12">
           {/* Year rail (desktop) — the years that exist, newest first. */}
           {years.length > 1 ? (

@@ -51,7 +51,7 @@ export function TagPage({ tag, tags, onEdit, menuItems }: { tag: TagRow; tags: T
   });
 
   return (
-    <div className="skeleton-settle-in">
+    <div className="slide-in-side">
       <header className="border-b border-border px-4 pt-[env(safe-area-inset-top,0px)] sm:px-9 sm:pt-7 md:border-0">
         <div className="flex h-13 items-center max-sm:-mr-2.5 sm:-mt-3 md:hidden">
           <TagLink href="/tags" className="-ml-1 flex h-11 items-center gap-2 rounded-full pr-3 pl-1 font-heading text-base leading-none font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring">

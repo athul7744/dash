@@ -58,7 +58,7 @@ import { summarizeDay } from "@/lib/tracker/day-summary";
 import { COLOR_HEX } from "@/components/tracker/widgets/types";
 
 const NAV_BUTTON =
-  "relative grid h-11 w-[42px] place-items-center rounded-xl text-foreground/80 outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
+  "relative grid h-11 w-[42px] place-items-center rounded-xl text-foreground/80 outline-none transition-[color,background-color,scale] hover:bg-accent active:scale-85 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
 /** One part of the day, headed in the accent of the app it comes from. */
 function Section({ title, app, count, children }: { title: string; app: string; count?: number; children: React.ReactNode }) {

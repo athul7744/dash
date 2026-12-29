@@ -1,14 +1,14 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ capture: vi.fn(), search: vi.fn(), path: "/", router: { push: vi.fn(), prefetch: vi.fn() } }));
+const mocks = vi.hoisted(() => ({ capture: vi.fn(), search: vi.fn(), path: "/", query: "", router: { push: vi.fn(), prefetch: vi.fn() } }));
 
 vi.mock("@powersync/react", () => ({ useQuery: () => ({ data: [], isLoading: false }), useStatus: () => ({}) }));
 vi.mock("@/lib/powersync/db", () => ({ db: { execute: vi.fn() } }));
 vi.mock("next/navigation", () => ({
   useRouter: () => mocks.router,
   usePathname: () => mocks.path,
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(mocks.query),
 }));
 vi.mock("@/components/SyncIndicator", () => ({ SyncIndicator: () => <span>synced</span> }));
 vi.mock("@/components/SettingsDialog", () => ({ SettingsDialog: () => <div data-testid="settings-dialog" /> }));
@@ -35,6 +35,7 @@ import { AppBootSkeleton } from "@/components/AppBootSkeleton";
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.path = "/";
+  mocks.query = "";
 });
 
 describe("the dashboard page", () => {
@@ -42,6 +43,15 @@ describe("the dashboard page", () => {
     render(<Home />);
     expect(screen.getByTestId("hero")).toBeTruthy();
     expect(screen.getAllByTestId("section").map((s) => s.textContent)).toEqual(["quote", "revisit", "tasks", "tracked", "journal"]);
+  });
+
+  it("opens Capture for the installed app's shortcut, and not otherwise", () => {
+    render(<Home />);
+    expect(mocks.capture).not.toHaveBeenCalled();
+    cleanup();
+    mocks.query = "new=1";
+    render(<Home />);
+    expect(mocks.capture).toHaveBeenCalledTimes(1);
   });
 
   it("scrolls to the sections from the arrow under the hero", () => {

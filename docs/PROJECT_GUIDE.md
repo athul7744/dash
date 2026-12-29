@@ -694,6 +694,7 @@ One `tags` table serves tasks, notes, bookmarks, events and highlights, so a ren
 Two entry points:
 
 - **PWA share target** — `src/app/share/page.tsx`. The manifest (`public/manifest.json`) declares a GET `share_target` at `/share`; on an installed Android PWA a shared link/text lands here, in `CaptureTriage mode="page"`. (iOS Safari doesn't support Web Share Target.)
+- **App shortcuts** — the manifest's `shortcuts`, shown on a long press of the installed app's icon: New task and New note open their list with `?new=1`, and Capture opens Dash with it (`useNewItemParam`). Track time opens the week
 - **In-app quick capture** — `src/components/capture/QuickCapture.tsx`, opened from the dashboard's Capture button or ⌘/Ctrl+I (`CaptureProvider`; the shortcut is ignored while you type in a field). One field, filled from the clipboard unless you have typed, over a row of type pills (`CaptureTypes`: Task, Note, Quote, Link), in the color of the app the text will go to. The type is guessed from the text until you pick one. Save, or ⌘/Ctrl+Enter, stores it in one step. "Add details" opens `CaptureTriage` with the same text and type.
 
 `src/components/capture/CaptureTriage.tsx` is the full form. It:

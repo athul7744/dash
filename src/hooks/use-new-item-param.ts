@@ -4,8 +4,8 @@ import { useEffect, useRef } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 
 /**
- * Fires a list page's own "create" handler once when reached via `?new=1` (the
- * command palette's "New <item>" commands), then strips the param so a refresh
+ * Fires a page's own "create" handler once when reached via `?new=1` (the command
+ * palette's "New <item>" commands and the installed app's shortcuts), then strips the param so a refresh
  * doesn't create a second one. Pass `ready` so it waits for the page to settle.
  */
 export function useNewItemParam(onNew: () => void, ready: boolean): void {

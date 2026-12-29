@@ -52,7 +52,7 @@ One set of tags works across tasks, notes, bookmarks, events, and highlighted da
 
 ### Tracker
 
-Pick an activity and drag across the hours to log how you spend your time, a week at a glance. Hours in a row join into one block. Rate your mood each day. Undo and redo take back or repeat one stroke or mood at a time. View yearly heatmaps to spot patterns over months. Weekly widgets break down your activity, sleep, and productivity at a glance. Each day of the week gets its own journal entry — a serif writing space to reflect day by day.
+Pick an activity and drag across the hours to log how you spend your time, a week at a glance. Hours in a row join into one block. Rate your mood each day. Undo and redo take back or repeat one stroke or mood at a time. Fill a whole year's empty hours with your usual sleep in one go; hours you already tracked stay as they are. View yearly heatmaps to spot patterns over months. Weekly widgets break down your activity, sleep, and productivity at a glance. Each day of the week gets its own journal entry — a serif writing space to reflect day by day.
 
 <p align="center">
   <img src="docs/screenshots/tracker-week-desktop.webp" width="76%" alt="A week of logged hours, colored by activity, on a desktop">

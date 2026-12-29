@@ -377,6 +377,9 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 - `tests/tracker/grid-history.dom.test.tsx`
   Covers undo and redo: a stroke is one step, moods and steps made elsewhere count, and the keys leave text fields alone.
 
+- `tests/tracker/fill-year.test.ts`
+  Fills a year on a real SQLite: the right days and hours, only empty ones, all or none, and undo taking back only what was added.
+
 - `tests/tracker/pill-rows.test.ts`
   Covers `splitPillRows`: order kept, two rows balanced by width, a few items left on one row.
 

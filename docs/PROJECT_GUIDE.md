@@ -202,6 +202,7 @@ Important convention:
 - `src/components/tracker/ActivityToolbar.tsx` / `ActivityPillStrip.tsx` / `FilterPill.tsx`
 - `src/components/tracker/WeekNavigator.tsx` / `WeekViewSkeleton.tsx`
 - `src/components/tracker/UndoButton.tsx`
+- `src/components/tracker/FillYearDialog.tsx`
 - `src/components/tracker/YearActivityGrid.tsx` / `YearRatingGrid.tsx` / `YearGridSkeletons.tsx`
 - `src/components/tracker/YearViewControls.tsx` / `YearHighlightPins.tsx` / `YearSelect.tsx` / `year-insights.tsx`
 - `src/components/tracker/ManageActivitiesDialog.tsx` / `ManageMoodsDialog.tsx`
@@ -544,6 +545,9 @@ Responsibilities:
 **`src/hooks/use-time-grid.ts`** owns the grid itself — activity types, the day window's `time_logs` and `daily_ratings`, the optimistic overlay for both, and the two writers — for *any* set of days, so the week view and the Day surface paint the same cells through one implementation. It exposes `setCell` as an intent ("this hour becomes that activity, or nothing"); the brush stays with each surface. Optimistic entries are dropped by render-time reconciliation guarded on the source data's identity, so there's no extra render pass.
 
 **Undo and redo** (`src/hooks/use-grid-history.ts`): the week view and the Day surface paint through `useGridHistory(grid)`, which keeps the last 100 steps while the screen is open. A step is one stroke (`onStroke` marks its start), one mood, or one filled year. Undoing a step made on another week goes there; the Day page starts afresh for each day, and so do its steps. `UndoButton` draws both buttons: beside the week's pill on a phone, shown only when they have something to do, and in the tab row on a desktop. `useUndoKeys` adds Ctrl/Cmd+Z, Shift+Z and Y outside text fields.
+
+**Fill a year** (`FillYearDialog`, `src/lib/tracker/fill-year.ts`): tracks the same hours of one activity, sleep unless changed, from 1 January to 31 December, days to come included. Only empty hours are filled, all in one transaction. With no sleep activity yet, it makes one. It opens from the Tracker's header, or its More menu on a phone.
+
 **The day is keyed two ways, and `src/lib/tracker/day-keys.ts` holds both.** `time_logs.start_timestamp` is UTC-naive — local wall-clock parts stamped into a UTC instant — so its day is the *UTC* date of that instant (`utcDateKey`, `utcDayBounds`), while `daily_ratings.rating_date`, the journal key and every other app's timestamp are the *local* day (`localDateKey`, `localDayBounds`). They coincide for tracker rows only because the write pre-shifts. Nothing should derive a day key outside that module: the UTC-naive storage is a known debt whose eventual migration wants one seam, not a scatter of `getUTCHours()` calls.
 
 **`src/lib/tracker/day-summary.ts`** rolls one day's cells up by activity, busiest first — shared by both year grids' popovers and the Day surface.

@@ -4,13 +4,14 @@ import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
 import { addWeeks, format, startOfWeek, endOfWeek, eachDayOfInterval, getYear } from "date-fns";
-import { Timer, CalendarDays, Activity, Smile, SmilePlus } from "lucide-react";
+import { Timer, CalendarDays, Activity, MoonStar, Smile, SmilePlus } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 
 import { AppHeader } from "@/components/AppHeader";
 import { ActivityToolbar } from "@/components/tracker/ActivityToolbar";
 import { StarterOffer } from "@/components/tracker/StarterOffer";
 import { TimeGrid } from "@/components/tracker/TimeGrid";
+import { FillYearDialog } from "@/components/tracker/FillYearDialog";
 import { ManageActivitiesDialog } from "@/components/tracker/ManageActivitiesDialog";
 import { ManageMoodsDialog } from "@/components/tracker/ManageMoodsDialog";
 import { WeekGridFrame } from "@/components/tracker/WeekGridFrame";
@@ -34,6 +35,7 @@ import { useGridHistory, useUndoKeys } from "@/hooks/use-grid-history";
 import { useTimeGrid } from "@/hooks/use-time-grid";
 import { localDateKey, localDayFromKey } from "@/lib/tracker/day-keys";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { HEADER_ACTION } from "@/components/ui/tool-button";
 
 const trackerApp = getApp("tracker");
 const TRACKER_TABS = [
@@ -71,6 +73,7 @@ export function TrackerWorkspace() {
   const [selectedYear, setSelectedYear] = useState(() => getYear(new Date()));
   const [isManageActivitiesOpen, setIsManageActivitiesOpen] = useState(false);
   const [isManageMoodsOpen, setIsManageMoodsOpen] = useState(false);
+  const [isFillYearOpen, setIsFillYearOpen] = useState(false);
 
   // Clear the pending view once navigation lands on it (render-time guard, not
   // an effect, to avoid a cascading-render pass).
@@ -165,18 +168,27 @@ export function TrackerWorkspace() {
               <SmilePlus aria-hidden />
               Manage moods
             </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setIsFillYearOpen(true)}>
+              <MoonStar aria-hidden />
+              Fill a year with sleep
+            </DropdownMenuItem>
           </>
         }
         actions={
           <>
             <ManageActivitiesDialog />
             <ManageMoodsDialog />
+            <button type="button" onClick={() => setIsFillYearOpen(true)} aria-label="Fill a year with sleep" title="Fill a year with sleep" className={HEADER_ACTION}>
+              <MoonStar className="size-[17px]" aria-hidden />
+              <span className="max-xl:hidden">Fill a year</span>
+            </button>
           </>
         }
       />
 
       <ManageActivitiesDialog open={isManageActivitiesOpen} onOpenChange={setIsManageActivitiesOpen} hideTrigger />
       <ManageMoodsDialog open={isManageMoodsOpen} onOpenChange={setIsManageMoodsOpen} hideTrigger />
+      <FillYearDialog open={isFillYearOpen} onOpenChange={setIsFillYearOpen} activities={activityTypes} onFilled={history.record} />
 
       {/* Drawn over the header's own bottom line, so a phone's title and tabs read as
           one bar with the line under both. */}

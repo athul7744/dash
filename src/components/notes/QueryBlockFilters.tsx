@@ -1,268 +1,66 @@
 "use client";
 
-import { useState } from "react";
-import {
-  Calendar as CalendarIcon,
-  Check,
-  ChevronDown,
-  X,
-} from "lucide-react";
-import { format, parseISO } from "date-fns";
+import { useState, type ReactNode } from "react";
+import { Calendar as CalendarIcon, X } from "lucide-react";
+import { format, isValid, parseISO } from "date-fns";
 
 import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/shared/utils";
-import { getTagColorClasses, getTagDotClass } from "@/lib/tasks/colors";
+import { getTagDotClass } from "@/lib/tasks/colors";
 import { PropertyIcon } from "@/components/notes/PropertyIcon";
+import { QUERY_PILL, QueryMenu } from "@/components/notes/QueryBlockMenu";
 import type { PropertyDefinitionRow } from "@/hooks/use-property-definitions";
 import type { Tag as TagRecord } from "@/lib/powersync/AppSchema";
 import type { QueryFilterCondition, QueryFilterOperator } from "@/lib/notes/query-block";
 import { BUILT_IN_PROPERTIES, OPERATORS_BY_TYPE } from "@/lib/notes/query-block";
-import type { PropertyType } from "@/components/notes/page/types";
-import { getPropertyType, parseDuration } from "./query-block-sql";
-import { getOptionBadgeStyle } from "./query-block-helpers";
+import { filterNeedsValue, isFilterReady, getPropertyName, getPropertyType, parseDuration, withOperator } from "./query-block-sql";
+import { getOptionBadgeStyle, getPropertyOptions } from "./query-block-helpers";
 
-// --- Property selector popover ---
-function PropertySelector({
-  propertyId,
-  definitions,
-  onChange,
-}: {
-  propertyId: string;
-  definitions: PropertyDefinitionRow[];
-  onChange: (propertyId: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const allProperties = [
-    ...BUILT_IN_PROPERTIES,
-    ...definitions.map((d) => ({ id: d.id, name: d.name, type: d.type })),
-  ];
-  const current = allProperties.find((p) => p.id === propertyId);
+type TagRow = TagRecord & { id: string };
 
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        className="flex h-7 items-center gap-1.5 rounded-full border border-input bg-field px-2.5 text-xs max-sm:h-10 max-sm:px-3.5 max-sm:text-sm font-medium hover:bg-accent transition-colors cursor-pointer"
-      >
-        <PropertyIcon
-          propertyId={propertyId}
-          definitions={definitions}
-          size={13}
-          className="h-3 w-3 text-muted-foreground"
-        />
-        <span className="truncate max-w-[80px]">{current?.name ?? "Property"}</span>
-        <ChevronDown className="h-3 w-3 text-muted-foreground" />
-      </PopoverTrigger>
-      <PopoverContent className="w-48 p-1" align="start">
-        <div className="max-h-52 overflow-y-auto space-y-0.5">
-          {allProperties.map((prop) => {
-            return (
-              <button
-                key={prop.id}
-                className={cn(
-                  "flex w-full items-center gap-2 rounded px-2 py-1.5 text-xs transition-colors text-left hover:bg-muted/70",
-                  prop.id === propertyId && "bg-accent"
-                )}
-                onClick={() => { onChange(prop.id); setOpen(false); }}
-              >
-                <PropertyIcon
-                  propertyId={prop.id}
-                  definitions={definitions}
-                  className="h-3.5 w-3.5 text-muted-foreground"
-                />
-                <span className="truncate">{prop.name}</span>
-                {prop.id === propertyId && <Check className="h-3 w-3 ml-auto text-muted-foreground" />}
-              </button>
-            );
-          })}
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
-}
+const FIELD = "h-11 min-w-0 px-3.5 text-base max-sm:h-11 sm:h-8 sm:px-3 sm:text-sm";
 
-// --- Operator selector ---
-function OperatorSelector({
-  operator,
-  propType,
-  onChange,
-}: {
-  operator: QueryFilterOperator;
-  propType: PropertyType | "title" | "date_meta" | "tags";
-  onChange: (op: QueryFilterOperator) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const operators = OPERATORS_BY_TYPE[propType] ?? OPERATORS_BY_TYPE.text;
-  const current = operators.find((op) => op.value === operator);
+const OPERATOR_NAMES: Partial<Record<QueryFilterOperator, string>> = {
+  eq: "is",
+  neq: "is not",
+  gt: "is more than",
+  lt: "is less than",
+  gte: "is at least",
+  lte: "is at most",
+};
 
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        className="flex h-7 items-center gap-1 rounded-full border border-input bg-field px-2.5 text-xs max-sm:h-10 max-sm:px-3.5 max-sm:text-sm hover:bg-accent transition-colors cursor-pointer"
-      >
-        <span className="text-muted-foreground">{current?.label ?? operator}</span>
-        <ChevronDown className="h-3 w-3 text-muted-foreground" />
-      </PopoverTrigger>
-      <PopoverContent className="w-40 p-1" align="start">
-        <div className="max-h-48 overflow-y-auto space-y-0.5">
-          {operators.map((op) => (
-            <button
-              key={op.value}
-              className={cn(
-                "flex w-full items-center gap-2 rounded px-2 py-1.5 text-xs transition-colors text-left hover:bg-muted/70",
-                op.value === operator && "bg-accent"
-              )}
-              onClick={() => { onChange(op.value); setOpen(false); }}
-            >
-              <span>{op.label}</span>
-              {op.value === operator && <Check className="h-3 w-3 ml-auto text-muted-foreground" />}
-            </button>
-          ))}
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-// --- Contextual value editors ---
-function FilterValueEditor({
-  filter,
-  propType,
-  definitions,
-  allTags,
-  onChange,
-}: {
-  filter: QueryFilterCondition;
-  propType: PropertyType | "title" | "date_meta" | "tags";
-  definitions: PropertyDefinitionRow[];
-  allTags: (TagRecord & { id: string })[];
-  onChange: (value: unknown) => void;
-}) {
-  const stringValue = typeof filter.value === "string" ? filter.value : filter.value != null ? String(filter.value) : "";
-
-  if (propType === "date" || propType === "date_meta") {
-    if (filter.operator === "is_within") {
-      return <DurationFilterValue value={stringValue} onChange={onChange} />;
-    }
-    return <DateFilterValue value={stringValue} onChange={onChange} />;
-  }
-
-  if (propType === "select") {
-    const def = definitions.find((d) => d.id === filter.propertyId);
-    const options: string[] = def ? (JSON.parse(def.config || "{}").options ?? []) : [];
-    return <SelectFilterValue value={stringValue} options={options} onChange={onChange} />;
-  }
-
-  if (propType === "checkbox") return null;
-
-  if (propType === "tags") {
-    const needsValue = !["is_empty", "is_not_empty"].includes(filter.operator);
-    if (!needsValue) return null;
-    const selectedIds = Array.isArray(filter.value) ? filter.value as string[] : [];
-    return <TagsFilterValue value={selectedIds} onChange={onChange} allTags={allTags} />;
-  }
-
-  if (propType === "number") {
-    return (
-      <Input
-        type="number"
-        className="h-7 w-20 px-2.5 text-xs max-sm:h-10 max-sm:text-base"
-        value={stringValue}
-        placeholder="0"
-        onChange={(e) => onChange(e.target.value)}
-      />
-    );
-  }
-
-  return (
-    <Input
-      type="text"
-      className="h-7 w-28 px-2.5 text-xs max-sm:h-10 max-sm:text-base"
-      value={stringValue}
-      placeholder="value"
-      onChange={(e) => onChange(e.target.value)}
-    />
-  );
-}
-
-// --- Duration value ---
 const DURATION_UNITS = [
-  { value: "d", label: "days" },
-  { value: "w", label: "weeks" },
-  { value: "m", label: "months" },
-  { value: "y", label: "years" },
-] as const;
+  { value: "d", name: "days" },
+  { value: "w", name: "weeks" },
+  { value: "m", name: "months" },
+  { value: "y", name: "years" },
+];
 
-function DurationFilterValue({ value, onChange }: { value: string; onChange: (v: unknown) => void }) {
-  const parsed = parseDuration(value);
-  const amount = parsed?.amount ?? 7;
-  const unit = parsed?.unit ?? "d";
+const OptionBadge = ({ name }: { name: string }) => (
+  <span className={cn("rounded-md px-1.5 py-0.5 text-xs font-medium", getOptionBadgeStyle(name))}>{name}</span>
+);
 
-  const handleChange = (newAmount: number, newUnit: string) => {
-    const clamped = Math.max(1, newAmount);
-    onChange(`${clamped}${newUnit}`);
-  };
+const TagDot = ({ color }: { color: string | null }) => <span className={cn("size-2.5 shrink-0 rounded-full", getTagDotClass(color || "slate"))} aria-hidden />;
 
-  return (
-    <div className="flex items-center gap-1">
-      <Input
-        type="number"
-        className="h-7 w-14 px-2.5 text-xs max-sm:h-10 max-sm:text-base"
-        value={amount}
-        min={1}
-        onChange={(e) => handleChange(parseInt(e.target.value, 10) || 1, unit)}
-      />
-      <Popover>
-        <PopoverTrigger className="flex h-7 items-center gap-1 rounded-full border border-input bg-field px-2.5 text-xs max-sm:h-10 max-sm:px-3.5 max-sm:text-sm hover:bg-accent transition-colors cursor-pointer">
-          <span>{DURATION_UNITS.find((u) => u.value === unit)?.label ?? "days"}</span>
-          <ChevronDown className="h-3 w-3 text-muted-foreground" />
-        </PopoverTrigger>
-        <PopoverContent className="w-28 p-1" align="start">
-          {DURATION_UNITS.map((u) => (
-            <button
-              key={u.value}
-              className={cn(
-                "flex w-full items-center rounded px-2 py-1.5 text-xs transition-colors hover:bg-muted/70",
-                u.value === unit && "bg-accent"
-              )}
-              onClick={() => handleChange(amount, u.value)}
-            >
-              {u.label}
-              {u.value === unit && <Check className="h-3 w-3 ml-auto text-muted-foreground" />}
-            </button>
-          ))}
-        </PopoverContent>
-      </Popover>
-    </div>
-  );
-}
-
-function DateFilterValue({ value, onChange }: { value: string; onChange: (v: unknown) => void }) {
+function DateValue({ value, onChange }: { value: string; onChange: (value: unknown) => void }) {
   const [open, setOpen] = useState(false);
-  const dateVal = value ? (() => { try { return parseISO(value); } catch { return undefined; } })() : undefined;
-
+  const parsed = value ? parseISO(value) : undefined;
+  const date = parsed && isValid(parsed) ? parsed : undefined;
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        className="flex h-7 items-center gap-1.5 rounded-full border border-input bg-field px-2.5 text-xs max-sm:h-10 max-sm:px-3.5 max-sm:text-sm hover:bg-accent transition-colors cursor-pointer"
-      >
-        <CalendarIcon className="h-3 w-3 text-muted-foreground" />
-        <span className={cn(!value && "text-muted-foreground")}>
-          {dateVal ? format(dateVal, "MMM d, yyyy") : "Pick date"}
-        </span>
+      <PopoverTrigger className={QUERY_PILL}>
+        <CalendarIcon className="text-muted-foreground" aria-hidden />
+        {date ? format(date, "MMM d, yyyy") : <span className="text-muted-foreground">Pick a date</span>}
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
         <Calendar
           mode="single"
-          selected={dateVal}
+          selected={date}
           clearable
-          onSelect={(date) => {
-            onChange(date ? format(date, "yyyy-MM-dd") : undefined);
+          onSelect={(next) => {
+            onChange(next ? format(next, "yyyy-MM-dd") : undefined);
             setOpen(false);
           }}
         />
@@ -271,204 +69,198 @@ function DateFilterValue({ value, onChange }: { value: string; onChange: (v: unk
   );
 }
 
-function SelectFilterValue({
-  value,
-  options,
-  onChange,
-}: {
-  value: string;
-  options: string[];
-  onChange: (v: unknown) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState("");
+function FilterValue({ filter, definitions, allTags, onChange }: { filter: QueryFilterCondition; definitions: PropertyDefinitionRow[]; allTags: TagRow[]; onChange: (value: unknown) => void }) {
+  const type = getPropertyType(filter.propertyId, definitions);
+  const name = getPropertyName(filter.propertyId, definitions);
+  const text = typeof filter.value === "string" || typeof filter.value === "number" ? String(filter.value) : "";
+  const list = Array.isArray(filter.value) ? (filter.value as string[]) : text ? [text] : [];
+  const flip = (value: string) => onChange(list.includes(value) ? list.filter((held) => held !== value) : [...list, value]);
 
-  const filtered = options.filter((opt) =>
-    opt.toLowerCase().includes(search.toLowerCase())
-  );
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        className={cn(
-          "flex h-7 items-center gap-1 rounded-full border border-input bg-field px-2.5 text-xs max-sm:h-10 max-sm:px-3.5 max-sm:text-sm hover:bg-accent transition-colors cursor-pointer",
-          !value && "text-muted-foreground"
-        )}
-      >
-        {value ? (
-          <span className={cn("px-1.5 py-0.5 rounded text-xs font-medium", getOptionBadgeStyle(value))}>
-            {value}
-          </span>
-        ) : (
-          "Select..."
-        )}
-        <ChevronDown className="h-3 w-3 text-muted-foreground ml-0.5" />
-      </PopoverTrigger>
-      <PopoverContent className="w-44 p-1.5" align="start">
+  if (type === "date" || type === "date_meta") {
+    if (filter.operator !== "is_within") return <DateValue value={text} onChange={onChange} />;
+    const { amount, unit } = parseDuration(text) ?? { amount: 7, unit: "d" };
+    return (
+      <>
         <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search..."
-          className="h-8 text-xs px-2.5 mb-1.5 max-sm:h-11 max-sm:text-base focus-visible:ring-1 focus-visible:ring-ring border-muted/50"
-          autoFocus
+          type="number"
+          inputMode="numeric"
+          min={1}
+          aria-label="How many"
+          className={cn(FIELD, "w-20 tabular-nums sm:w-16")}
+          value={amount}
+          onChange={(event) => onChange(`${Math.max(1, parseInt(event.target.value, 10) || 1)}${unit}`)}
         />
-        <div className="max-h-40 overflow-y-auto space-y-0.5">
-          {filtered.map((opt) => (
-            <button
-              key={opt}
-              className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-xs text-foreground hover:bg-muted/70 transition-colors text-left"
-              onClick={() => { onChange(opt); setOpen(false); setSearch(""); }}
-            >
-              <span className={cn("px-1.5 py-0.5 rounded text-xs font-medium", getOptionBadgeStyle(opt))}>
-                {opt}
-              </span>
-              {value === opt && <Check className="h-3 w-3 ml-auto text-muted-foreground" />}
-            </button>
-          ))}
-          {filtered.length === 0 && (
-            <p className="py-2 text-center text-xs text-muted-foreground">No options</p>
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
-}
+        <QueryMenu label="Days, weeks, months or years" items={DURATION_UNITS} selected={[unit]} onPick={(next) => onChange(`${amount}${next}`)}>
+          {DURATION_UNITS.find((one) => one.value === unit)?.name}
+        </QueryMenu>
+      </>
+    );
+  }
 
-function TagsFilterValue({ value, onChange, allTags }: { value: string[]; onChange: (v: unknown) => void; allTags: (TagRecord & { id: string })[] }) {
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState("");
-
-  const filtered = allTags.filter((t) =>
-    (t.name ?? "").toLowerCase().includes(search.toLowerCase())
-  );
-
-  const toggle = (tagId: string) => {
-    if (value.includes(tagId)) {
-      onChange(value.filter((id) => id !== tagId));
-    } else {
-      onChange([...value, tagId]);
-    }
-  };
-
-  const selectedTags = value
-    .map((id) => allTags.find((t) => t.id === id))
-    .filter(Boolean) as (TagRecord & { id: string })[];
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        className={cn(
-          "flex h-7 items-center gap-1 rounded-full border border-input bg-field px-2.5 text-xs max-sm:h-10 max-sm:px-3.5 max-sm:text-sm hover:bg-accent transition-colors cursor-pointer max-w-[200px]",
-          value.length === 0 && "text-muted-foreground"
-        )}
+  if (type === "select") {
+    const multiple = filter.operator === "is_any" || filter.operator === "is_none";
+    const options = getPropertyOptions(filter.propertyId, definitions);
+    return (
+      <QueryMenu
+        label={`${name}: options`}
+        items={options.map((option) => ({ value: option, name: option, content: <OptionBadge name={option} /> }))}
+        selected={list}
+        multiple={multiple}
+        searchable={options.length > 7}
+        empty="No options"
+        onPick={multiple ? flip : onChange}
       >
-        {selectedTags.length > 0 ? (
-          <span className="flex items-center gap-1 truncate">
-            {selectedTags.map((tag) => (
-              <span
-                key={tag.id}
-                className={cn(
-                  "inline-flex h-5 shrink-0 items-center gap-1 rounded-md px-1.5 py-0 text-xs font-medium shadow-none",
-                  getTagColorClasses(tag.color || "slate"),
-                )}
-              >
-                <span className={cn("h-1.5 w-1.5 rounded-full", getTagDotClass(tag.color || "slate"))} />
-                {tag.name}
+        {list.length ? (
+          <span className="flex min-w-0 gap-1 overflow-hidden">{list.map((option) => <OptionBadge key={option} name={option} />)}</span>
+        ) : (
+          <span className="text-muted-foreground">Choose</span>
+        )}
+      </QueryMenu>
+    );
+  }
+
+  if (type === "tags") {
+    const held = allTags.filter((tag) => list.includes(tag.id));
+    return (
+      <QueryMenu
+        label="Tags to look for"
+        items={allTags.map((tag) => ({ value: tag.id, name: tag.name ?? "", icon: <TagDot color={tag.color} /> }))}
+        selected={list}
+        multiple
+        searchable={allTags.length > 7}
+        empty="No tags"
+        onPick={flip}
+      >
+        {held.length ? (
+          <span className="flex min-w-0 items-center gap-2 overflow-hidden">
+            {held.map((tag) => (
+              <span key={tag.id} className="inline-flex min-w-0 items-center gap-1.5">
+                <TagDot color={tag.color} />
+                <span className="truncate">{tag.name}</span>
               </span>
             ))}
           </span>
         ) : (
-          "Select tags..."
+          <span className="text-muted-foreground">Choose tags</span>
         )}
-        <ChevronDown className="h-3 w-3 text-muted-foreground ml-0.5 shrink-0" />
-      </PopoverTrigger>
-      <PopoverContent className="w-48 p-1.5" align="start">
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search tags..."
-          className="h-8 text-xs px-2.5 mb-1.5 max-sm:h-11 max-sm:text-base focus-visible:ring-1 focus-visible:ring-ring border-muted/50"
-          autoFocus
-        />
-        <div className="max-h-40 overflow-y-auto space-y-0.5">
-          {filtered.map((tag) => {
-            const isSelected = value.includes(tag.id);
-            return (
-              <button
-                key={tag.id}
-                className={cn(
-                  "flex w-full items-center gap-2 rounded px-2 py-1.5 text-xs transition-colors text-left hover:bg-muted/70",
-                  isSelected && "bg-accent/50"
-                )}
-                onClick={() => toggle(tag.id)}
-              >
-                <div className={cn("flex h-4 w-4 items-center justify-center rounded-sm border border-primary shrink-0", isSelected ? "bg-primary text-primary-foreground" : "opacity-50 [&_svg]:invisible")}>
-                  <Check className="h-3 w-3" />
-                </div>
-                <span className={cn("h-3 w-3 rounded-full shrink-0", getTagDotClass(tag.color || "slate"))} />
-                <span className="truncate">{tag.name}</span>
-              </button>
-            );
-          })}
-          {filtered.length === 0 && (
-            <p className="py-2 text-center text-xs text-muted-foreground">No tags found</p>
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
+      </QueryMenu>
+    );
+  }
+
+  const isNumber = type === "number";
+  return (
+    <Input
+      type={isNumber ? "number" : "text"}
+      inputMode={isNumber ? "decimal" : undefined}
+      aria-label={`${name}: value`}
+      placeholder={isNumber ? "0" : "Words to look for"}
+      className={cn(FIELD, isNumber ? "w-24 tabular-nums" : "flex-1")}
+      value={text}
+      onChange={(event) => onChange(event.target.value)}
+    />
   );
 }
 
-// --- Filter row (exported) ---
-export function FilterRow({
+/** What a filter is held against, in a few words. Empty when nothing is chosen yet. */
+export function describeFilterValue(filter: QueryFilterCondition, definitions: PropertyDefinitionRow[], allTags: { id: string; name: string | null }[]): string {
+  if (!filterNeedsValue(filter.operator) || !isFilterReady(filter)) return "";
+  const type = getPropertyType(filter.propertyId, definitions);
+  const values = (Array.isArray(filter.value) ? filter.value : [filter.value]).map(String);
+  if (type === "tags") return values.map((id) => allTags.find((tag) => tag.id === id)?.name).filter(Boolean).join(", ");
+  if (type === "date" || type === "date_meta") {
+    const duration = filter.operator === "is_within" ? parseDuration(values[0]) : null;
+    if (duration) {
+      const unit = DURATION_UNITS.find((one) => one.value === duration.unit)?.name ?? "";
+      return `${duration.amount} ${duration.amount === 1 ? unit.slice(0, -1) : unit}`;
+    }
+    const date = parseISO(values[0]);
+    return isValid(date) ? format(date, "MMM d, yyyy") : "";
+  }
+  return values.join(", ");
+}
+
+const Field = ({ label, children }: { label: string; children: ReactNode }) => (
+  <div className="flex items-start gap-3">
+    <span className="w-[70px] shrink-0 text-sm leading-[44px] text-muted-foreground sm:leading-8">{label}</span>
+    <div className="flex min-w-0 flex-1 flex-wrap gap-2">{children}</div>
+  </div>
+);
+
+/** One filter as a small chip that reads as a phrase. Its fields open under it, so a long list of filters stays short. */
+export function FilterChip({
   filter,
   definitions,
   allTags,
+  defaultOpen = false,
   onChange,
   onRemove,
 }: {
   filter: QueryFilterCondition;
   definitions: PropertyDefinitionRow[];
-  allTags: (TagRecord & { id: string })[];
+  allTags: TagRow[];
+  /** One just added opens to be filled in. */
+  defaultOpen?: boolean;
   onChange: (updated: QueryFilterCondition) => void;
   onRemove: () => void;
 }) {
-  const propType = getPropertyType(filter.propertyId, definitions);
-  const needsValue = !["is_empty", "is_not_empty", "is_checked", "is_unchecked"].includes(filter.operator);
+  const type = getPropertyType(filter.propertyId, definitions);
+  const name = getPropertyName(filter.propertyId, definitions);
+  const operators = (OPERATORS_BY_TYPE[type] ?? OPERATORS_BY_TYPE.text).map((one) => ({ value: one.value, name: OPERATOR_NAMES[one.value] ?? one.label }));
+  const operator = operators.find((one) => one.value === filter.operator)?.name ?? filter.operator;
+  const value = describeFilterValue(filter, definitions, allTags);
+  const isReady = isFilterReady(filter);
 
   return (
-    <div className="flex items-center gap-1.5">
-      <PropertySelector
-        propertyId={filter.propertyId}
-        definitions={definitions}
-        onChange={(newPropId) => {
-          const newType = getPropertyType(newPropId, definitions);
-          const newOps = OPERATORS_BY_TYPE[newType] ?? OPERATORS_BY_TYPE.text;
-          onChange({ propertyId: newPropId, operator: newOps[0].value, value: undefined });
-        }}
-      />
-
-      <OperatorSelector
-        operator={filter.operator}
-        propType={propType}
-        onChange={(op) => onChange({ ...filter, operator: op })}
-      />
-
-      {needsValue && (
-        <FilterValueEditor
-          filter={filter}
-          propType={propType}
-          definitions={definitions}
-          allTags={allTags}
-          onChange={(value) => onChange({ ...filter, value })}
-        />
-      )}
-
+    <div className={cn("inline-flex h-8 max-w-full min-w-0 items-center rounded-full text-[13px]", isReady ? "bg-muted" : "border border-dashed border-input")}>
+      <Popover defaultOpen={defaultOpen}>
+        <PopoverTrigger
+          aria-label={`Filter: ${name} ${operator} ${value || (isReady ? "" : "nothing yet")}`.trim()}
+          className="relative flex h-full min-w-0 items-center gap-1 rounded-l-full pl-3 outline-none after:absolute after:-inset-y-1.5 after:inset-x-0 focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span className="max-w-28 shrink-0 truncate font-medium">{name}</span>
+          <span className="shrink-0 text-muted-foreground">{operator}{isReady ? "" : "…"}</span>
+          {value ? <span className="min-w-0 truncate font-medium">{value}</span> : null}
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-80 max-w-[calc(100vw-1.5rem)] gap-2 p-3">
+          <Field label="Property">
+            <QueryMenu
+              label="Property to filter by"
+              items={[...BUILT_IN_PROPERTIES, ...definitions].map((one) => ({
+                value: one.id,
+                name: one.name ?? "",
+                icon: <PropertyIcon propertyId={one.id} definitions={definitions} size={16} className="text-muted-foreground" />,
+              }))}
+              selected={[filter.propertyId]}
+              onPick={(propertyId) => {
+                if (propertyId === filter.propertyId) return;
+                const first = (OPERATORS_BY_TYPE[getPropertyType(propertyId, definitions)] ?? OPERATORS_BY_TYPE.text)[0].value;
+                onChange(withOperator({ propertyId, operator: "is_empty" }, first));
+              }}
+            >
+              <PropertyIcon propertyId={filter.propertyId} definitions={definitions} size={16} className="text-muted-foreground" />
+              <span className="truncate">{name}</span>
+            </QueryMenu>
+          </Field>
+          <Field label="Condition">
+            <QueryMenu label={`${name}: condition`} items={operators} selected={[filter.operator]} onPick={(next) => onChange(withOperator(filter, next as QueryFilterOperator))}>
+              {operator}
+            </QueryMenu>
+          </Field>
+          {filterNeedsValue(filter.operator) ? (
+            <Field label="Value">
+              <FilterValue filter={filter} definitions={definitions} allTags={allTags} onChange={(next) => onChange({ ...filter, value: next })} />
+            </Field>
+          ) : null}
+        </PopoverContent>
+      </Popover>
       <button
-        className="relative ml-auto flex h-7 w-7 items-center justify-center rounded-full after:absolute after:-inset-2 text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+        type="button"
+        aria-label={`Remove the filter on ${name}`}
+        title="Remove filter"
         onClick={onRemove}
+        className="relative grid h-full w-8 shrink-0 place-items-center rounded-r-full text-muted-foreground outline-none transition-colors after:absolute after:-inset-y-1.5 after:inset-x-0 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <X className="h-3.5 w-3.5" />
+        <X className="size-3.5" aria-hidden />
       </button>
     </div>
   );

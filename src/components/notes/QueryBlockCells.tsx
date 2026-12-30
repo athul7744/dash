@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check } from "lucide-react";
+import { Plus } from "lucide-react";
 import { format, isValid, parseISO } from "date-fns";
 
 import { Calendar } from "@/components/ui/calendar";
@@ -23,8 +23,17 @@ import type { JsonValue } from "@/lib/notes/notes";
 import { setEntityTags } from "@/lib/tags/entity-tags";
 import { updatePropertyDefinitionConfig } from "@/lib/notes/properties";
 import { useOptimisticValue } from "@/hooks/use-optimistic-value";
+import { EDITOR_MENU_ACTION } from "@/components/notes/editor/menu-position";
+import { QueryMenu } from "@/components/notes/QueryBlockMenu";
 import { getPropertyType } from "./query-block-sql";
-import { getOptionBadgeStyle } from "./query-block-helpers";
+import { getOptionBadgeStyle, getPropertyOptions } from "./query-block-helpers";
+
+/** A cell's value fills the cell, so all of it can be pressed. */
+const CELL = "flex min-h-11 w-full min-w-0 cursor-pointer items-center rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-10";
+
+const Option = ({ name }: { name: string }) => (
+  <span className={cn("truncate rounded-md px-1.5 py-0.5 text-xs font-medium", getOptionBadgeStyle(name))}>{name}</span>
+);
 
 function InlineTagsCell({
   pageId,
@@ -52,7 +61,7 @@ function InlineTagsCell({
       onSelectedTagIdsChange={handleChange}
       density="compact"
       triggerLabel="—"
-      triggerClassName="h-auto w-full justify-start border-none bg-transparent px-0 py-0 text-muted-foreground hover:bg-transparent"
+      triggerClassName="h-auto min-h-11 w-full justify-start sm:min-h-10 border-none bg-transparent px-0 py-0 text-muted-foreground hover:bg-transparent"
       popoverWidthClassName="w-[220px]"
       showSelectedTags={false}
       maxSelected={5}
@@ -84,16 +93,19 @@ function InlineCheckbox({ value, onChange }: { value: unknown; onChange: (v: unk
   const checked = value === true || value === "true";
   return (
     <button
-      className={cn(
-        "h-4 w-4 rounded border transition-colors",
-        checked ? "bg-emerald-600 border-emerald-600 text-white" : "border-border hover:border-foreground/40"
-      )}
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      aria-label="Checked"
+      className={CELL}
       onClick={(event) => {
-        ticked(event.currentTarget, !checked);
+        ticked(event.currentTarget.firstElementChild, !checked);
         onChange(!checked);
       }}
     >
-      <DrawnCheck on={checked} className="size-3" />
+      <span className={cn("grid size-5 place-items-center rounded-md border-2 transition-colors", checked ? "border-emerald-500 bg-emerald-500 text-white" : "border-foreground/40")}>
+        <DrawnCheck on={checked} className="size-3" />
+      </span>
     </button>
   );
 }
@@ -111,78 +123,41 @@ function InlineSelect({
   definitionId: string;
   definitions: PropertyDefinitionRow[];
 }) {
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const filtered = options.filter((opt) => opt.toLowerCase().includes(search.toLowerCase()));
-  const showCreate = search.trim() !== "" && !options.some((o) => o.toLowerCase() === search.trim().toLowerCase());
-
-  const handleCreateOption = async () => {
-    const trimmed = search.trim();
-    if (!trimmed) return;
+  const createOption = async (option: string) => {
     const def = definitions.find((d) => d.id === definitionId);
     const config = def?.config ? JSON.parse(def.config) : {};
-    const nextOptions = [...(config.options ?? []), trimmed];
-    await updatePropertyDefinitionConfig(definitionId, { ...config, options: nextOptions });
-    onChange(trimmed);
-    setOpen(false);
-    setSearch("");
+    await updatePropertyDefinitionConfig(definitionId, { ...config, options: [...(config.options ?? []), option] });
+    onChange(option);
   };
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger className="cursor-pointer text-left">
-        {value ? (
-          <span className={cn("px-1.5 py-0.5 rounded text-xs font-medium", getOptionBadgeStyle(value))}>{value}</span>
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        )}
-      </PopoverTrigger>
-      <PopoverContent className="w-40 p-1.5" align="start">
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search..."
-          className="h-8 text-xs px-2.5 mb-1.5 max-sm:h-11 max-sm:text-base focus-visible:ring-1 focus-visible:ring-ring border-muted/50"
-          autoFocus
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              if (showCreate) handleCreateOption();
-              else if (filtered.length > 0) { onChange(filtered[0]); setOpen(false); setSearch(""); }
-            }
-          }}
-        />
-        <div className="max-h-36 overflow-y-auto space-y-0.5">
-          {filtered.map((opt) => (
-            <button
-              key={opt}
-              className="flex w-full items-center gap-2 rounded px-2 py-1 text-xs hover:bg-muted/70 transition-colors text-left"
-              onClick={() => { onChange(opt); setOpen(false); setSearch(""); }}
-            >
-              <span className={cn("px-1.5 py-0.5 rounded text-xs font-medium", getOptionBadgeStyle(opt))}>{opt}</span>
-              {value === opt && <Check className="h-3 w-3 ml-auto text-muted-foreground" />}
-            </button>
-          ))}
-          {showCreate && (
-            <button
-              className="flex w-full items-center gap-1 rounded px-2 py-1 text-xs text-muted-foreground hover:bg-muted/70 transition-colors"
-              onClick={handleCreateOption}
-            >
-              <span className="text-muted-foreground">Create</span>
-              <span className={cn("px-1.5 py-0.5 rounded text-xs font-medium", getOptionBadgeStyle(search.trim()))}>{search.trim()}</span>
-            </button>
-          )}
-          {value && (
-            <button
-              className="flex w-full items-center rounded px-2 py-1 text-xs text-muted-foreground hover:bg-muted/70 transition-colors"
-              onClick={() => { onChange(null); setOpen(false); }}
-            >
-              Clear
-            </button>
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
+    <QueryMenu
+      label="Choose an option"
+      items={options.map((option) => ({ value: option, name: option, content: <Option name={option} /> }))}
+      selected={value ? [value] : []}
+      onPick={(option) => onChange(option === value ? null : option)}
+      searchable
+      empty="No options"
+      chevron={false}
+      triggerClassName={CELL}
+      footer={(search, close) =>
+        search && !options.some((option) => option.toLowerCase() === search.toLowerCase()) ? (
+          <button
+            type="button"
+            className={EDITOR_MENU_ACTION}
+            onClick={() => {
+              void createOption(search);
+              close();
+            }}
+          >
+            <Plus className="text-muted-foreground" aria-hidden />
+            Add <Option name={search} />
+          </button>
+        ) : null
+      }
+    >
+      {value ? <Option name={value} /> : <span className="text-muted-foreground">—</span>}
+    </QueryMenu>
   );
 }
 
@@ -192,7 +167,7 @@ function InlineDate({ value, onChange }: { value: string; onChange: (v: unknown)
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger className="cursor-pointer text-left">
+      <PopoverTrigger className={CELL}>
         {dateVal ? (
           <span>{format(dateVal, "MMM d, yyyy")}</span>
         ) : (
@@ -216,22 +191,24 @@ function InlineDate({ value, onChange }: { value: string; onChange: (v: unknown)
 
 function InlineNumber({ value, onChange }: { value: unknown; onChange: (v: unknown) => void }) {
   const [editing, setEditing] = useState(false);
+  // The note's own properties only take a real number.
+  const save = (text: string) => (text === "" ? null : Number(text));
   const display = value != null && value !== "" ? String(value) : null;
 
   if (editing) {
     return (
       <Input
         type="number"
-        className="h-7 w-16 px-2 text-xs max-sm:h-10 max-sm:w-20 max-sm:text-base"
+        className="h-9 w-full px-2.5 text-base sm:h-8 sm:text-[13px]"
         defaultValue={display ?? ""}
         autoFocus
-        onBlur={(e) => { onChange(e.target.value || null); setEditing(false); }}
-        onKeyDown={(e) => { if (e.key === "Enter") { onChange((e.target as HTMLInputElement).value || null); setEditing(false); } }}
+        onBlur={(e) => { onChange(save(e.target.value)); setEditing(false); }}
+        onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
       />
     );
   }
   return (
-    <button className="cursor-pointer text-left" onClick={() => setEditing(true)}>
+    <button type="button" className={cn(CELL, "tabular-nums")} onClick={() => setEditing(true)}>
       {display ?? <span className="text-muted-foreground">—</span>}
     </button>
   );
@@ -244,17 +221,17 @@ function InlineText({ value, onChange }: { value: string; onChange: (v: unknown)
     return (
       <Input
         type="text"
-        className="h-7 w-24 px-2 text-xs max-sm:h-10 max-sm:w-32 max-sm:text-base"
+        className="h-9 w-full px-2.5 text-base sm:h-8 sm:text-[13px]"
         defaultValue={value ?? ""}
         autoFocus
         onBlur={(e) => { onChange(e.target.value || null); setEditing(false); }}
-        onKeyDown={(e) => { if (e.key === "Enter") { onChange((e.target as HTMLInputElement).value || null); setEditing(false); } }}
+        onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
       />
     );
   }
   return (
-    <button className="cursor-pointer text-left truncate max-w-[100px]" onClick={() => setEditing(true)}>
-      {value || <span className="text-muted-foreground">—</span>}
+    <button type="button" className={CELL} onClick={() => setEditing(true)}>
+      {value ? <span className="truncate">{value}</span> : <span className="text-muted-foreground">—</span>}
     </button>
   );
 }
@@ -303,9 +280,7 @@ export function InlineCellValue({
     return <InlineCheckbox value={effectiveValue} onChange={updateValue} />;
   }
   if (propType === "select") {
-    const def = definitions.find((d) => d.id === propertyId);
-    const options: string[] = def ? (JSON.parse(def.config || "{}").options ?? []) : [];
-    return <InlineSelect value={effectiveValue as string} options={options} onChange={updateValue} definitionId={propertyId} definitions={definitions} />;
+    return <InlineSelect value={effectiveValue as string} options={getPropertyOptions(propertyId, definitions)} onChange={updateValue} definitionId={propertyId} definitions={definitions} />;
   }
   if (propType === "date") {
     return <InlineDate value={effectiveValue as string} onChange={updateValue} />;

@@ -5,21 +5,13 @@ import { useQuery } from "@powersync/react";
 import {
   ArrowDown,
   ArrowUp,
-  Check,
-  ChevronDown,
   Columns3,
   Database,
   Filter,
   Plus,
 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import { cn } from "@/lib/shared/utils";
+import { QueryMenu } from "@/components/notes/QueryBlockMenu";
 import { PropertyIcon } from "@/components/notes/PropertyIcon";
 import { SpriteIcon } from "@/components/notes/SpriteIcon";
 import { usePropertyDefinitions } from "@/hooks/use-property-definitions";
@@ -31,7 +23,7 @@ import { parseCustomPropertyValues } from "@/lib/notes/properties";
 import { normalizePageEmoji, parseProperties } from "@/components/notes/page/utils";
 
 import { type QueryResultRow, parseConfig, buildQuerySQL, getPropertyName } from "./query-block-sql";
-import { FilterRow } from "./QueryBlockFilters";
+import { FilterChip } from "./QueryBlockFilters";
 import { InlineCellValue } from "./QueryBlockCells";
 import { useAllTags } from "@/hooks/use-tags";
 
@@ -39,68 +31,10 @@ import { useAllTags } from "@/hooks/use-tags";
 // data columns are fixed. Kept as constants so the inner wrapper's computed
 // min-width stays in sync with the actual column sizing.
 const TITLE_COL_MIN_PX = 160;
-const DATA_COL_PX = 120;
+const DATA_COL_PX = 132;
 
-// --- Column chooser popover ---
-function ColumnChooser({
-  columns,
-  definitions,
-  onChange,
-}: {
-  columns: string[];
-  definitions: import("@/hooks/use-property-definitions").PropertyDefinitionRow[];
-  onChange: (columns: string[]) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const allProperties = [
-    ...BUILT_IN_PROPERTIES.filter((p) => p.id !== "__title__"),
-    ...definitions.map((d) => ({ id: d.id, name: d.name, type: d.type })),
-  ];
-
-  const toggle = (propId: string) => {
-    if (columns.includes(propId)) {
-      onChange(columns.filter((c) => c !== propId));
-    } else {
-      onChange([...columns, propId]);
-    }
-  };
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        className="flex items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
-      >
-        <Columns3 className="h-3 w-3" />
-      </PopoverTrigger>
-      <PopoverContent className="w-48 p-1" align="end">
-        <p className="px-2 py-1 text-xs font-medium text-muted-foreground">Show columns</p>
-        <div className="max-h-52 overflow-y-auto space-y-0.5">
-          {allProperties.map((prop) => {
-            const isSelected = columns.includes(prop.id);
-            return (
-              <button
-                key={prop.id}
-                className={cn(
-                  "flex w-full items-center gap-2 rounded px-2 py-1.5 text-xs transition-colors text-left hover:bg-muted/70",
-                  isSelected && "bg-accent/50"
-                )}
-                onClick={() => toggle(prop.id)}
-              >
-                <PropertyIcon
-                  propertyId={prop.id}
-                  definitions={definitions}
-                  className="h-3.5 w-3.5 text-muted-foreground"
-                />
-                <span className="truncate">{prop.name}</span>
-                {isSelected && <Check className="h-3 w-3 ml-auto text-muted-foreground" />}
-              </button>
-            );
-          })}
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
-}
+const HEAD_BUTTON =
+  "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-app-tint aria-expanded:text-app sm:h-8 [&_svg]:size-4 [&_svg]:shrink-0";
 
 // --- Sortable column header ---
 function SortableHeader({
@@ -129,12 +63,14 @@ function SortableHeader({
 
   return (
     <button
-      className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+      type="button"
+      aria-label={`Sort by ${label}${direction ? `, now ${direction === "asc" ? "ascending" : "descending"}` : ""}`}
+      className="flex min-h-11 min-w-0 flex-1 items-center gap-1 text-left text-[13px] font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:underline sm:min-h-9"
       onClick={handleClick}
     >
       <span className="truncate">{label}</span>
-      {isActive && direction === "asc" && <ArrowUp className="h-3 w-3 text-foreground/70" />}
-      {isActive && direction === "desc" && <ArrowDown className="h-3 w-3 text-foreground/70" />}
+      {isActive && direction === "asc" && <ArrowUp className="size-3.5 shrink-0 text-app" />}
+      {isActive && direction === "desc" && <ArrowDown className="size-3.5 shrink-0 text-app" />}
     </button>
   );
 }
@@ -168,7 +104,11 @@ export function QueryBlockView({
     [onUpdateContent]
   );
 
+  // The filter just added, whose fields open by themselves.
+  const [added, setAdded] = useState<number | null>(null);
+
   const addFilter = () => {
+    setAdded(config.filters.length);
     const firstProp = BUILT_IN_PROPERTIES[0];
     const ops = OPERATORS_BY_TYPE[firstProp.type];
     const newFilter: QueryFilterCondition = {
@@ -185,6 +125,7 @@ export function QueryBlockView({
   };
 
   const removeFilter = (index: number) => {
+    setAdded(null);
     updateConfig({ ...config, filters: config.filters.filter((_, i) => i !== index) });
   };
 
@@ -200,60 +141,72 @@ export function QueryBlockView({
   };
 
   return (
-    <div className="my-1 rounded-[18px] border border-border bg-card">
-      {/* Header */}
-      <div className="flex items-center gap-2 border-b border-border/40 px-3 py-1.5">
-        <Database className="h-3.5 w-3.5 text-muted-foreground" />
-        <span className="text-xs font-medium text-muted-foreground">Query</span>
-        <div className="ml-auto flex items-center gap-2">
-          <ColumnChooser
-            columns={columns}
-            definitions={definitions}
-            onChange={(next) => updateConfig({ ...config, columns: next })}
-          />
-          <button
-            type="button"
-            aria-label="Filters"
-            aria-expanded={isEditing}
-            className="relative after:absolute after:-inset-x-1 after:-inset-y-3 flex items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
-            onClick={() => setIsEditing(!isEditing)}
-          >
-            <Filter className="h-3 w-3" />
-            <ChevronDown className={`h-3 w-3 transition-transform ${isEditing ? "rotate-180" : ""}`} />
+    <div className="overflow-hidden rounded-[18px] border border-border bg-card">
+      <div className="flex min-h-12 items-center gap-2 border-b border-border py-0.5 pr-1.5 pl-3.5 font-sans">
+        <Database className="size-4 shrink-0 text-app" aria-hidden />
+        <span className="text-sm font-semibold">Query</span>
+        <span className="text-sm text-muted-foreground tabular-nums">{results.length}</span>
+        <div className="note-edit-only ml-auto flex items-center">
+          <button type="button" aria-expanded={isEditing} className={HEAD_BUTTON} onClick={() => setIsEditing(!isEditing)}>
+            <Filter aria-hidden />
+            Filters
+            {config.filters.length > 0 ? <span className="tabular-nums">{config.filters.length}</span> : null}
           </button>
+          <QueryMenu
+            label="Columns"
+            align="end"
+            multiple
+            chevron={false}
+            triggerClassName={HEAD_BUTTON}
+            items={[...BUILT_IN_PROPERTIES.filter((one) => one.id !== "__title__"), ...definitions].map((one) => ({
+              value: one.id,
+              name: one.name ?? "",
+              icon: <PropertyIcon propertyId={one.id} definitions={definitions} size={16} className="text-muted-foreground" />,
+            }))}
+            selected={columns}
+            onPick={(id) => updateConfig({ ...config, columns: columns.includes(id) ? columns.filter((held) => held !== id) : [...columns, id] })}
+          >
+            <Columns3 aria-hidden />
+            Columns
+          </QueryMenu>
         </div>
       </div>
 
-      {/* Filter editor */}
       {isEditing && (
-        <div className="space-y-1.5 border-b border-border/40 px-3 py-2">
+        <div className="note-edit-only flex flex-wrap items-center gap-x-2 gap-y-3 border-b border-border px-3.5 py-3 font-sans">
           {config.filters.map((filter, index) => (
-            <FilterRow
+            <FilterChip
               key={index}
               filter={filter}
               definitions={definitions}
               allTags={allTags}
+              defaultOpen={index === added}
               onChange={(updated) => updateFilter(index, updated)}
               onRemove={() => removeFilter(index)}
             />
           ))}
-          <Button variant="ghost" size="sm" className="h-7 gap-1 px-2.5 text-xs max-sm:h-10 max-sm:text-sm" onClick={addFilter}>
-            <Plus className="h-3 w-3" />
+          <button
+            type="button"
+            onClick={addFilter}
+            className="relative inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[13px] font-medium text-app outline-none after:absolute after:-inset-y-1.5 after:inset-x-0 hover:bg-app-tint focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Plus className="size-4" aria-hidden />
             Add filter
-          </Button>
+          </button>
+          {config.filters.length === 0 ? <span className="text-[13px] text-muted-foreground">Showing every note</span> : null}
         </div>
       )}
 
       {/* Results */}
       <div className="py-0.5">
         {results.length === 0 ? (
-          <p className="py-4 text-center text-xs text-muted-foreground">No matching notes</p>
+          <div className="py-5 text-center text-sm text-muted-foreground">No matching notes</div>
         ) : (
           <div className="overflow-x-auto">
             <div style={{ minWidth: `max(100%, ${TITLE_COL_MIN_PX + columns.length * DATA_COL_PX}px)` }}>
               {/* Column headers */}
               <div className="flex items-stretch border-b border-border/50">
-                <div className="flex-1 flex items-center px-3 py-2" style={{ minWidth: TITLE_COL_MIN_PX }}>
+                <div className="flex flex-1 items-center px-3.5" style={{ minWidth: TITLE_COL_MIN_PX }}>
                   <SortableHeader
                     label="Title"
                     propertyId="__title__"
@@ -263,7 +216,7 @@ export function QueryBlockView({
                 </div>
                 {columns.map((colId) => {
                   return (
-                    <div key={colId} className="shrink-0 flex items-center gap-1 border-l border-border/30 px-3 py-2" style={{ width: DATA_COL_PX }}>
+                    <div key={colId} className="shrink-0 flex items-center gap-1 border-l border-border/50 px-3" style={{ width: DATA_COL_PX }}>
                       <PropertyIcon
                         propertyId={colId}
                         definitions={definitions}
@@ -287,19 +240,20 @@ export function QueryBlockView({
                 return (
                   <div
                     key={row.id}
-                    className="flex items-stretch border-b border-border/20 last:border-b-0 hover:bg-accent/30 transition-colors group"
+                    className="flex items-stretch border-b border-border/50 last:border-b-0 hover:bg-accent/30 transition-colors group"
                   >
-                    <div className="flex-1 flex items-center gap-1.5 px-3 py-2" style={{ minWidth: TITLE_COL_MIN_PX }}>
+                    <div className="flex min-h-11 flex-1 items-center gap-2 px-3.5 sm:min-h-10" style={{ minWidth: TITLE_COL_MIN_PX }}>
                       {emoji && <SpriteIcon name={emoji} size={16} className="shrink-0" />}
                       <button
-                        className="text-sm text-left truncate hover:underline"
+                        type="button"
+                        className="min-h-11 min-w-0 truncate text-left text-[15px] font-medium outline-none hover:underline focus-visible:underline sm:min-h-10 sm:text-sm"
                         onClick={() => onOpenPageReference?.(row.title)}
                       >
                         {row.title}
                       </button>
                     </div>
                     {columns.map((colId) => (
-                      <div key={colId} className="shrink-0 flex items-center border-l border-border/20 px-3 py-2 text-xs" style={{ width: DATA_COL_PX }}>
+                      <div key={colId} className="shrink-0 flex items-center border-l border-border/50 px-3 text-[13px]" style={{ width: DATA_COL_PX }}>
                         <InlineCellValue
                           pageId={row.id}
                           propertyId={colId}
@@ -317,9 +271,9 @@ export function QueryBlockView({
           </div>
         )}
         {results.length >= (config.limit ?? 20) && (
-          <p className="py-2 text-center text-xs text-muted-foreground">
-            Showing {config.limit ?? 20} results
-          </p>
+          <div className="border-t border-border/50 py-2.5 text-center text-[13px] text-muted-foreground">
+            Showing the first {config.limit ?? 20}
+          </div>
         )}
       </div>
     </div>

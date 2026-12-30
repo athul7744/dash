@@ -1,5 +1,5 @@
 import type { PropertyDefinitionRow } from "@/hooks/use-property-definitions";
-import type { QueryBlockConfig, QueryFilterCondition } from "@/lib/notes/query-block";
+import type { QueryBlockConfig, QueryFilterCondition, QueryFilterOperator } from "@/lib/notes/query-block";
 import { BUILT_IN_PROPERTIES } from "@/lib/notes/query-block";
 import { decodeQueryConfig } from "@/lib/notes/query-block-content";
 import type { PropertyType } from "@/components/notes/page/types";
@@ -29,6 +29,29 @@ export function getPropertyName(propertyId: string, definitions: PropertyDefinit
   if (builtin) return builtin.name;
   const def = definitions.find((d) => d.id === propertyId);
   return def?.name ?? propertyId;
+}
+
+const NO_VALUE: QueryFilterOperator[] = ["is_empty", "is_not_empty", "is_checked", "is_unchecked"];
+
+export const filterNeedsValue = (operator: QueryFilterOperator) => !NO_VALUE.includes(operator);
+
+/** Whether a filter says enough to be applied. */
+export function isFilterReady({ operator, value }: QueryFilterCondition): boolean {
+  if (!filterNeedsValue(operator)) return true;
+  return Array.isArray(value) ? value.length > 0 : value != null && value !== "";
+}
+
+/** The filter with another condition, keeping its value where that still makes sense. */
+export function withOperator(filter: QueryFilterCondition, operator: QueryFilterOperator): QueryFilterCondition {
+  const kind = (op: QueryFilterOperator) => (!filterNeedsValue(op) ? "none" : op === "is_within" ? "duration" : op === "is_any" || op === "is_none" ? "list" : "single");
+  const [from, to] = [kind(filter.operator), kind(operator)];
+  let value = filter.value;
+  if (to === "none") value = undefined;
+  else if (to === "duration") value = from === "duration" ? value : "7d";
+  else if (from === "duration" || from === "none") value = undefined;
+  else if (to === "list") value = Array.isArray(value) ? value : value ? [value] : [];
+  else if (Array.isArray(value)) value = value[0];
+  return { ...filter, operator, value };
 }
 
 /** Build SQL WHERE clause fragments from filter conditions */
@@ -66,12 +89,16 @@ function getSortColumn(propertyId: string, definitions: PropertyDefinitionRow[])
   if (propertyId === "__created_at__") return "created_at";
   if (propertyId === "__updated_at__") return "updated_at";
   const def = definitions.find((d) => d.id === propertyId);
-  if (def) return `json_extract(properties, '$.custom."${def.id}"')`;
-  return null;
+  if (!def) return null;
+  const col = `json_extract(properties, '$.custom."${def.id}"')`;
+  return def.type === "number" ? `CAST(${col} AS REAL)` : col;
 }
 
 function buildFilterClause(filter: QueryFilterCondition, definitions: PropertyDefinitionRow[], params: unknown[]): string | null {
-  const { propertyId, operator, value } = filter;
+  const { propertyId, operator } = filter;
+  // Until it is filled in, a filter leaves the list alone.
+  if (!isFilterReady(filter)) return null;
+  let value = filter.value;
 
   let col: string;
   if (propertyId === "__title__") col = "title";
@@ -110,6 +137,13 @@ function buildFilterClause(filter: QueryFilterCondition, definitions: PropertyDe
     const def = definitions.find((d) => d.id === propertyId);
     if (!def) return null;
     col = `json_extract(properties, '$.custom."${def.id}"')`;
+    if (def.type === "number") {
+      // Typed as text here, saved as a number (or, in an older version's table, as text).
+      col = `CAST(${col} AS REAL)`;
+      value = Number(value);
+    }
+    // One choice, from before a filter could hold several.
+    if ((operator === "is_any" || operator === "is_none") && typeof value === "string") value = [value];
   }
 
   switch (operator) {
@@ -176,7 +210,7 @@ function buildFilterClause(filter: QueryFilterCondition, definitions: PropertyDe
       if (Array.isArray(value) && value.length > 0) {
         const placeholders = value.map(() => "?").join(", ");
         params.push(...value);
-        return `${col} NOT IN (${placeholders})`;
+        return `(${col} IS NULL OR ${col} NOT IN (${placeholders}))`;
       }
       return null;
     default:

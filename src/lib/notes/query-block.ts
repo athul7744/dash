@@ -58,12 +58,16 @@ export const OPERATORS_BY_TYPE: Record<PropertyType | "title" | "date_meta" | "t
     { value: "lt", label: "<" },
     { value: "gte", label: "≥" },
     { value: "lte", label: "≤" },
+    { value: "is_empty", label: "is empty" },
+    { value: "is_not_empty", label: "is not empty" },
   ],
   date: [
     { value: "is", label: "is" },
     { value: "is_before", label: "is before" },
     { value: "is_after", label: "is after" },
     { value: "is_within", label: "is within last" },
+    { value: "is_empty", label: "is empty" },
+    { value: "is_not_empty", label: "is not empty" },
   ],
   date_meta: [
     { value: "is_before", label: "is before" },
@@ -75,6 +79,8 @@ export const OPERATORS_BY_TYPE: Record<PropertyType | "title" | "date_meta" | "t
     { value: "not_equals", label: "is not" },
     { value: "is_any", label: "is any of" },
     { value: "is_none", label: "is none of" },
+    { value: "is_empty", label: "is empty" },
+    { value: "is_not_empty", label: "is not empty" },
   ],
   checkbox: [
     { value: "is_checked", label: "is checked" },

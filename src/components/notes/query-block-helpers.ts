@@ -54,3 +54,9 @@ export function getOptionBadgeStyle(text: string) {
   }
   return colors[Math.abs(hash) % colors.length];
 }
+
+/** The options of a select property. */
+export function getPropertyOptions(propertyId: string, definitions: PropertyDefinitionRow[]): string[] {
+  const def = definitions.find((d) => d.id === propertyId);
+  return def ? (JSON.parse(def.config || "{}").options ?? []) : [];
+}

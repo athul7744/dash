@@ -1,10 +1,10 @@
 import { describe, it, expect } from "vitest";
 
-import { buildQuerySQL } from "@/components/notes/query-block-sql";
+import { buildQuerySQL, withOperator } from "@/components/notes/query-block-sql";
 import type { QueryBlockConfig } from "@/lib/notes/query-block";
 import type { PropertyDefinitionRow } from "@/hooks/use-property-definitions";
 
-const defs = [{ id: "prop-1" } as PropertyDefinitionRow];
+const defs = [{ id: "prop-1" }, { id: "num", type: "number" }, { id: "sel", type: "select" }] as PropertyDefinitionRow[];
 const build = (filters: QueryBlockConfig["filters"]) => buildQuerySQL({ filters, limit: 20 }, defs);
 
 describe("buildQuerySQL filter correctness", () => {
@@ -56,5 +56,37 @@ describe("buildQuerySQL filter correctness", () => {
     expect(build([{ propertyId: "__tags__", operator: "is_not_empty", value: null }]).sql).toContain(
       "id IN (SELECT entity_id FROM entity_tags WHERE entity_kind = 'note')",
     );
+  });
+});
+
+describe("filters as they are filled in", () => {
+  it("leaves the list alone until a filter says something", () => {
+    const all = build([]).sql;
+    for (const value of [undefined, "", []]) {
+      expect(build([{ propertyId: "__title__", operator: "contains", value }]).sql).toBe(all);
+      expect(build([{ propertyId: "sel", operator: "is_any", value }]).sql).toBe(all);
+    }
+  });
+
+  it("holds a number against a number", () => {
+    const { sql, params } = build([{ propertyId: "num", operator: "gt", value: "9" }]);
+    expect(sql).toMatch(/CAST\(json_extract.* AS REAL\) > \?/);
+    expect(params[0]).toBe(9);
+    expect(buildQuerySQL({ filters: [], sort: { propertyId: "num", direction: "asc" } }, defs).sql).toContain("ORDER BY CAST(");
+  });
+
+  it("applies one option saved before a filter could hold several, and lets notes without one through 'none of'", () => {
+    expect(build([{ propertyId: "sel", operator: "is_any", value: "Done" }]).params).toEqual(["Done", 20]);
+    expect(build([{ propertyId: "sel", operator: "is_none", value: ["Done"] }]).sql).toMatch(/IS NULL OR .* NOT IN \(\?\)/);
+  });
+
+  it("keeps the value when only the condition changes, where it still fits", () => {
+    const change = (from: string, value: unknown, to: string) => withOperator({ propertyId: "x", operator: from as never, value }, to as never).value;
+    expect(change("contains", "sea", "not_contains")).toBe("sea");
+    expect(change("equals", "Done", "is_any")).toEqual(["Done"]);
+    expect(change("is_any", ["Done", "Idea"], "equals")).toBe("Done");
+    expect(change("is_before", "2026-01-01", "is_within")).toBe("7d");
+    expect(change("is_within", "7d", "is_after")).toBeUndefined();
+    expect(change("is_any", ["t1"], "is_empty")).toBeUndefined();
   });
 });

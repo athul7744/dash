@@ -9,7 +9,7 @@ import { REF_KIND_APP, REF_KIND_LABEL, type RefKind, REF_KIND_ICON } from "@/lib
 import { isEmoji } from "@/components/notes/SpriteIcon";
 import { cn } from "@/lib/shared/utils";
 import { GRAPH_FLOAT } from "./GraphControls";
-import { nodeRadius, useForceSimulation, type SimLink, type SimNode } from "./useForceSimulation";
+import { graphLabel, labelWidth, nodeRadius, useForceSimulation, type SimLink, type SimNode } from "./useForceSimulation";
 
 type Transform = { x: number; y: number; k: number };
 
@@ -129,7 +129,7 @@ export function NotesGraphCanvas({
   searchQuery?: string;
   variant?: "full" | "mini";
 }) {
-  const sim = useForceSimulation(nodes, links, size);
+  const sim = useForceSimulation(nodes, links, size, variant === "mini");
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [transform, setTransform] = useState<Transform>({ x: 0, y: 0, k: 1 });
   const [hoverId, setHoverId] = useState<string | null>(null);
@@ -249,8 +249,9 @@ export function NotesGraphCanvas({
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     for (const n of placed) {
       const r = nodeRadius(n.degree) + 34;
-      minX = Math.min(minX, n.x! - r); minY = Math.min(minY, n.y! - r);
-      maxX = Math.max(maxX, n.x! + r); maxY = Math.max(maxY, n.y! + r);
+      const across = variant === "mini" ? Math.max(r, labelWidth(n) / 2 + 6) : r;
+      minX = Math.min(minX, n.x! - across); minY = Math.min(minY, n.y! - r);
+      maxX = Math.max(maxX, n.x! + across); maxY = Math.max(maxY, n.y! + r);
     }
     // Frame the pucks too, so a ring of clusters never sits off-screen.
     for (const p of puckLayout.values()) {
@@ -473,7 +474,7 @@ export function NotesGraphCanvas({
                         fill="var(--foreground)"
                         style={{ pointerEvents: "none", paintOrder: "stroke", stroke: "var(--background)", strokeWidth: 3, strokeLinejoin: "round" }}
                       >
-                        {meta.title.length > 22 ? `${meta.title.slice(0, 21)}…` : meta.title}
+                        {graphLabel(meta.title)}
                       </text>
                     ) : null}
                   </g>

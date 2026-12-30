@@ -49,6 +49,11 @@ it("says what each one is and how many notes have it", () => {
   expect(row("Status").textContent).toContain("Select · 1 option · on 1 note");
 });
 
+it("offers to put them on a note only when it came from one", () => {
+  show();
+  expect(screen.queryByRole("button", { name: "Add Author to this note" })).toBeNull();
+});
+
 it("adds one of the kind picked, and opens a list for its options", async () => {
   show();
   fireEvent.change(screen.getByLabelText("New property"), { target: { value: " Mood " } });

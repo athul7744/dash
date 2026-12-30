@@ -1,665 +1,295 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Calendar as CalendarIcon,
-  Check,
-  ChevronDown,
-  Globe,
-  Hash,
-  List,
-  Plus,
-  Smile,
-  Trash2,
-  Type,
-} from "lucide-react";
+import { Check, ChevronRight, ExternalLink, Plus, X } from "lucide-react";
 import { format, parseISO } from "date-fns";
 
-import { IconPicker } from "@/components/notes/IconPicker";
-import { SpriteIcon } from "@/components/notes/SpriteIcon";
-
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Calendar } from "@/components/ui/calendar";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { DrawnCheck } from "@/components/motion/DrawnCheck";
+import { FoldingRow, FoldingRows } from "@/components/motion/LeavingItems";
+import { IconPicker } from "@/components/notes/IconPicker";
+import { ManagePropertiesDialog } from "@/components/notes/ManagePropertiesDialog";
+import { PROPERTY_TYPE_ICONS } from "@/components/notes/query-block-helpers";
+import { SpriteIcon } from "@/components/notes/SpriteIcon";
+import { useToast } from "@/components/toast/ToastProvider";
+import { Calendar } from "@/components/ui/calendar";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useOptimisticValue } from "@/hooks/use-optimistic-value";
+import { usePropertyDefinitions, type PropertyDefinitionRow } from "@/hooks/use-property-definitions";
+import { updateNotePageCustomValue } from "@/lib/notes/notes";
+import type { JsonValue } from "@/lib/notes/notes";
+import { parseCustomPropertyValues, updatePropertyDefinitionConfig } from "@/lib/notes/properties";
+import { getOptionBadgeStyle, resolveProperties } from "@/lib/notes/property-helpers";
 import { ticked } from "@/lib/shared/flourish";
 import { cn } from "@/lib/shared/utils";
 
-import {
-  usePropertyDefinitions,
-  type PropertyDefinitionRow,
-} from "@/hooks/use-property-definitions";
-import { useOptimisticValue } from "@/hooks/use-optimistic-value";
-import {
-  createPropertyDefinition,
-  parseCustomPropertyValues,
-  updatePropertyDefinitionConfig,
-} from "@/lib/notes/properties";
-import { updateNotePageCustomValue } from "@/lib/notes/notes";
-import type { JsonValue } from "@/lib/notes/notes";
+import type { PropertyType, ResolvedPageProperty } from "./types";
 
-import {
-  PROPERTY_TYPES,
-  PROPERTY_TYPE_LABELS,
-  type PropertyDefinitionConfig,
-  type PropertyType,
-  type ResolvedPageProperty,
-} from "./types";
-import { parseDefinitionConfig, resolveProperties, getOptionBadgeStyle } from "@/lib/notes/property-helpers";
+// Every part of a row centers on the row's first line, 48px tall on a phone and 40px beside a mouse.
+const LINE = "py-3.5 text-[15px] leading-5 sm:py-2.5 sm:text-sm sm:leading-5";
+const CONTROL =
+  "grid h-12 w-11 shrink-0 place-items-center rounded-[12px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:h-10 sm:w-9";
+const VALUE = "block w-full min-w-0 rounded-[10px] text-left outline-none focus-visible:ring-2 focus-visible:ring-ring";
+/** The box a value is typed in. Its margins and padding add up to `LINE`'s, so nothing moves on a press. */
+const FIELD =
+  "-mx-2 my-1.5 block w-[calc(100%+1rem)] min-w-0 rounded-[10px] bg-field px-2 py-2 text-[15px] leading-5 text-foreground outline-none sm:my-1 sm:py-1.5 sm:text-sm sm:leading-5";
+const OPTION = "inline-block max-w-full truncate rounded-full px-2.5 py-1 text-[13px] leading-[18px] font-medium";
+/** A line of a menu. */
+const ITEM =
+  "flex min-h-11 w-full items-center gap-2.5 rounded-[12px] px-2.5 text-left text-[15px] outline-none transition-colors hover:bg-accent focus-visible:bg-accent sm:min-h-9 sm:text-sm";
 
-// ---------------------------------------------------------------------------
-// Icon map
-// ---------------------------------------------------------------------------
+function PropertyIcon({ type, icon, size = 18 }: { type: PropertyType; icon?: string; size?: number }) {
+  const Icon = PROPERTY_TYPE_ICONS[type] ?? PROPERTY_TYPE_ICONS.text;
+  return icon ? <SpriteIcon name={icon} size={size} /> : <Icon style={{ width: size, height: size }} className="shrink-0 text-muted-foreground" aria-hidden />;
+}
 
-const PROPERTY_TYPE_ICONS: Record<PropertyType, typeof Type> = {
-  text: Type,
-  number: Hash,
-  date: CalendarIcon,
-  select: List,
-  checkbox: Check,
-  url: Globe,
-};
+// ─── Values ──────────────────────────────────────────────────────────────────
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// Custom Select Editor with search, dynamic option creation, and clear action
-// ---------------------------------------------------------------------------
-
-function SelectPropertyValueEditor({
-  property,
-  value,
-  onChange,
-}: {
-  property: ResolvedPageProperty;
-  value: unknown;
-  onChange: (value: unknown) => void;
-}) {
+function OptionValue({ property, value, onChange }: { property: ResolvedPageProperty; value: string | null; onChange: (value: string | null) => void }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const options = property.config.options ?? [];
+  const typed = search.trim();
+  const shown = options.filter((option) => option.toLowerCase().includes(typed.toLowerCase()));
+  const canCreate = typed !== "" && !options.some((option) => option.toLowerCase() === typed.toLowerCase());
 
-  const currentValue = typeof value === "string" ? value : "";
-
-  const filteredOptions = options.filter((opt) =>
-    opt.toLowerCase().includes(search.toLowerCase())
-  );
-
-  const showCreateOption =
-    search.trim() !== "" &&
-    !options.some((opt) => opt.toLowerCase() === search.trim().toLowerCase());
-
-  const handleSelect = (val: string) => {
-    onChange(val || null);
+  const choose = (next: string | null) => {
+    onChange(next);
     setOpen(false);
     setSearch("");
   };
-
-  const handleCreateOption = async () => {
-    const trimmed = search.trim();
-    if (!trimmed) return;
-    const nextOptions = [...options, trimmed];
-    await updatePropertyDefinitionConfig(property.definitionId, {
-      ...property.config,
-      options: nextOptions,
-    });
-    onChange(trimmed);
-    setOpen(false);
-    setSearch("");
+  const create = async () => {
+    await updatePropertyDefinitionConfig(property.definitionId, { ...property.config, options: [...options, typed] });
+    choose(typed);
   };
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        className={cn(
-          "flex h-11 sm:h-8 w-full items-center justify-start border-0 bg-transparent px-1.5 text-sm font-normal text-left shadow-none transition-colors rounded cursor-pointer",
-          !currentValue && "text-muted-foreground"
-        )}
-      >
-        {currentValue ? (
-          <span className={cn("px-2 py-0.5 rounded text-sm font-medium", getOptionBadgeStyle(currentValue))}>
-            {currentValue}
-          </span>
-        ) : (
-          "Empty"
-        )}
+      <PopoverTrigger aria-label={`${property.name}: ${value ?? "empty"}`} className={cn(VALUE, "flex h-12 items-center text-[15px] sm:h-10 sm:text-sm", !value && "text-muted-foreground")}>
+        {value ? <span className={cn(OPTION, getOptionBadgeStyle(value))}>{value}</span> : "Empty"}
       </PopoverTrigger>
-      <PopoverContent className="w-56 p-1.5" align="start">
-        <div className="space-y-1.5">
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search or create option..."
-            className="h-11 sm:h-8 text-sm px-2 focus-visible:ring-1 focus-visible:ring-ring border-muted/50"
-            autoFocus
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                if (showCreateOption) {
-                  handleCreateOption();
-                } else if (filteredOptions.length > 0) {
-                  handleSelect(filteredOptions[0]);
-                }
-              }
-            }}
-          />
-          <div className="max-h-48 overflow-y-auto space-y-0.5">
-            {filteredOptions.map((opt) => (
-              <button
-                key={opt}
-                type="button"
-                onClick={() => handleSelect(opt)}
-                className="flex w-full items-center min-h-11 gap-2 rounded-xl px-2 text-sm sm:min-h-8 text-foreground hover:bg-muted/70 transition-colors text-left"
-              >
-                <span className={cn("px-2 py-0.5 rounded text-sm font-medium", getOptionBadgeStyle(opt))}>
-                  {opt}
-                </span>
-                {currentValue === opt && (
-                  <Check className="h-3 w-3 ml-auto text-muted-foreground" />
-                )}
-              </button>
-            ))}
-            {filteredOptions.length === 0 && !showCreateOption && (
-              <p className="p-2 text-sm text-muted-foreground text-center">
-                No options found
-              </p>
-            )}
-            {showCreateOption && (
-              <button
-                type="button"
-                onClick={handleCreateOption}
-                className="flex w-full items-center gap-1 rounded px-2 py-1.5 text-sm text-muted-foreground hover:bg-muted/70 hover:text-foreground transition-colors text-left"
-              >
-                <span className="text-muted-foreground">Create</span>
-                <span className={cn("px-2 py-0.5 rounded text-sm font-medium max-w-[120px] truncate", getOptionBadgeStyle(search.trim()))}>
-                  {search.trim()}
-                </span>
-              </button>
-            )}
-            {currentValue && (
-              <>
-                <div className="h-px bg-border/40 my-1" />
-                <button
-                  type="button"
-                  onClick={() => handleSelect("")}
-                  className="flex w-full items-center rounded px-2 py-1.5 text-sm text-muted-foreground hover:bg-muted/70 hover:text-destructive transition-colors text-left"
-                >
-                  Clear value
-                </button>
-              </>
-            )}
-          </div>
+      <PopoverContent className="w-64 gap-1.5 p-2" align="start">
+        <Input
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder={options.length > 0 ? "Find or add an option" : "Add an option"}
+          aria-label="Find or add an option"
+          className="max-sm:h-11 max-sm:px-4 sm:h-9 sm:text-sm"
+          autoFocus
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            if (canCreate) void create();
+            else if (shown.length > 0) choose(shown[0]);
+          }}
+        />
+        <div className="max-h-56 overflow-y-auto">
+          {shown.map((option) => (
+            <button key={option} type="button" onClick={() => choose(option)} className={ITEM}>
+              <span className={cn(OPTION, getOptionBadgeStyle(option))}>{option}</span>
+              {value === option ? <Check className="ml-auto size-4 shrink-0 text-app" aria-label="Chosen" /> : null}
+            </button>
+          ))}
+          {canCreate ? (
+            <button type="button" onClick={() => void create()} className={ITEM}>
+              <Plus className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+              <span className={cn(OPTION, getOptionBadgeStyle(typed))}>{typed}</span>
+            </button>
+          ) : null}
+          {value ? (
+            <button type="button" onClick={() => choose(null)} className={cn(ITEM, "text-muted-foreground")}>
+              <X className="size-4 shrink-0" aria-hidden />
+              Clear
+            </button>
+          ) : null}
         </div>
       </PopoverContent>
     </Popover>
   );
 }
 
-// ---------------------------------------------------------------------------
-// Value editors
-// ---------------------------------------------------------------------------
-
-function PillValue({ value, onClick, placeholder = "Empty" }: { value: string | null; onClick: () => void; placeholder?: string }) {
-  if (!value) {
-    return (
-      <button
-        type="button"
-        onClick={onClick}
-        className="flex h-11 sm:h-8 w-full items-center justify-start bg-transparent px-1.5 text-sm text-muted-foreground hover:text-muted-foreground transition-colors text-left"
-      >
-        {placeholder}
-      </button>
-    );
-  }
-  
+function DateValue({ property, value, onChange }: { property: ResolvedPageProperty; value: string | null; onChange: (value: string | null) => void }) {
+  const [open, setOpen] = useState(false);
+  const selected = value ? parseISO(value) : undefined;
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex h-11 sm:h-8 w-full items-center justify-start bg-transparent text-left group/pill"
-    >
-      <span className="px-2 py-0.5 rounded-md text-sm font-medium bg-muted/60 text-foreground group-hover/pill:bg-muted transition-colors truncate max-w-full">
-        {value}
-      </span>
-    </button>
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger className={cn(VALUE, LINE, !selected && "text-muted-foreground")}>{selected ? format(selected, "d MMM yyyy") : "Empty"}</PopoverTrigger>
+      <PopoverContent className="w-auto p-0" align="start" aria-label={property.name}>
+        <Calendar
+          mode="single"
+          selected={selected}
+          defaultMonth={selected}
+          clearable
+          onSelect={(date) => {
+            onChange(date ? format(date, "yyyy-MM-dd") : null);
+            setOpen(false);
+          }}
+          initialFocus
+        />
+      </PopoverContent>
+    </Popover>
   );
 }
 
-function PropertyValueEditor({
-  property,
-  onChange,
-}: {
-  property: ResolvedPageProperty;
-  onChange: (value: unknown) => void;
-}) {
+/** Text, a number or a link: read as a line, typed in the same place. */
+function TypedValue({ property, value, onChange }: { property: ResolvedPageProperty; value: string | null; onChange: (value: unknown) => void }) {
   // While a field is being edited it shows its own draft and ignores the page's
   // value; once it isn't, it shows the page's value directly. The page's value
   // is replaced by the database copy each time a debounced write lands, and that
   // copy is older than anything typed during the round trip — following it
   // mid-edit reverts the input, and the next keystroke saves the reverted text.
-  const [isFocused, setIsFocusedState] = useState(false);
-  const [draft, setDraft] = useState<unknown>(property.value);
-  const setIsFocused = (next: boolean) => {
-    // Seeded as editing starts, so the draft begins from what is on screen.
-    if (next && !isFocused) setDraft(property.value);
-    setIsFocusedState(next);
-  };
-  const localValue = isFocused ? draft : property.value;
+  const [draft, setDraft] = useState<string | null>(null);
 
-  const handleChange = (newValue: unknown) => {
-    setDraft(newValue);
-    onChange(newValue);
-  };
-
-  switch (property.type) {
-    case "checkbox":
+  if (draft !== null) {
+    const field = {
+      value: draft,
+      "aria-label": property.name,
+      autoFocus: true,
+      onBlur: () => setDraft(null),
+      onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => {
+        // Both finish. What was typed is already saved.
+        if ((event.key !== "Enter" && event.key !== "Escape") || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        event.currentTarget.blur();
+      },
+    };
+    const type = (text: string) => {
+      setDraft(text);
+      onChange(text === "" ? null : property.type === "number" ? Number(text) : text);
+    };
+    if (property.type !== "text") {
       return (
-        <div className="flex items-center h-11 sm:h-8 px-1.5">
-          <button
-            type="button"
-            onClick={(event) => {
-              ticked(event.currentTarget, localValue !== true);
-              handleChange(localValue !== true);
-            }}
-            onFocus={() => setIsFocused(true)}
-            onBlur={() => setIsFocused(false)}
-            className={cn(
-              "relative flex size-[18px] shrink-0 items-center justify-center rounded border transition-colors after:absolute after:-inset-3 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-              localValue === true
-                ? "border-emerald-600 bg-emerald-600 text-white"
-                : "border-muted-foreground/30 bg-transparent hover:border-muted-foreground/60"
-            )}
-            aria-label="Toggle checkbox"
-          >
-            <DrawnCheck on={localValue === true} className="size-3" />
-          </button>
-        </div>
-      );
-
-    case "select":
-      return (
-        <SelectPropertyValueEditor
-          property={property}
-          value={localValue}
-          onChange={handleChange}
+        <input
+          {...field}
+          type={property.type}
+          inputMode={property.type === "number" ? "decimal" : "url"}
+          onChange={(event) => type(event.target.value)}
+          className={cn(FIELD, "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none")}
         />
-      );
-
-    case "date": {
-      const selectedDate = typeof localValue === "string" && localValue ? parseISO(localValue) : undefined;
-      return (
-        <Popover open={isFocused} onOpenChange={setIsFocused}>
-          <PopoverTrigger
-            className={cn(
-              "flex h-11 sm:h-8 w-full items-center justify-start border-0 bg-transparent text-left shadow-none transition-colors rounded cursor-pointer outline-none",
-              !localValue ? "px-1.5 text-sm text-muted-foreground hover:text-muted-foreground" : ""
-            )}
-          >
-            {selectedDate ? (
-              <span className="px-2 py-0.5 rounded-md text-sm font-medium bg-muted/60 text-foreground hover:bg-muted transition-colors truncate max-w-full">
-                {format(selectedDate, "MMM d, yyyy")}
-              </span>
-            ) : "Empty"}
-          </PopoverTrigger>
-          <PopoverContent className="w-auto p-0" align="start">
-            <Calendar
-              mode="single"
-              selected={selectedDate}
-              clearable
-              onSelect={(date) => {
-                const dateStr = date ? format(date, "yyyy-MM-dd") : null;
-                handleChange(dateStr);
-                setIsFocused(false);
-              }}
-              initialFocus
-            />
-          </PopoverContent>
-        </Popover>
       );
     }
-
-    case "number":
-      if (!isFocused) {
-        return <PillValue value={typeof localValue === "number" ? String(localValue) : null} onClick={() => setIsFocused(true)} />;
-      }
-      return (
-        <Input
-          type="number"
-          value={typeof localValue === "number" ? String(localValue) : ""}
-          onChange={(e) => {
-            const val = e.target.value;
-            handleChange(val === "" ? null : Number(val));
-          }}
-          onBlur={() => setIsFocused(false)}
-          autoFocus
-          className="h-11 sm:h-8 w-full border-0 bg-transparent px-1.5 text-sm shadow-none focus-visible:ring-0 transition-colors rounded"
-        />
-      );
-
-    case "url":
-      if (!isFocused) {
-        return (
-          <div className="flex items-center gap-1 w-full">
-            {typeof localValue === "string" && localValue && /^https?:\/\//i.test(localValue) && (
-              <a
-                href={localValue}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-muted-foreground hover:text-primary p-1 rounded hover:bg-muted transition-colors shrink-0"
-                title="Open URL"
-              >
-                <Globe className="h-3 w-3" />
-              </a>
-            )}
-            <PillValue value={typeof localValue === "string" ? localValue : null} onClick={() => setIsFocused(true)} />
-          </div>
-        );
-      }
-      return (
-        <div className="flex items-center gap-1 w-full">
-          <Input
-            type="url"
-            value={typeof localValue === "string" ? localValue : ""}
-            onChange={(e) => handleChange(e.target.value || null)}
-            onBlur={() => setIsFocused(false)}
-            autoFocus
-            className="h-11 sm:h-8 flex-1 border-0 bg-transparent px-1.5 text-sm shadow-none focus-visible:ring-0 transition-colors rounded"
-          />
-        </div>
-      );
-
-    default: // text
-      if (!isFocused) {
-        return <PillValue value={typeof localValue === "string" ? localValue : null} onClick={() => setIsFocused(true)} />;
-      }
-      return (
-        <Input
-          type="text"
-          value={typeof localValue === "string" ? localValue : ""}
-          onChange={(e) => handleChange(e.target.value || null)}
-          onBlur={() => setIsFocused(false)}
-          autoFocus
-          className="h-11 sm:h-8 w-full border-0 bg-transparent px-1.5 text-sm shadow-none focus-visible:ring-0 transition-colors rounded"
-        />
-      );
+    return (
+      <textarea
+        {...field}
+        rows={1}
+        // One line of text, however many it wraps to.
+        onChange={(event) => type(event.target.value.replace(/\n/g, " "))}
+        onFocus={(event) => event.currentTarget.setSelectionRange(draft.length, draft.length)}
+        className={cn(FIELD, "field-sizing-content resize-none overflow-hidden [overflow-wrap:anywhere]")}
+      />
+    );
   }
-}
 
-// ---------------------------------------------------------------------------
-// Property Row
-// ---------------------------------------------------------------------------
-
-function PropertyRow({
-  property,
-  onValueChange,
-  onRemove,
-}: {
-  property: ResolvedPageProperty;
-  onValueChange: (definitionId: string, value: unknown) => void;
-  onRemove: (definitionId: string) => void;
-}) {
-  const Icon = PROPERTY_TYPE_ICONS[property.type] ?? Type;
-
+  const isUrl = property.type === "url";
   return (
-    <div className="group flex items-center">
-      <div className="flex w-32 items-center gap-1.5 text-muted-foreground select-none shrink-0">
-        <Popover>
-          <PopoverTrigger aria-label={`Change the icon of ${property.name}`} className="flex size-11 -ml-3 -mr-1.5 items-center justify-center rounded-full hover:bg-muted sm:size-7 transition-colors text-muted-foreground">
-            {property.config.icon ? (
-              <SpriteIcon name={property.config.icon} size={14} />
-            ) : (
-              <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-            )}
-          </PopoverTrigger>
-          <PopoverContent className="w-auto rounded-2xl p-2" align="start">
-            <IconPicker
-              value={property.config.icon}
-              onSelect={(icon) => {
-                void updatePropertyDefinitionConfig(property.definitionId, {
-                  ...property.config,
-                  icon,
-                });
-              }}
-              onClear={() => {
-                const nextConfig = { ...property.config };
-                delete nextConfig.icon;
-                void updatePropertyDefinitionConfig(property.definitionId, nextConfig);
-              }}
-            />
-          </PopoverContent>
-        </Popover>
-        <span className="truncate text-sm font-normal">{property.name}</span>
-      </div>
-      <div className="flex-1 min-w-0 flex items-center gap-2">
-        <PropertyValueEditor
-          property={property}
-          onChange={(value) => onValueChange(property.definitionId, value)}
-        />
-      </div>
+    <>
       <button
         type="button"
-        onClick={() => onRemove(property.definitionId)}
-        className="ml-1 flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-all hover:bg-accent hover:text-red-700 focus-visible:opacity-100 sm:size-8 sm:opacity-0 sm:group-hover:opacity-100 dark:hover:text-red-300"
-        aria-label={`Remove ${property.name}`}
+        onClick={() => setDraft(value ?? "")}
+        title={isUrl ? (value ?? undefined) : undefined}
+        className={cn(VALUE, LINE, isUrl ? "truncate" : "[overflow-wrap:anywhere]", !value && "text-muted-foreground", property.type === "number" && "tabular-nums")}
       >
-        <Trash2 className="h-3.5 w-3.5" />
+        {value ? (isUrl ? value.replace(/^https?:\/\/(www\.)?|\/$/gi, "") : value) : "Empty"}
+      </button>
+      {isUrl && value && /^https?:\/\//i.test(value) ? (
+        <a href={value} target="_blank" rel="noopener noreferrer" title="Open link" aria-label={`Open ${property.name}`} className={CONTROL}>
+          <ExternalLink className="size-4" aria-hidden />
+        </a>
+      ) : null}
+    </>
+  );
+}
+
+function CheckValue({ property, isOn, onChange }: { property: ResolvedPageProperty; isOn: boolean; onChange: (value: boolean) => void }) {
+  return (
+    <div className="flex h-12 items-center sm:h-10">
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={isOn}
+        aria-label={property.name}
+        onClick={(event) => {
+          ticked(event.currentTarget, !isOn);
+          onChange(!isOn);
+        }}
+        className={cn(
+          "relative grid size-[22px] shrink-0 place-items-center rounded-[7px] border-2 transition-colors duration-300 outline-none after:absolute after:-inset-3 focus-visible:ring-2 focus-visible:ring-ring sm:size-[18px] sm:rounded-[6px]",
+          isOn ? "border-emerald-600 bg-emerald-600 text-white" : "border-muted-foreground/50 hover:border-emerald-600",
+        )}
+      >
+        <DrawnCheck on={isOn} className="size-[13px] sm:size-[11px]" />
       </button>
     </div>
   );
 }
 
-// ---------------------------------------------------------------------------
-// Add property popover
-// ---------------------------------------------------------------------------
+function PropertyValue({ property, onChange }: { property: ResolvedPageProperty; onChange: (value: unknown) => void }) {
+  const text = typeof property.value === "string" && property.value !== "" ? property.value : null;
+  switch (property.type) {
+    case "checkbox":
+      return <CheckValue property={property} isOn={property.value === true} onChange={onChange} />;
+    case "select":
+      return <OptionValue property={property} value={text} onChange={onChange} />;
+    case "date":
+      return <DateValue property={property} value={text} onChange={onChange} />;
+    case "number":
+      return <TypedValue property={property} value={typeof property.value === "number" ? String(property.value) : null} onChange={onChange} />;
+    default:
+      return <TypedValue property={property} value={text} onChange={onChange} />;
+  }
+}
 
-function AddPropertyPopover({
-  definitions,
-  assignedIds,
-  onAssignExisting,
-  onCreateNew,
+// ─── A row ───────────────────────────────────────────────────────────────────
+
+function PropertyRow({
+  property,
+  isLocked,
+  onValueChange,
+  onRemove,
 }: {
-  definitions: PropertyDefinitionRow[];
-  assignedIds: Set<string>;
-  onAssignExisting: (definitionId: string) => void;
-  onCreateNew: (name: string, type: PropertyType, config?: PropertyDefinitionConfig) => void;
+  property: ResolvedPageProperty;
+  isLocked: boolean;
+  onValueChange: (definitionId: string, value: unknown) => void;
+  onRemove: (property: ResolvedPageProperty) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [newName, setNewName] = useState("");
-  const [newType, setNewType] = useState<PropertyType>("text");
-  const [newIcon, setNewIcon] = useState<string | null>(null);
-  const [selectOptionsText, setSelectOptionsText] = useState("");
-  const [showCreate, setShowCreate] = useState(false);
-
-  const unassigned = definitions.filter((def) => !assignedIds.has(def.id));
-
-  const handleCreate = () => {
-    const trimmed = newName.trim();
-    if (!trimmed) return;
-    const config: PropertyDefinitionConfig = {};
-    if (newIcon) {
-      config.icon = newIcon;
-    }
-    if (newType === "select") {
-      const options = selectOptionsText
-        .split(",")
-        .map((o) => o.trim())
-        .filter((o) => o.length > 0);
-      if (options.length > 0) {
-        config.options = options;
-      }
-    }
-    onCreateNew(trimmed, newType, config);
-    setNewName("");
-    setNewType("text");
-    setNewIcon(null);
-    setSelectOptionsText("");
-    setShowCreate(false);
-    setOpen(false);
+  const setIcon = (icon: string | null) => {
+    const config = { ...property.config };
+    if (icon) config.icon = icon;
+    else delete config.icon;
+    void updatePropertyDefinitionConfig(property.definitionId, config);
   };
 
   return (
-    <Popover open={open} onOpenChange={(nextOpen) => { setOpen(nextOpen); if (!nextOpen) setShowCreate(false); }}>
-      <PopoverTrigger
-        className="inline-flex size-11 items-center justify-center rounded-full transition-colors sm:size-8 text-muted-foreground hover:bg-muted hover:text-foreground"
-        aria-label="Add a property"
-      >
-        <Plus className="size-4" />
-      </PopoverTrigger>
-      <PopoverContent className="w-64 space-y-2 p-3" align="start">
-        {!showCreate ? (
-          <>
-            {unassigned.length > 0 ? (
-              <div className="space-y-0.5">
-                <p className="px-1 text-sm font-medium text-muted-foreground">
-                  Existing properties
-                </p>
-                {unassigned.map((def) => {
-                  const Icon = PROPERTY_TYPE_ICONS[(def.type as PropertyType) ?? "text"] ?? Type;
-                  const config = parseDefinitionConfig(def.config);
-                  return (
-                    <button
-                      key={def.id}
-                      type="button"
-                      onClick={() => {
-                        onAssignExisting(def.id);
-                        setOpen(false);
-                      }}
-                      className="flex w-full items-center min-h-11 gap-2 rounded-xl px-2 text-sm sm:min-h-8 text-foreground transition-colors hover:bg-muted"
-                    >
-                      {config.icon ? (
-                        <SpriteIcon name={config.icon} size={14} />
-                      ) : (
-                        <Icon className="h-3.5 w-3.5 text-muted-foreground" />
-                      )}
-                      <span className="truncate">{def.name}</span>
-                      <span className="ml-auto text-sm text-muted-foreground">{PROPERTY_TYPE_LABELS[(def.type as PropertyType) ?? "text"]}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => setShowCreate(true)}
-              className="flex w-full items-center gap-2 rounded-lg border border-dashed border-border/60 px-2 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Create new property
-            </button>
-          </>
-        ) : (
-          <div className="space-y-2.5">
-            <p className="px-1 text-sm font-medium text-muted-foreground">
-              New property
-            </p>
-            <div className="flex gap-2">
-              <Popover>
-                <PopoverTrigger className="flex size-11 items-center justify-center rounded-full border border-input sm:size-9 bg-transparent hover:bg-muted transition-colors shrink-0">
-                  {newIcon ? (
-                    <SpriteIcon name={newIcon} size={16} />
-                  ) : (
-                    <Smile className="h-4 w-4 text-muted-foreground" />
-                  )}
-                </PopoverTrigger>
-                <PopoverContent className="w-auto rounded-2xl p-2" align="start">
-                  <IconPicker
-                    value={newIcon}
-                    onSelect={(icon) => setNewIcon(icon)}
-                    onClear={() => setNewIcon(null)}
-                  />
-                </PopoverContent>
-              </Popover>
-              <Input
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                placeholder="Property name"
-                className="h-11 sm:h-9 sm:text-sm"
-                autoFocus
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    handleCreate();
-                  }
-                }}
-              />
-            </div>
-            <Select value={newType} onValueChange={(val) => setNewType(val as PropertyType)}>
-              <SelectTrigger className="h-11 sm:h-9 sm:text-sm">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {PROPERTY_TYPES.map((type) => (
-                  <SelectItem key={type} value={type}>
-                    {PROPERTY_TYPE_LABELS[type]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {newType === "select" && (
-              <Input
-                value={selectOptionsText}
-                onChange={(e) => setSelectOptionsText(e.target.value)}
-                placeholder="Options (comma-separated)"
-                className="h-11 sm:h-9 sm:text-sm"
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    handleCreate();
-                  }
-                }}
-              />
-            )}
-            <div className="flex items-center justify-end gap-2">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setShowCreate(false)}
-                className="h-11 sm:h-8 px-2.5 text-sm"
-              >
-                Back
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                onClick={handleCreate}
-                disabled={!newName.trim()}
-                className="h-11 sm:h-8 px-3 text-sm"
-              >
-                Create
-              </Button>
-            </div>
-          </div>
-        )}
-      </PopoverContent>
-    </Popover>
+    <div className="flex items-start pl-1 pr-1">
+      <Popover>
+        <PopoverTrigger aria-label={`Change the icon of ${property.name}`} className={CONTROL}>
+          <PropertyIcon type={property.type} icon={property.config.icon} />
+        </PopoverTrigger>
+        <PopoverContent className="w-auto p-2" align="start">
+          <IconPicker value={property.config.icon} onSelect={setIcon} onClear={() => setIcon(null)} />
+        </PopoverContent>
+      </Popover>
+      <span className={cn(LINE, "w-[34%] max-w-44 shrink-0 pr-3 text-muted-foreground select-none [overflow-wrap:anywhere]")}>{property.name}</span>
+      <div className={cn("flex min-w-0 flex-1 items-start", isLocked && "pr-3")}>
+        <PropertyValue property={property} onChange={(value) => onValueChange(property.definitionId, value)} />
+      </div>
+      {isLocked ? null : (
+        <button type="button" onClick={() => onRemove(property)} title="Remove" aria-label={`Remove ${property.name}`} className={CONTROL}>
+          <X className="size-4" aria-hidden />
+        </button>
+      )}
+    </div>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Main component
-// ---------------------------------------------------------------------------
 
 export function NotePageProperties({
   pageId,
   pageProperties,
+  isLocked = false,
 }: {
   pageId: string;
   pageProperties: Record<string, unknown>;
+  isLocked?: boolean;
 }) {
   const { definitions: dbDefinitions } = usePropertyDefinitions();
   const [isExpanded, setIsExpanded] = useState(false);
@@ -730,98 +360,79 @@ export function NotePageProperties({
     [pageId, setOptimisticCustomValues]
   );
 
-  const handleRemoveProperty = useCallback((definitionId: string) => setValue(definitionId, undefined), [setValue]);
-
-  const handleAssignExisting = useCallback(
-    (definitionId: string) => {
-      const def = definitions.find((d) => d.id === definitionId);
-      if (!def) return;
-
-      const defaultValue =
-        (def.type as PropertyType) === "checkbox" ? false : null;
-      setValue(definitionId, defaultValue);
-      setIsExpanded(true);
+  const { toast } = useToast();
+  const handleRemoveProperty = useCallback(
+    ({ definitionId, name, value }: ResolvedPageProperty) => {
+      setValue(definitionId, undefined);
+      toast({ message: `Removed “${name}”`, actionLabel: "Undo", onAction: () => setValue(definitionId, value) });
     },
-    [definitions, setValue]
+    [setValue, toast],
   );
 
-  const handleCreateNew = useCallback(
-    async (name: string, type: PropertyType, config?: PropertyDefinitionConfig) => {
-      const defId = await createPropertyDefinition(name, type, config);
-
-      // Optimistically surface the definition immediately
-      setOptimisticDefs((prev) => [
-        ...prev,
-        {
-          id: defId,
-          user_id: "",
-          name,
-          type,
-          config: JSON.stringify(config ?? {}),
-          created_at: new Date().toISOString(),
-        } as PropertyDefinitionRow,
-      ]);
-
-      const defaultValue = type === "checkbox" ? false : null;
-      setValue(defId, defaultValue);
+  const handleAdd = useCallback(
+    (definition: PropertyDefinitionRow) => {
+      // One made just now may not have come back from the database yet.
+      setOptimisticDefs((prev) => (dbDefinitions.some((d) => d.id === definition.id) ? prev : [...prev, definition]));
+      setValue(definition.id, definition.type === "checkbox" ? false : null);
       setIsExpanded(true);
     },
-    [setValue]
+    [dbDefinitions, setValue],
   );
+
+  const [isAdding, setIsAdding] = useState(false);
+  const count = resolvedProperties.length;
 
   return (
-    <div
-      className="not-in-picture mt-1"
-    >
-      <div className="flex items-center justify-between group/header">
+    <div className="not-in-picture mt-1">
+      <div className="flex items-center justify-between">
         <button
           type="button"
           onClick={() => setIsExpanded((prev) => !prev)}
           aria-expanded={isExpanded}
-          className="-ml-1 flex h-11 items-center gap-1.5 rounded-md pr-3 pl-1 text-sm font-medium text-muted-foreground outline-none transition-colors select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          className="-ml-1 flex h-11 items-center gap-1.5 rounded-full pr-3 pl-1 text-sm font-medium text-muted-foreground outline-none transition-colors select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <ChevronDown
-            className={cn(
-              "size-4 transition-transform duration-200",
-              !isExpanded && "-rotate-90"
-            )}
-          />
+          <ChevronRight className={cn("size-4 transition-transform duration-200 motion-reduce:transition-none", isExpanded && "rotate-90")} aria-hidden />
           Properties
+          {count > 0 ? <span className="font-normal tabular-nums">{count}</span> : null}
         </button>
-
-        <div className="opacity-0 group-hover/header:opacity-100 transition-opacity flex items-center md:focus-within:opacity-100 md:[&:has(:focus-visible)]:opacity-100 max-md:opacity-100">
-          <AddPropertyPopover
-            definitions={definitions}
-            assignedIds={assignedIds}
-            onAssignExisting={handleAssignExisting}
-            onCreateNew={handleCreateNew}
-          />
-        </div>
+        {isLocked ? null : (
+          <button
+            type="button"
+            onClick={() => setIsAdding(true)}
+            aria-label="Add a property"
+            title="Add a property"
+            className="-mr-3 grid size-11 place-items-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:-mr-2.5 sm:size-9"
+          >
+            <Plus className="size-[18px]" aria-hidden />
+          </button>
+        )}
       </div>
 
-      {resolvedProperties.length > 0 ? (
-        <div
-          className="grid transition-[grid-template-rows] duration-200 ease-in-out"
-          style={{ gridTemplateRows: isExpanded ? "1fr" : "0fr" }}
-        >
-          <div className="overflow-hidden">
-            <div className="space-y-[1px] pl-3 border-l border-border ml-[5px]">
-              {resolvedProperties.map((prop) => (
-                <PropertyRow
-                  key={prop.definitionId}
-                  property={prop}
-                  onValueChange={setValue}
-                  onRemove={handleRemoveProperty}
-                />
-              ))}
+      <FoldingRows>
+        {isExpanded ? (
+          <FoldingRow key="fields" className="">
+            {/* The space under the card folds with it, so the text below never jumps. */}
+            <div className="pb-4" inert={isLocked}>
+              <div className={count > 0 ? "rounded-[18px] border border-border bg-card" : undefined}>
+                <FoldingRows>
+                  {resolvedProperties.map((property) => (
+                    <FoldingRow key={property.definitionId}>
+                      <PropertyRow property={property} isLocked={isLocked} onValueChange={setValue} onRemove={handleRemoveProperty} />
+                    </FoldingRow>
+                  ))}
+                  {count === 0 ? (
+                    <FoldingRow key="none" className="">
+                      <p className="pl-[23px] text-[15px] text-muted-foreground sm:text-sm">No properties yet.{isLocked ? null : " Add one with +."}</p>
+                    </FoldingRow>
+                  ) : null}
+                </FoldingRows>
+              </div>
             </div>
-          </div>
-        </div>
-      ) : isExpanded ? (
-        <p className="pl-6 py-1.5 text-sm text-muted-foreground">
-          No properties assigned. Use + to add one.
-        </p>
-      ) : null}
+          </FoldingRow>
+        ) : null}
+      </FoldingRows>
+
+      {isLocked ? null : <ManagePropertiesDialog open={isAdding} onOpenChange={setIsAdding} note={{ has: assignedIds, onAdd: handleAdd }} />}
     </div>
   );
 }

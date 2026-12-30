@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useQuery } from "@powersync/react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ChevronDown, Columns3, Plus, Trash2, X } from "lucide-react";
+import { Check, ChevronDown, Columns3, Plus, Trash2, X } from "lucide-react";
 
 import {
   AlertDialog,
@@ -53,6 +53,8 @@ const FIELD =
 interface ManagePropertiesDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The note it was opened from. Each property can then be put on it, and a new one is at once. */
+  note?: { has: ReadonlySet<string>; onAdd: (definition: PropertyDefinitionRow) => void };
 }
 
 const counted = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -85,21 +87,21 @@ function SelectOptions({ options, onChange }: { options: string[]; onChange: (op
         </ul>
       ) : null}
       <div className="flex items-center gap-2">
-        <input
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter") return;
-            event.preventDefault();
-            add();
-          }}
-          aria-label="New option"
-          placeholder={options.length > 0 ? "Another option" : "First option, like To read"}
-          className={FIELD}
-        />
-        <Button type="button" variant="outline" onClick={add} disabled={!draft.trim()} className="max-sm:h-11">
-          Add
-        </Button>
+          <input
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter") return;
+              event.preventDefault();
+              add();
+            }}
+            aria-label="New option"
+            placeholder={options.length > 0 ? "Another option" : "First option, like To read"}
+            className={FIELD}
+          />
+          <Button type="button" variant="outline" onClick={add} disabled={!draft.trim()} className="max-sm:h-11">
+            Add
+          </Button>
       </div>
     </div>
   );
@@ -114,6 +116,8 @@ function PropertyRow({
   onDelete,
   onRename,
   onUpdateConfig,
+  onNote,
+  onAdd,
 }: {
   definition: PropertyDefinitionRow;
   /** How many notes have it. */
@@ -123,6 +127,10 @@ function PropertyRow({
   onDelete: (id: string) => void;
   onRename: (id: string, name: string) => void;
   onUpdateConfig: (id: string, config: PropertyDefinitionConfig) => void;
+  /** Whether the open note has it. */
+  onNote: boolean;
+  /** Puts it on the open note, when there is one. */
+  onAdd?: (definition: PropertyDefinitionRow) => void;
 }) {
   const reduce = useReducedMotion();
   const saved = definition.name ?? "";
@@ -156,12 +164,13 @@ function PropertyRow({
 
   return (
     <li className="border-t border-border first:border-t-0">
+      <div className="flex items-center gap-2">
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
         aria-controls={panelId}
-        className="flex min-h-15 w-full items-center gap-3 rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-h-15 min-w-0 flex-1 items-center gap-3 rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-muted">{icon}</span>
         <span className="min-w-0 flex-1">
@@ -170,6 +179,17 @@ function PropertyRow({
         </span>
         <ChevronDown className={cn("size-5 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden />
       </button>
+      {!onAdd ? null : onNote ? (
+        <span className="inline-flex w-20 shrink-0 items-center justify-center gap-1 text-sm text-muted-foreground">
+          <Check className="size-4" aria-hidden />
+          Added
+        </span>
+      ) : (
+        <button type="button" onClick={() => onAdd(definition)} aria-label={`Add ${saved} to this note`} className={cn(PILL, "w-20 justify-center bg-app-tint text-app outline-none focus-visible:ring-2 focus-visible:ring-ring")}>
+          Add
+        </button>
+      )}
+      </div>
 
       <AnimatePresence initial={false}>
         {open ? (
@@ -246,8 +266,9 @@ function PropertyRow({
 /**
  * The properties notes can have: a new one is named and given its kind at the top,
  * and each of the others opens in place to be renamed, given options or deleted.
+ * Opened from a note, it also puts them on that note.
  */
-export function ManagePropertiesDialog({ open, onOpenChange }: ManagePropertiesDialogProps) {
+export function ManagePropertiesDialog({ open, onOpenChange, note }: ManagePropertiesDialogProps) {
   const { definitions: dbDefinitions } = usePropertyDefinitions();
 
   // Optimistic state overlays
@@ -316,6 +337,15 @@ export function ManagePropertiesDialog({ open, onOpenChange }: ManagePropertiesD
   const { data: useRows = [] } = useQuery<{ id: string; n: number }>(open ? PROPERTY_USES_QUERY : "SELECT NULL AS id, 0 AS n WHERE 0");
   const uses = React.useMemo(() => new Map(useRows.map((row) => [row.id, row.n])), [useRows]);
 
+  // From a note, the ones it lacks come first. Decided as the dialog opens, so none moves when it is added.
+  const [wasOpen, setWasOpen] = React.useState(false);
+  const [hadAtOpen, setHadAtOpen] = React.useState<ReadonlySet<string>>();
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setHadAtOpen(note?.has);
+  }
+  const listed = hadAtOpen ? [...definitions.filter((d) => !hadAtOpen.has(d.id)), ...definitions.filter((d) => hadAtOpen.has(d.id))] : definitions;
+
   const [openId, setOpenId] = React.useState<string | null>(null);
   const [newName, setNewName] = React.useState("");
   const [newType, setNewType] = React.useState<PropertyType>("text");
@@ -330,10 +360,9 @@ export function ManagePropertiesDialog({ open, onOpenChange }: ManagePropertiesD
     setNewName("");
 
     const id = await createPropertyDefinition(name, type);
-    setOptimisticAdds((prev) => [
-      ...prev,
-      { id, user_id: "", name, type, config: "{}", created_at: new Date().toISOString() } as PropertyDefinitionRow,
-    ]);
+    const created = { id, user_id: "", name, type, config: "{}", created_at: new Date().toISOString() } as PropertyDefinitionRow;
+    setOptimisticAdds((prev) => [...prev, created]);
+    note?.onAdd(created);
     // A list to choose from is of no use until it has something in it.
     if (type === "select") setOpenId(id);
   };
@@ -418,16 +447,18 @@ export function ManagePropertiesDialog({ open, onOpenChange }: ManagePropertiesD
               <p className="py-6 text-center font-serif text-base text-muted-foreground">No properties yet. Add one to note things like an author, a rating or a due date.</p>
             ) : (
               <ul>
-                {definitions.map((definition) => (
+                {listed.map((definition) => (
                   <PropertyRow
                     key={definition.id}
                     definition={definition}
-                    uses={uses.get(definition.id) ?? 0}
+                    uses={Math.max(uses.get(definition.id) ?? 0, note?.has.has(definition.id) ? 1 : 0)}
                     open={openId === definition.id}
                     onToggle={() => setOpenId((current) => (current === definition.id ? null : definition.id))}
                     onDelete={handleDelete}
                     onRename={handleRename}
                     onUpdateConfig={handleUpdateConfig}
+                    onNote={note?.has.has(definition.id) ?? false}
+                    onAdd={note?.onAdd}
                   />
                 ))}
               </ul>

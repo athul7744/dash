@@ -51,7 +51,7 @@ export function NotesEditorContent({
       </div>
       <div className="px-5 sm:px-0">
         <NoteHead {...head} isLocked={isLocked} hasBanner={hasBanner} bannerSlot={<AddBannerChip {...banner} />} />
-        <NotePageProperties pageId={pageId} pageProperties={pageProperties} />
+        <NotePageProperties pageId={pageId} pageProperties={pageProperties} isLocked={isLocked} />
         <SingleBlockEditor
           pageId={pageId}
           blocks={blocks}

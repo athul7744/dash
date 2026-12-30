@@ -9,7 +9,7 @@
  *
  * Note pages are special: their body lives in nested ProseMirror JSON across many
  * blocks, so we derive it in JS (`deriveNotePage`). Because every note edit bumps
- * the page's `updated_at` (see `insertNoteBlocksImmediately` / the persister's `onPersisted`),
+ * the page's `updated_at` (see `createNoteBlocks` / the persister's `onPersisted`),
  * a page-level watermark catches block adds, edits, and deletes alike.
  */
 
@@ -32,6 +32,8 @@ import {
 const SCHEMA_VERSION = 4;
 const RECONCILE_DEBOUNCE_MS = 750;
 const NOTE_BATCH = 100;
+// Ids named in one statement: well under SQLite's cap on bound values.
+const ID_BATCH = 500;
 // Keep the "building" state on screen at least this long so a fast build still
 // paints a visible sweep instead of the emits coalescing into one "ready" frame.
 const MIN_BUILDING_MS = 1200;
@@ -69,7 +71,6 @@ function emit(next: Partial<SearchIndexSnapshot>) {
 
 let available = false;
 let backfillDone = false;
-let reconcilerStarted = false;
 
 /** True once the index is built and usable; the query layer falls back to JS otherwise. */
 export function isSearchIndexReady(): boolean {
@@ -150,10 +151,18 @@ async function maxUpdatedAt(): Promise<string> {
   return row?.w ?? "";
 }
 
+/** Drop the rows held for these ids. The id columns have no index, so each statement reads the whole table: many ids go in one. */
+async function deleteRows(ctx: Executor, table: "search_index" | "occurrence_index", column: string, ids: string[]): Promise<void> {
+  for (let i = 0; i < ids.length; i += ID_BATCH) {
+    const batch = ids.slice(i, i + ID_BATCH);
+    await ctx.execute(`DELETE FROM ${table} WHERE ${column} IN (${batch.map(() => "?").join(",")})`, batch);
+  }
+}
+
 async function upsertDocs(ctx: Executor, docs: SearchDoc[]): Promise<void> {
+  // fts5 has no UPSERT: delete the prior rows, then insert.
+  await deleteRows(ctx, "search_index", "entity_id", docs.map((d) => d.id));
   for (const d of docs) {
-    // fts5 has no UPSERT — delete the prior row (entity_id is a stored column) then insert.
-    await ctx.execute("DELETE FROM search_index WHERE entity_id = ?", [d.id]);
     if (!d.title && !d.body) continue;
     await ctx.execute(
       "INSERT INTO search_index (kind, entity_id, title, body, aux) VALUES (?, ?, ?, ?, ?)",
@@ -163,8 +172,8 @@ async function upsertDocs(ctx: Executor, docs: SearchDoc[]): Promise<void> {
 }
 
 async function upsertOccurrences(ctx: Executor, docs: OccurrenceDoc[]): Promise<void> {
+  await deleteRows(ctx, "occurrence_index", "occ_id", docs.map((d) => d.occId));
   for (const d of docs) {
-    await ctx.execute("DELETE FROM occurrence_index WHERE occ_id = ?", [d.occId]);
     await ctx.execute(
       "INSERT INTO occurrence_index (occ_id, thing_id, thing_kind, at, action, place, note) VALUES (?, ?, ?, ?, ?, ?, ?)",
       [d.occId, d.thingId, d.thingKind, d.at, d.action, d.place, d.note],
@@ -181,37 +190,30 @@ async function pruneOrphans(ctx: Executor): Promise<void> {
   await ctx.execute(`DELETE FROM occurrence_index WHERE occ_id NOT IN (SELECT b.id FROM ${OCC_JOIN})`);
 }
 
-async function noteBlockContents(pageId: string): Promise<Array<string | null>> {
-  const rows = await db.getAll<{ content: string | null }>(
-    "SELECT content FROM blocks WHERE page_id = ? ORDER BY sort_rank",
-    [pageId],
-  );
-  return rows.map((r) => r.content);
-}
-
-async function derivePage(page: PageRow, tagNames: string): Promise<SearchDoc> {
-  const contents = await noteBlockContents(page.id);
-  return page.journal ? deriveJournalPage(page, contents) : deriveNotePage(page, contents, tagNames);
+/** The pages' search rows. Their blocks are read a batch of pages at a time, not a query for each page. */
+async function derivePages(pages: PageRow[], tagNames: Map<string, string>): Promise<SearchDoc[]> {
+  const docs: SearchDoc[] = [];
+  for (let i = 0; i < pages.length; i += NOTE_BATCH) {
+    const batch = pages.slice(i, i + NOTE_BATCH);
+    const rows = await db.getAll<{ page_id: string; content: string | null }>(
+      `SELECT page_id, content FROM blocks WHERE page_id IN (${batch.map(() => "?").join(",")}) ORDER BY sort_rank`,
+      batch.map((p) => p.id),
+    );
+    const contents = new Map<string, Array<string | null>>();
+    for (const row of rows) {
+      const held = contents.get(row.page_id);
+      if (held) held.push(row.content);
+      else contents.set(row.page_id, [row.content]);
+    }
+    for (const page of batch) {
+      const blocks = contents.get(page.id) ?? [];
+      docs.push(page.journal ? deriveJournalPage(page, blocks) : deriveNotePage(page, blocks, tagNames.get(page.id) ?? ""));
+    }
+  }
+  return docs;
 }
 
 // --- DDL + probe ---
-
-async function createTables(): Promise<void> {
-  await db.execute(
-    `CREATE VIRTUAL TABLE IF NOT EXISTS search_index USING fts5(
-       kind UNINDEXED, entity_id UNINDEXED, title, body, aux,
-       tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3'
-     )`,
-  );
-  await db.execute(
-    `CREATE VIRTUAL TABLE IF NOT EXISTS occurrence_index USING fts5(
-       occ_id UNINDEXED, thing_id UNINDEXED, thing_kind UNINDEXED, at UNINDEXED,
-       action, place, note,
-       tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3'
-     )`,
-  );
-  await db.execute("CREATE TABLE IF NOT EXISTS search_meta (key TEXT PRIMARY KEY, value TEXT)");
-}
 
 /**
  * Probe FTS5, create the tables, and read prior build state. Safe to call on
@@ -232,7 +234,20 @@ export async function ensureSearchIndex(): Promise<void> {
   }
 
   available = true;
-  await createTables();
+  await db.execute(
+    `CREATE VIRTUAL TABLE IF NOT EXISTS search_index USING fts5(
+       kind UNINDEXED, entity_id UNINDEXED, title, body, aux,
+       tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3'
+     )`,
+  );
+  await db.execute(
+    `CREATE VIRTUAL TABLE IF NOT EXISTS occurrence_index USING fts5(
+       occ_id UNINDEXED, thing_id UNINDEXED, thing_kind UNINDEXED, at UNINDEXED,
+       action, place, note,
+       tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3'
+     )`,
+  );
+  await db.execute("CREATE TABLE IF NOT EXISTS search_meta (key TEXT PRIMARY KEY, value TEXT)");
 
   const version = await getMeta("schema_version");
   if (version !== String(SCHEMA_VERSION)) {
@@ -269,53 +284,58 @@ async function renamedTags(): Promise<{ ids: string[]; names: string }> {
 
 async function reconcileNow(): Promise<void> {
   if (!available || !backfillDone) return;
-  const w = (await getMeta("watermark")) ?? "";
-  const renamed = await renamedTags();
-  const changed = (table: string) =>
-    renamed.ids.length
-      ? `(${table}updated_at > ? OR ${table}id IN (SELECT entity_id FROM entity_tags WHERE tag_id IN (${renamed.ids.map(() => "?").join(",")})))`
-      : `${table}updated_at > ?`;
-  const since = [w, ...renamed.ids];
+  // A failure leaves the mark where it was, so the next run reads the same rows again.
+  try {
+    const w = (await getMeta("watermark")) ?? "";
+    // Read before the rows: a row changed while they are read is then past the mark, and read again next time.
+    const newW = await maxUpdatedAt();
+    const renamed = await renamedTags();
+    const changed = (table: string) =>
+      renamed.ids.length
+        ? `(${table}updated_at > ? OR ${table}id IN (SELECT entity_id FROM entity_tags WHERE tag_id IN (${renamed.ids.map(() => "?").join(",")})))`
+        : `${table}updated_at > ?`;
+    const since = [w, ...renamed.ids];
 
-  const tasks = await db.getAll<TaskRow>(
-    `SELECT id, title, link FROM tasks WHERE ${TASK_FILTER} AND ${changed("")}`,
-    since,
-  );
-  const blocks = await db.getAll<BlockRow>(
-    `SELECT b.id AS id, b.content AS content, json_extract(p.properties, '$.kind') AS kind
-     FROM blocks b JOIN pages p ON p.id = b.page_id
-     WHERE ${changed("b.")} AND b.deleted_at IS NULL AND json_extract(p.properties, '$.kind') IN ('bookmark','quote','event')
-       AND (json_extract(p.properties, '$.kind') != 'event' OR b.type = 'event')`,
-    since,
-  );
-  const pages = await db.getAll<PageRow>(
-    `${PAGE_SELECT} WHERE ${changed("")} AND ${PAGE_FILTER}`,
-    since,
-  );
-  const occ = await db.getAll<{ id: string; content: string | null }>(
-    `SELECT b.id AS id, b.content AS content FROM ${OCC_JOIN} AND b.updated_at > ?`,
-    [w],
-  );
+    const tasks = await db.getAll<TaskRow>(
+      `SELECT id, title, link FROM tasks WHERE ${TASK_FILTER} AND ${changed("")}`,
+      since,
+    );
+    const blocks = await db.getAll<BlockRow>(
+      `SELECT b.id AS id, b.content AS content, json_extract(p.properties, '$.kind') AS kind
+       FROM blocks b JOIN pages p ON p.id = b.page_id
+       WHERE ${changed("b.")} AND b.deleted_at IS NULL AND json_extract(p.properties, '$.kind') IN ('bookmark','quote','event')
+         AND (json_extract(p.properties, '$.kind') != 'event' OR b.type = 'event')`,
+      since,
+    );
+    const pages = await db.getAll<PageRow>(
+      `${PAGE_SELECT} WHERE ${changed("")} AND ${PAGE_FILTER}`,
+      since,
+    );
+    const occ = await db.getAll<{ id: string; content: string | null }>(
+      `SELECT b.id AS id, b.content AS content FROM ${OCC_JOIN} AND b.updated_at > ?`,
+      [w],
+    );
 
-  const tagNames = await tagNamesByEntity([...tasks, ...blocks, ...pages].map((r) => r.id));
-  const docs: SearchDoc[] = [
-    ...tasks.map((t) => deriveTask(t, tagNames.get(t.id) ?? "")),
-    ...blocks.map((b) => deriveBlockEntity(b.kind, b, tagNames.get(b.id) ?? "")),
-  ];
-  for (const p of pages) docs.push(await derivePage(p, tagNames.get(p.id) ?? ""));
+    const tagNames = await tagNamesByEntity([...tasks, ...blocks, ...pages].map((r) => r.id));
+    const docs: SearchDoc[] = [
+      ...tasks.map((t) => deriveTask(t, tagNames.get(t.id) ?? "")),
+      ...blocks.map((b) => deriveBlockEntity(b.kind, b, tagNames.get(b.id) ?? "")),
+      ...(await derivePages(pages, tagNames)),
+    ];
 
-  const newW = await maxUpdatedAt();
-  await db.writeTransaction(async (tx) => {
-    await upsertDocs(tx, docs);
-    await upsertOccurrences(tx, occ.map(deriveOccurrence));
-    await pruneOrphans(tx);
-    await setMeta(tx, "watermark", newW || w);
-    await setMeta(tx, "tag_names", renamed.names);
-  });
+    await db.writeTransaction(async (tx) => {
+      await upsertDocs(tx, docs);
+      await upsertOccurrences(tx, occ.map(deriveOccurrence));
+      await pruneOrphans(tx);
+      await setMeta(tx, "watermark", newW || w);
+      await setMeta(tx, "tag_names", renamed.names);
+    });
+  } catch (err) {
+    log.warn("Search index update failed", err);
+  }
 }
 
 // --- Full backfill (first build; batched, resumable, progress-reporting) ---
-
 
 async function backfill(): Promise<void> {
   if (!available) return;
@@ -358,9 +378,7 @@ async function backfill(): Promise<void> {
         [NOTE_BATCH, offset],
       );
       if (pageRows.length === 0) break;
-      const pageTags = await tagNamesByEntity(pageRows.map((p) => p.id));
-      const docs: SearchDoc[] = [];
-      for (const p of pageRows) docs.push(await derivePage(p, pageTags.get(p.id) ?? ""));
+      const docs = await derivePages(pageRows, await tagNamesByEntity(pageRows.map((p) => p.id)));
       await db.writeTransaction((tx) => upsertDocs(tx, docs));
       offset += pageRows.length;
       done += pageRows.length;
@@ -407,24 +425,6 @@ async function backfill(): Promise<void> {
   }
 }
 
-// --- Reconciler wiring ---
-
-let reconcileTimer: ReturnType<typeof setTimeout> | null = null;
-function scheduleReconcile() {
-  if (!available || !backfillDone) return;
-  if (reconcileTimer) clearTimeout(reconcileTimer);
-  reconcileTimer = setTimeout(() => void enqueue(reconcileNow), RECONCILE_DEBOUNCE_MS);
-}
-
-function startReconciler() {
-  if (reconcilerStarted || !available) return;
-  reconcilerStarted = true;
-  db.onChangeWithCallback(
-    { onChange: () => scheduleReconcile() },
-    { tables: ["pages", "blocks", "tasks", "tags"], throttleMs: 500 },
-  );
-}
-
 /**
  * Drop the index so the next open rebuilds it from scratch. Called by
  * `resetLocalDatabase` — the search tables aren't PowerSync-managed, so a plain
@@ -444,16 +444,36 @@ export async function resetSearchIndex(): Promise<void> {
 
 // --- Lifecycle entry points (called from db.ts) ---
 
+let reconcilerStarted = false;
+let reconcileTimer: ReturnType<typeof setTimeout> | null = null;
 // In-flight guard so the two entry points below never kick a second backfill
 // while the first is still running (they both read backfillDone, set only at end).
 let building = false;
 
-/** Build the index once (idempotent), then flush anything changed mid-build. */
-async function ensureBuilt(): Promise<void> {
-  if (backfillDone || building) return;
+/** Start watching for edits, then build the index if it isn't built, else catch it up. */
+async function watchAndCatchUp(): Promise<void> {
+  if (!reconcilerStarted) {
+    reconcilerStarted = true;
+    db.onChangeWithCallback(
+      {
+        onChange: () => {
+          if (!backfillDone) return;
+          if (reconcileTimer) clearTimeout(reconcileTimer);
+          reconcileTimer = setTimeout(() => void enqueue(reconcileNow), RECONCILE_DEBOUNCE_MS);
+        },
+      },
+      { tables: ["pages", "blocks", "tasks", "tags"], throttleMs: 500 },
+    );
+  }
+  if (backfillDone) {
+    await enqueue(reconcileNow);
+    return;
+  }
+  if (building) return;
   building = true;
   try {
     await enqueue(backfill);
+    // Anything changed while it was built.
     await enqueue(reconcileNow);
   } finally {
     building = false;
@@ -468,10 +488,7 @@ async function ensureBuilt(): Promise<void> {
  * start empty; the reconciler indexes rows as the first sync streams them in.
  */
 export async function primeSearchIndexLocal(): Promise<void> {
-  if (!available) return;
-  startReconciler();
-  if (backfillDone) await enqueue(reconcileNow);
-  else await ensureBuilt();
+  if (available) await watchAndCatchUp();
 }
 
 /**
@@ -485,7 +502,5 @@ export async function buildSearchIndexAfterSync(): Promise<void> {
   } catch {
     /* offline / aborted — nothing to build yet */
   }
-  startReconciler();
-  if (backfillDone) await enqueue(reconcileNow);
-  else await ensureBuilt();
+  await watchAndCatchUp();
 }

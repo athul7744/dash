@@ -4,7 +4,7 @@ import { startTransition, useCallback, useEffect, useRef, useState } from "react
 import { useRouter } from "next/navigation";
 
 import type { usePageNavStack } from "@/hooks/use-page-nav-stack";
-import type { NotePageRow } from "@/hooks/use-notes";
+import { preloadNote, type NotePageRow } from "@/hooks/use-notes";
 
 type PageNavStack = ReturnType<typeof usePageNavStack>;
 
@@ -67,7 +67,8 @@ export function useNotesNavigation({
     ? shellPageTitleDraft || titleOf(selectedPageId) || (openingTitle.pageId === selectedPageId ? openingTitle.title : "")
     : "";
 
-  const goTo = useCallback((pageId: string, title: string) => {
+  const goTo = useCallback(async (pageId: string, title: string) => {
+    await preloadNote(pageId);
     setOpeningTitle({ pageId, title });
     onPageOpened?.();
     appNavigationRef.current = true;

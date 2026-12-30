@@ -20,7 +20,7 @@ import type { Tag } from "@/lib/powersync/AppSchema";
 /** A tag row as every consumer uses it — the id is always present. */
 export type TagRow = Tag & { id: string };
 
-const ALL_TAGS = "SELECT id, name, color FROM tags ORDER BY name ASC";
+export const ALL_TAGS = "SELECT id, name, color FROM tags ORDER BY name ASC";
 
 export function useAllTags(): { tags: TagRow[]; isLoading: boolean } {
   const { data, isLoading } = useCachedQuery<TagRow>(ALL_TAGS);

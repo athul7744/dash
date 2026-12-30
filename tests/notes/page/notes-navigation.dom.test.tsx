@@ -7,6 +7,9 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
+// Nothing to read here: only the order of the moves.
+vi.mock("@/lib/powersync/db", () => ({ db: { getAll: async () => [] } }));
+
 import { useNotesNavigation } from "@/components/notes/page/useNotesNavigation";
 import type { NotePageRow } from "@/hooks/use-notes";
 import { usePageNavStack } from "@/hooks/use-page-nav-stack";
@@ -29,8 +32,8 @@ function open(initial: string | null) {
     { initialProps: { pageId: initial } },
   );
   /** Press something, then let the address follow. */
-  const press = (action: () => void, pageId: string | null) => {
-    act(action);
+  const press = async (action: () => void, pageId: string | null) => {
+    await act(async () => action());
     view.rerender({ pageId });
   };
   return { view, press, trail: () => view.result.current.trail };
@@ -49,55 +52,55 @@ afterEach(() => {
 });
 
 describe("useNotesNavigation", () => {
-  it("starts with no trail from the list, and grows it page by page", () => {
+  it("starts with no trail from the list, and grows it page by page", async () => {
     const { view, press, trail } = open(null);
-    press(() => view.result.current.openPageById("a"), "a");
+    await press(() => view.result.current.openPageById("a"), "a");
     expect(trail()).toEqual([]);
-    press(() => view.result.current.openPageById("b"), "b");
-    press(() => view.result.current.openPageById("c"), "c");
+    await press(() => view.result.current.openPageById("b"), "b");
+    await press(() => view.result.current.openPageById("c"), "c");
     expect(trail()).toEqual(["A", "B"]);
     expect(push).toHaveBeenLastCalledWith("/notes/c");
   });
 
-  it("goes back to a step that is pressed, and to the list", () => {
+  it("goes back to a step that is pressed, and to the list", async () => {
     const { view, press, trail } = open(null);
-    press(() => view.result.current.openPageById("a"), "a");
-    press(() => view.result.current.openPageById("b"), "b");
-    press(() => view.result.current.openPageById("c"), "c");
-    press(() => view.result.current.openCrumb("a"), "a");
+    await press(() => view.result.current.openPageById("a"), "a");
+    await press(() => view.result.current.openPageById("b"), "b");
+    await press(() => view.result.current.openPageById("c"), "c");
+    await press(() => view.result.current.openCrumb("a"), "a");
     expect(trail()).toEqual([]);
     expect(push).toHaveBeenLastCalledWith("/notes/a");
-    press(() => view.result.current.openPageById("b"), "b");
+    await press(() => view.result.current.openPageById("b"), "b");
     expect(trail()).toEqual(["A"]);
-    press(() => view.result.current.goToList(), null);
+    await press(() => view.result.current.goToList(), null);
     expect(trail()).toEqual([]);
     expect(push).toHaveBeenLastCalledWith("/notes");
   });
 
-  it("follows the browser's back button and links it didn't make", () => {
+  it("follows the browser's back button and links it didn't make", async () => {
     const { view, press, trail } = open(null);
-    press(() => view.result.current.openPageById("a"), "a");
+    await press(() => view.result.current.openPageById("a"), "a");
     view.rerender({ pageId: "b" });
     expect(trail()).toEqual(["A"]);
     view.rerender({ pageId: "a" });
     expect(trail()).toEqual([]);
   });
 
-  it("names the page that is open, not the last one the app opened", () => {
+  it("names the page that is open, not the last one the app opened", async () => {
     const { view, press } = open(null);
-    press(() => view.result.current.openPageById("a"), "a");
-    press(() => view.result.current.openPageById("b"), "b");
+    await press(() => view.result.current.openPageById("a"), "a");
+    await press(() => view.result.current.openPageById("b"), "b");
     view.rerender({ pageId: "a" });
     expect(view.result.current.currentPageTitle).toBe("A");
     // A page just created isn't among the pages yet, so its title travels with it.
-    press(() => view.result.current.openPageById("new", "Fresh"), "new");
+    await press(() => view.result.current.openPageById("new", "Fresh"), "new");
     expect(view.result.current.currentPageTitle).toBe("Fresh");
   });
 
-  it("keeps the trail through a reload, but not into another visit", () => {
+  it("keeps the trail through a reload, but not into another visit", async () => {
     const { view, press } = open(null);
-    press(() => view.result.current.openPageById("a"), "a");
-    press(() => view.result.current.openPageById("b"), "b");
+    await press(() => view.result.current.openPageById("a"), "a");
+    await press(() => view.result.current.openPageById("b"), "b");
     cleanup();
     const reloaded = open("b");
     expect(reloaded.trail()).toEqual(["A"]);

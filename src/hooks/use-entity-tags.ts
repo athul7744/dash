@@ -7,6 +7,8 @@ import { useDerivedState } from "@/hooks/use-derived-state";
 
 type TagLink = { entity_id: string; tag_id: string };
 
+export const tagLinksQuery = (ids: readonly string[]) => `SELECT entity_id, tag_id FROM entity_tags WHERE entity_id IN (${ids.map(() => "?").join(",")})`;
+
 /** Tag ids by the entity they are on. */
 export function tagIdsByEntity(links: readonly TagLink[]): Map<string, string[]> {
   const map = new Map<string, string[]>();
@@ -40,7 +42,7 @@ export function useEntityTagsState(entityIds: string[]): { tagIds: Map<string, s
 
   const { data = [], isLoading } = useCachedQuery<TagLink>(
     ids.length
-      ? `SELECT entity_id, tag_id FROM entity_tags WHERE entity_id IN (${ids.map(() => "?").join(",")})`
+      ? tagLinksQuery(ids)
       : "SELECT NULL AS entity_id, NULL AS tag_id WHERE 0",
     ids,
   );

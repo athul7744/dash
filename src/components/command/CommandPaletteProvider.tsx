@@ -54,6 +54,7 @@ import { cn } from "@/lib/shared/utils";
 import { getDueDateInfo, getLinkHost } from "@/lib/tasks/tasks";
 import { getTagColorClasses, getTagDotClass } from "@/lib/tasks/colors";
 import { useAllTags } from "@/hooks/use-tags";
+import { preloadNote } from "@/hooks/use-notes";
 
 type TaskRow = Task & { id: string };
 const MAX_RESULTS = 8;
@@ -203,7 +204,7 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
       const detail = (event as CustomEvent<OpenEntityDetail>).detail;
       if (!detail?.id) return;
       if (detail.kind === "note") {
-        router.push(`/notes/${detail.id}`);
+        void preloadNote(detail.id).then(() => router.push(`/notes/${detail.id}`));
         return;
       }
       if (detail.kind === "day") {
@@ -223,8 +224,9 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
   }, [router, pathname]);
 
   const navigate = useCallback(
-    (href: string) => {
+    async (href: string) => {
       handleOpenChange(false);
+      if (href.startsWith("/notes/")) await preloadNote(href.slice("/notes/".length));
       router.push(href);
     },
     [handleOpenChange, router],

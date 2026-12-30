@@ -16,8 +16,9 @@ import { Flag } from "lucide-react";
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 vi.mock("next/link", () => ({
-  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) =>
-    React.createElement("a", { href, ...rest }, children),
+  // Next calls onNavigate for a plain press only.
+  default: ({ href, children, onNavigate, ...rest }: { href: string; children: React.ReactNode; onNavigate?: (event: { preventDefault: () => void }) => void }) =>
+    React.createElement("a", { href, onClick: (event: React.MouseEvent) => onNavigate?.(event), ...rest }, children),
 }));
 
 import { OPEN_ENTITY_EVENT, type OpenEntityDetail } from "@/components/links/EntityRefNode";
@@ -76,6 +77,25 @@ describe("EntityRow", () => {
 
     expect(container.querySelector("button")).toBeNull();
     expect(container.querySelector("a")?.getAttribute("href")).toBe("/notes/page-1");
+  });
+
+  it("opens a note the way its chip does on a plain press, and leaves a day to its link", () => {
+    const opened: OpenEntityDetail[] = [];
+    const listener = (event: Event) => opened.push((event as CustomEvent<OpenEntityDetail>).detail);
+    window.addEventListener(OPEN_ENTITY_EVENT, listener as EventListener);
+    const press = () => {
+      const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+      act(() => void container.querySelector("a")!.dispatchEvent(click));
+      return click.defaultPrevented;
+    };
+
+    render(<EntityRow kind="note" id="page-1" href="/notes/page-1">Project</EntityRow>);
+    expect(press()).toBe(true);
+    render(<EntityRow kind="day" id="day-1" href="/day/2026-12-30">A day</EntityRow>);
+    expect(press()).toBe(false);
+
+    window.removeEventListener(OPEN_ENTITY_EVENT, listener as EventListener);
+    expect(opened).toEqual([{ kind: "note", id: "page-1" }]);
   });
 
   it("shows the kind's own icon rather than one the surface chose", () => {

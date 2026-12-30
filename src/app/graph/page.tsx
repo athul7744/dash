@@ -7,11 +7,9 @@
  * vault, not the notes app: a task linking a bookmark is a node here.
  */
 
-import { useRouter } from "next/navigation";
-
 import { NotesGraphView } from "@/components/notes/graph/NotesGraphView";
+import { dispatchOpenEntity } from "@/components/links/EntityRefNode";
 
 export default function GraphPage() {
-  const router = useRouter();
-  return <NotesGraphView onOpenPage={(pageId) => router.push(`/notes/${pageId}`)} />;
+  return <NotesGraphView onOpenPage={(pageId) => dispatchOpenEntity("note", pageId)} />;
 }

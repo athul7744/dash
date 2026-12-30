@@ -82,7 +82,16 @@ export function EntityRow({ kind, id, children, detail, trailing, done, href, ti
 
   if (href) {
     return (
-      <Link href={href} className={cn(ENTITY_ROW_CLASS, className)}>
+      <Link
+        href={href}
+        // A plain press opens a note the way its chip does, which reads it first.
+        onNavigate={(event) => {
+          if (kind !== "note") return;
+          event.preventDefault();
+          dispatchOpenEntity(kind, id);
+        }}
+        className={cn(ENTITY_ROW_CLASS, className)}
+      >
         {body}
       </Link>
     );

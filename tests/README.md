@@ -219,7 +219,7 @@ This folder holds the project's Vitest suites and lightweight test helpers.
   Covers LexoRank ordering helpers for between-rank insertion, start/end ranks, and edge cases.
 
 - `tests/shared/use-cached-query.dom.test.tsx`
-  Covers the remembered-results cache behind screen-level lists: a first visit has nothing to show, a
+  Covers the remembered-results cache behind screen-level lists: a first visit has nothing to show, what was read ahead shows on the first frame, a
   second paints the previous rows before the query returns, a real result always wins over a
   remembered one, cached rows are ready even while the live query is fetching, a settled empty result is remembered as empty, and rows never cross between
   queries or between different parameters.

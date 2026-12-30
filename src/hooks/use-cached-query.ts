@@ -42,6 +42,13 @@ function recall(key: string): readonly unknown[] | undefined {
   return remembered.get(key);
 }
 
+const keyOf = (sql: string, params: readonly unknown[]) => `${sql}\u0000${JSON.stringify(params)}`;
+
+/** Read a query ahead, for a screen about to open, which then has it on its first frame. */
+export async function preloadQuery(sql: string, params: readonly unknown[], read: (sql: string, params: unknown[]) => Promise<unknown[]>): Promise<void> {
+  remember(keyOf(sql, params), await read(sql, [...params]));
+}
+
 /** Record a settled result as the newest, evicting the least recently settled. */
 function remember(key: string, rows: readonly unknown[]): void {
   remembered.delete(key);
@@ -77,19 +84,25 @@ export type CachedQueryResult<T> = {
  *
  * Worth it where a screen is mounted, left and returned to. Single-item lookups
  * usually need no cache, except when they gate the whole screen (event detail).
+ *
+ * With `keep` off it shows what was read ahead (`preloadQuery`) and remembers nothing:
+ * for rows that are edited, where old ones must never come back.
  */
-export function useCachedQuery<T>(sql: string, params: readonly unknown[] = [], options?: { reportFetching: boolean }): CachedQueryResult<T> {
-  const key = `${sql}\u0000${JSON.stringify(params)}`;
+export function useCachedQuery<T>(sql: string, params: readonly unknown[] = [], options?: { reportFetching?: boolean; keep?: boolean }): CachedQueryResult<T> {
+  const key = keyOf(sql, params);
+  const keep = options?.keep ?? true;
 
   // `useQuery` compares parameters by value, so a fresh array each render is
   // fine; it re-subscribes only when the query or the values actually change.
-  const { data = [], isLoading, isFetching, fetchReason } = useQuery<T>(sql, params as unknown[], options);
+  const { data = [], isLoading, isFetching, fetchReason } = useQuery<T>(sql, params as unknown[], { reportFetching: options?.reportFetching });
   // With new parameters it goes on giving the old ones' rows, and doesn't call that loading.
   const isStale = fetchReason === "settings-changed";
 
   useEffect(() => {
-    if (!isLoading && !isStale) remember(key, data);
-  }, [key, data, isLoading, isStale]);
+    if (isLoading || isStale) return;
+    if (keep) remember(key, data);
+    else remembered.delete(key);
+  }, [key, data, isLoading, isStale, keep]);
 
   const fallback = isLoading || isStale ? (recall(key) as T[] | undefined) : undefined;
 

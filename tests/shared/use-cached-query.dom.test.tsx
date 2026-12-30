@@ -24,10 +24,10 @@ vi.mock("@powersync/react", () => ({
   useQuery: () => queryResult,
 }));
 
-import { clearRememberedQueries, rememberedQueryCount, useCachedQuery } from "@/hooks/use-cached-query";
+import { clearRememberedQueries, preloadQuery, rememberedQueryCount, useCachedQuery } from "@/hooks/use-cached-query";
 
-function Probe({ sql, params, reportFetching = false }: { sql: string; params?: unknown[]; reportFetching?: boolean }) {
-  const { data, isLoading, isFetching } = useCachedQuery<Row>(sql, params, reportFetching ? { reportFetching: true } : undefined);
+function Probe({ sql, params, reportFetching = false, keep }: { sql: string; params?: unknown[]; reportFetching?: boolean; keep?: boolean }) {
+  const { data, isLoading, isFetching } = useCachedQuery<Row>(sql, params, { reportFetching, keep });
   return <span>{isLoading ? "loading" : isFetching ? "fetching" : data.map((r) => r.id).join(",") || "empty"}</span>;
 }
 
@@ -73,6 +73,22 @@ describe("useCachedQuery", () => {
     // The new query has not returned yet — this is the frame that used to be a skeleton.
     queryResult = { data: [], isLoading: true };
     expect(render("SELECT 1")).toBe("a,b");
+  });
+
+  it("shows what was read ahead on the first frame, once", async () => {
+    await preloadQuery("SELECT 1", [], async () => [{ id: "a" }]);
+    const show = () => {
+      act(() => root.render(<Probe sql="SELECT 1" keep={false} />));
+      return container.textContent;
+    };
+    expect(show()).toBe("a");
+    queryResult = { data: [{ id: "b" }], isLoading: false };
+    expect(show()).toBe("b");
+
+    // A note edited and left must not come back as it was.
+    remount();
+    queryResult = { data: [], isLoading: true };
+    expect(show()).toBe("loading");
   });
 
   it("treats remembered rows as ready while the live query is fetching", () => {

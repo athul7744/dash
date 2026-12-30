@@ -2,10 +2,14 @@
 
 import { useQuery } from "@powersync/react";
 
-import { useCachedQuery } from "@/hooks/use-cached-query";
+import { preloadQuery, useCachedQuery } from "@/hooks/use-cached-query";
+import { tagLinksQuery } from "@/hooks/use-entity-tags";
+import { ALL_PROPERTY_DEFINITIONS } from "@/hooks/use-property-definitions";
+import { ALL_TAGS } from "@/hooks/use-tags";
 
 import { refTypeSql } from "@/lib/links/links";
 import type { AttachmentRecord, BlockRecord, PageRecord } from "@/lib/powersync/AppSchema";
+import { db } from "@/lib/powersync/db";
 
 
 export type NotePageRow = PageRecord & { id: string; preview_content?: string | null };
@@ -36,12 +40,46 @@ const EMPTY_LINKED_REFS_QUERY = [
   "WHERE 1 = 0",
 ].join(" ");
 
+const PAGE_QUERY = "SELECT id, user_id, title, properties, created_at, updated_at FROM pages WHERE id = ? AND deleted_at IS NULL LIMIT 1";
+const BLOCKS_QUERY = [
+  "SELECT id, user_id, page_id, parent_block_id, type, content, sort_rank, updated_at",
+  "FROM blocks",
+  "WHERE page_id = ?",
+  "ORDER BY sort_rank ASC",
+].join(" ");
+const ATTACHMENTS_QUERY = [
+  "SELECT a.id, a.user_id, a.page_id, a.block_id, a.file_path, a.sync_state, a.mime_type, a.file_name",
+  "FROM attachments a",
+  "LEFT JOIN blocks b ON b.id = a.block_id",
+  "WHERE a.page_id = ? OR (b.page_id = ? AND b.deleted_at IS NULL)",
+  "ORDER BY a.id ASC",
+].join(" ");
+
+/** The longest a press waits for the note it opens. */
+const PRELOAD_LIMIT_MS = 300;
+
+/**
+ * Reads all that an open note waits for before it draws. Call it before going to the
+ * note: without it the old screen leaves first, and the page is empty in between.
+ */
+export async function preloadNote(pageId: string): Promise<void> {
+  const reads: [string, string[]][] = [
+    [PAGE_QUERY, [pageId]],
+    [BLOCKS_QUERY, [pageId]],
+    [ATTACHMENTS_QUERY, [pageId, pageId]],
+    [tagLinksQuery([pageId]), [pageId]],
+    [ALL_TAGS, []],
+    [ALL_PROPERTY_DEFINITIONS, []],
+  ];
+  await Promise.race([
+    // A read that fails is made again by the note itself.
+    Promise.allSettled(reads.map(([sql, params]) => preloadQuery(sql, params, (query, args) => db.getAll(query, args)))),
+    new Promise((resolve) => setTimeout(resolve, PRELOAD_LIMIT_MS)),
+  ]);
+}
+
 export function useNotePage(pageId?: string | null) {
-  const query = pageId
-    ? "SELECT id, user_id, title, properties, created_at, updated_at FROM pages WHERE id = ? AND deleted_at IS NULL LIMIT 1"
-    : EMPTY_PAGE_QUERY;
-  const args = pageId ? [pageId] : [];
-  const { data = [], isLoading } = useQuery<NotePageRow>(query, args);
+  const { data, isLoading } = useCachedQuery<NotePageRow>(pageId ? PAGE_QUERY : EMPTY_PAGE_QUERY, pageId ? [pageId] : [], { keep: false });
 
   return {
     page: data[0] ?? null,
@@ -50,16 +88,7 @@ export function useNotePage(pageId?: string | null) {
 }
 
 export function useNoteBlocks(pageId?: string | null) {
-  const query = pageId
-    ? [
-        "SELECT id, user_id, page_id, parent_block_id, type, content, sort_rank, updated_at",
-        "FROM blocks",
-        "WHERE page_id = ?",
-        "ORDER BY sort_rank ASC"
-      ].join(" ")
-    : EMPTY_BLOCKS_QUERY;
-  const args = pageId ? [pageId] : [];
-  const { data = [], isLoading } = useQuery<NoteBlockRow>(query, args);
+  const { data, isLoading } = useCachedQuery<NoteBlockRow>(pageId ? BLOCKS_QUERY : EMPTY_BLOCKS_QUERY, pageId ? [pageId] : [], { keep: false });
 
   return {
     blocks: data,
@@ -159,17 +188,7 @@ export function useAllNotePagesWithPreview(enabled: boolean) {
  * those owned by a block in the page body, which is how inline images are stored.
  */
 export function usePageAttachments(pageId?: string | null) {
-  const query = pageId
-    ? [
-        "SELECT a.id, a.user_id, a.page_id, a.block_id, a.file_path, a.sync_state, a.mime_type, a.file_name",
-        "FROM attachments a",
-        "LEFT JOIN blocks b ON b.id = a.block_id",
-        "WHERE a.page_id = ? OR (b.page_id = ? AND b.deleted_at IS NULL)",
-        "ORDER BY a.id ASC",
-      ].join(" ")
-    : EMPTY_ATTACHMENTS_QUERY;
-  const args = pageId ? [pageId, pageId] : [];
-  const { data = [], isLoading } = useQuery<NoteAttachmentRow>(query, args);
+  const { data, isLoading } = useCachedQuery<NoteAttachmentRow>(pageId ? ATTACHMENTS_QUERY : EMPTY_ATTACHMENTS_QUERY, pageId ? [pageId, pageId] : [], { keep: false });
 
   return {
     attachments: data,

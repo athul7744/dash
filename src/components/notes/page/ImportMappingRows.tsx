@@ -1,459 +1,306 @@
 "use client";
 
 /**
- * The rows of the import dialog's review and mapping steps.
+ * The lists behind an import's summary: which files come in, and what each tag and
+ * property becomes. All of it has a sensible answer already, so these are for
+ * someone who wants another.
  *
- * Each is a fixed grid rather than a flex row so that columns line up down the
- * whole list — these are scanned, not read, and a ragged right edge makes it hard
- * to compare one file (or key) with the next.
- *
- * The closed selects render their own label: base-ui's `Select.Value` shows the
- * raw value unless it's given children, which would surface encodings like
- * `create:text`.
+ * A closed select says its own label: base-ui shows the raw value otherwise.
  */
 
-import { AlertTriangle, Columns3, EyeOff, Link2, Plus, Sparkles, Tag as TagIcon, type LucideIcon } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Pencil, Search } from "lucide-react";
 
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { PROPERTY_TYPES, PROPERTY_TYPE_LABELS, type PropertyType } from "@/components/notes/page/types";
-import { describeNotes } from "@/lib/notes/import/logseq-normalize";
+import { PILL, PILL_OFF, PILL_ON } from "@/components/ui/form-rows";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { counted, linesFor, reasonLeftOut } from "@/lib/notes/import/import-summary";
 import type { BuiltinPropertyField } from "@/lib/notes/import/page-properties";
-import type { PropertyAction, PropertyCensusEntry } from "@/lib/notes/import/property-mapping";
-import type { ScanStatus, ScannedFile } from "@/lib/notes/import/scan-import";
-import {
-  tagActionKind,
-  tagDecisionProblem,
-  tagNameWarning,
-  type TagActionKind,
-  type TagCensusEntry,
-  type TagDecision,
-} from "@/lib/notes/import/tag-mapping";
+import type { ExistingDefinition, PropertyAction, PropertyCensusEntry } from "@/lib/notes/import/property-mapping";
+import type { ScannedFile } from "@/lib/notes/import/scan-import";
+import { tagActionKind, tagNameFor, type ExistingTag, type TagActionKind, type TagCensusEntry, type TagDecision } from "@/lib/notes/import/tag-mapping";
+import type { PlannedTitle } from "@/lib/notes/import/title-allocator";
 import { cn } from "@/lib/shared/utils";
 
-export const STATUS_STYLE: Record<ScanStatus, string> = {
-  ready: "text-emerald-600 dark:text-emerald-400",
-  journal: "text-muted-foreground",
-  already: "text-muted-foreground",
-  notMarkdown: "text-muted-foreground",
-  empty: "text-muted-foreground",
-  failed: "text-red-600 dark:text-red-400",
-};
+/** Fewer than this can be read through faster than searched. */
+const SEARCH_FROM = 12;
+const LIST = "divide-y divide-border rounded-[18px] border border-border bg-card";
 
-export const STATUS_LABEL: Record<ScanStatus, string> = {
-  ready: "Ready",
-  journal: "Skipped",
-  already: "Skipped",
-  notMarkdown: "Skipped",
-  empty: "Skipped",
-  failed: "Failed",
-};
+const dayLabel = (day: string) => new Date(`${day}T12:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 
-/** The title a file will actually get, and why it isn't the one it asked for. */
-export interface PlannedTitle {
-  title: string;
-  renamedFrom?: string;
-  /** `existing` — a page already has that title. `batch` — two files want it. */
-  reason?: "existing" | "batch";
-}
+// --- Files -------------------------------------------------------------------
 
-// --- Review ------------------------------------------------------------------
-
-export function FileRow({
-  file,
+export function FileList({
+  files,
   planned,
-  checked,
-  onToggle,
+  selection,
+  onlyProblems,
+  onChange,
 }: {
-  file: ScannedFile;
-  planned?: PlannedTitle;
-  checked: boolean;
-  onToggle: (path: string) => void;
+  files: readonly ScannedFile[];
+  planned: ReadonlyMap<string, PlannedTitle>;
+  selection: ReadonlySet<string>;
+  /** Start with just the files something is said about. */
+  onlyProblems: boolean;
+  onChange: (selection: Set<string>) => void;
 }) {
-  // A banner the vault no longer holds comes first: it's the one thing here that
-  // will silently not arrive.
-  const detail =
-    file.banner === "missing"
-      ? "banner missing"
-      : file.notes.length > 0
-        ? describeNotes(file.notes)
-        : file.detail;
-  const selectable = file.status !== "failed" && file.status !== "notMarkdown";
+  const [filtered, setFiltered] = useState(onlyProblems);
+  const [query, setQuery] = useState("");
+
+  const rows = useMemo(
+    () =>
+      files.map((file) => {
+        const title = file.day ? dayLabel(file.day) : (planned.get(file.path)?.title ?? file.title);
+        return { file, title, lines: linesFor(file, planned.get(file.path)), can: file.status === "ready" || file.status === "already" };
+      }),
+    [files, planned],
+  );
+  const wanted = query.trim().toLowerCase();
+  const shown = rows.filter(
+    ({ file, title, lines }) => (!filtered || (lines.length > 0 && file.status !== "empty")) && (!wanted || title.toLowerCase().includes(wanted) || file.path.toLowerCase().includes(wanted)),
+  );
+  const choosable = shown.filter(({ can, file }) => can && file.status === "ready");
+  const all = choosable.length > 0 && choosable.every(({ file }) => selection.has(file.path));
+  const hasProblems = rows.some(({ lines, file }) => lines.length > 0 && file.status !== "empty");
+
+  const set = (paths: string[], on: boolean) => {
+    const next = new Set(selection);
+    for (const path of paths) if (on) next.add(path); else next.delete(path);
+    onChange(next);
+  };
 
   return (
-    <li>
-      {/*
-        Two layouts, one set of cells, placed by row and column.
-        Narrow: the title leads, with the path and any detail on lines of their
-        own — four columns across a phone leaves every one of them truncated.
-        Wide: path, title, status in a row, each column sized explicitly. Each row
-        is its own grid, so an `auto` column would size to that row's own content
-        — one longer status ("Ready · 1 query") then shrinks that row's title
-        column and the list stops lining up.
-
-        A label, so the whole row is a tap target and the checkbox toggles once.
-      */}
-      <label
-        className={cn(
-          "grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 py-3",
-          "sm:grid-cols-[1.25rem_minmax(0,1fr)_minmax(0,1fr)_6.5rem] sm:items-center sm:gap-y-0 sm:py-1.5",
-          selectable && "cursor-pointer",
-        )}
-      >
-        <input
-          type="checkbox"
-          checked={checked}
-          disabled={!selectable}
-          onChange={() => onToggle(file.path)}
-          aria-label={`Import ${file.path}`}
-          className="col-start-1 row-start-1 mt-0.5 h-4 w-4 accent-[var(--app-accent)] disabled:opacity-40 sm:mt-0"
-        />
-        <span className="col-start-2 row-start-1 min-w-0 sm:col-start-3">
-          <span className="block truncate text-sm text-foreground" title={planned?.title || file.title}>
-            {planned?.title || file.title || "—"}
-          </span>
-          {planned?.renamedFrom ? (
-            <span className="block truncate text-xs leading-4 text-amber-700 dark:text-amber-400">
-              renamed &mdash; &ldquo;{planned.renamedFrom}&rdquo;{" "}
-              {planned.reason === "existing" ? "already exists" : "is used twice here"}
-            </span>
-          ) : null}
-        </span>
-        <span
-          className={cn(
-            "col-start-3 row-start-1 justify-self-end text-xs whitespace-nowrap",
-            STATUS_STYLE[file.status],
-            "sm:col-start-4",
-          )}
-        >
-          {STATUS_LABEL[file.status]}
-        </span>
-        <span
-          className="col-start-2 col-end-4 row-start-2 min-w-0 truncate text-xs leading-4 text-muted-foreground sm:col-start-2 sm:col-end-3 sm:row-start-1 sm:text-xs"
-          title={file.path}
-        >
-          {file.path}
-        </span>
-        {detail ? (
-          <span
-            className="col-start-2 col-end-4 row-start-3 min-w-0 truncate text-xs leading-4 text-muted-foreground sm:col-start-4 sm:col-end-5 sm:row-start-2 sm:text-right"
-            title={detail}
-          >
-            {detail}
-          </span>
+    <div className="space-y-3">
+      {rows.length >= SEARCH_FROM ? (
+        <div className="relative">
+          <Search className="pointer-events-none absolute top-1/2 left-4 size-[18px] -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <Input value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Find a file" placeholder="Find" className="pl-11 max-sm:h-11 max-sm:pl-11" />
+        </div>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" disabled={choosable.length === 0} onClick={() => set(choosable.map(({ file }) => file.path), !all)} className={cn(PILL, PILL_OFF, "disabled:opacity-50")}>
+          {all ? "Choose none" : "Choose all"}
+        </button>
+        {hasProblems ? (
+          <button type="button" aria-pressed={filtered} onClick={() => setFiltered(!filtered)} className={cn(PILL, filtered ? PILL_ON : PILL_OFF)}>
+            Worth a look
+          </button>
         ) : null}
-      </label>
-    </li>
+      </div>
+      {shown.length === 0 ? (
+        <p className="py-6 text-center text-muted-foreground">Nothing matches.</p>
+      ) : (
+        <ul className={cn(LIST, "overflow-hidden")}>
+          {shown.map(({ file, title, lines, can }) => (
+            // Hundreds of rows: those out of sight are not laid out.
+            <li key={file.path} className="[contain-intrinsic-size:auto_56px] [content-visibility:auto]">
+              <label className={cn("flex min-h-14 gap-3.5 px-4 py-3 sm:min-h-12", lines.length > 0 ? "items-start" : "items-center", can ? "cursor-pointer" : "opacity-70")}>
+                <input
+                  type="checkbox"
+                  checked={selection.has(file.path)}
+                  disabled={!can}
+                  onChange={(event) => set([file.path], event.target.checked)}
+                  className={cn("size-5 shrink-0 accent-app disabled:opacity-40", lines.length > 0 && "mt-0.5")}
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-base leading-6 break-words sm:text-sm">{title}</span>
+                  {lines.map((line) => (
+                    <span key={line} className={cn("block text-[13px] leading-snug", reasonLeftOut(file) === line ? "text-muted-foreground" : "text-amber-700 dark:text-amber-400")}>
+                      {line}
+                    </span>
+                  ))}
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
 // --- Properties --------------------------------------------------------------
 
-/** Encodes an action into a single select value, and back. */
-export function propertyValue(action: PropertyAction): string {
+const BUILTIN_LABEL: Record<BuiltinPropertyField, string> = {
+  title: "Note title",
+  tags: "Tags",
+  emoji: "Note icon",
+  favorite: "Favorite",
+  created: "Date made",
+  banner: "Banner",
+  bannerAlign: "Banner position",
+};
+
+/** An action as one select value, and back. */
+function valueOf(action: PropertyAction): string {
   if (action.kind === "builtin") return `builtin:${action.field}`;
   if (action.kind === "existing") return `existing:${action.definitionId}`;
   if (action.kind === "create") return `create:${action.type}`;
-  return "ignore";
+  return action.kind;
 }
 
-const BUILTIN_LABEL: Record<BuiltinPropertyField, string> = {
-  title: "the page title",
-  tags: "tags",
-  emoji: "the page emoji",
-  favorite: "favourite",
-  created: "the created date",
-  updated: "the updated date",
-  banner: "the page banner",
-  bannerAlign: "the banner position",
-};
-
-function PropertyActionLabel({
-  action,
-  definitions,
-}: {
-  action: PropertyAction;
-  definitions: ReadonlyArray<{ id: string; name: string }>;
-}) {
-  if (action.kind === "builtin") {
-    return (
-      <>
-        <Sparkles className="h-3.5 w-3.5 text-muted-foreground" />
-        <span className="truncate">Into {BUILTIN_LABEL[action.field]}</span>
-      </>
-    );
-  }
-  if (action.kind === "existing") {
-    const name = definitions.find((definition) => definition.id === action.definitionId)?.name ?? "a property";
-    return (
-      <>
-        <Columns3 className="h-3.5 w-3.5 text-muted-foreground" />
-        <span className="truncate">{name}</span>
-      </>
-    );
-  }
-  if (action.kind === "create") {
-    return (
-      <>
-        <Plus className="h-3.5 w-3.5 text-muted-foreground" />
-        <span className="truncate">New {PROPERTY_TYPE_LABELS[action.type].toLowerCase()} property</span>
-      </>
-    );
-  }
-  return (
-    <>
-      <EyeOff className="h-3.5 w-3.5 text-muted-foreground" />
-      <span className="truncate">Keep hidden</span>
-    </>
-  );
+function propertyLabel(action: PropertyAction, definitions: readonly ExistingDefinition[]): string {
+  if (action.kind === "builtin") return BUILTIN_LABEL[action.field];
+  if (action.kind === "existing") return definitions.find(({ id }) => id === action.definitionId)?.name ?? "Your property";
+  if (action.kind === "create") return `New: ${PROPERTY_TYPE_LABELS[action.type].toLowerCase()}`;
+  return action.kind === "text" ? "In the text" : "Leave out";
 }
 
-export function PropertyRow({
-  entry,
-  action,
+export function PropertyList({
+  entries,
+  actionFor,
   definitions,
   onChange,
 }: {
-  entry: PropertyCensusEntry;
-  action: PropertyAction;
-  definitions: ReadonlyArray<{ id: string; name: string; type: PropertyType }>;
-  onChange: (action: PropertyAction) => void;
+  entries: readonly PropertyCensusEntry[];
+  actionFor: (entry: PropertyCensusEntry) => PropertyAction;
+  definitions: readonly ExistingDefinition[];
+  onChange: (entry: PropertyCensusEntry, action: PropertyAction) => void;
 }) {
-  const builtin = entry.suggested.kind === "builtin" ? entry.suggested.field : null;
-
   return (
-    // Narrow: the key and its count, then a sample, then a full-width action —
-    // a select squeezed into a phone-width column can't show what it says.
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 py-3 sm:grid-cols-[minmax(5rem,8rem)_2.25rem_minmax(0,1fr)_13rem] sm:gap-y-0 sm:py-2">
-      <span
-        className="col-start-1 row-start-1 truncate text-sm font-medium text-foreground"
-        title={entry.variants.join(" / ")}
-      >
-        {entry.label}
-      </span>
-      <span className="col-start-2 row-start-1 text-xs tabular-nums text-muted-foreground sm:justify-self-start">
-        {entry.files}&times;
-      </span>
-      <span
-        className="col-start-1 col-end-3 row-start-2 min-w-0 truncate text-xs text-muted-foreground sm:col-start-3 sm:col-end-4 sm:row-start-1"
-        title={entry.values.join(", ")}
-      >
-        {entry.values[0] ?? ""}
-      </span>
-      <Select
-        value={propertyValue(action)}
-        onValueChange={(next) => {
-          if (!next || next === "ignore") return onChange({ kind: "ignore" });
-          const [kind, rest] = next.split(":");
-          if (kind === "builtin" && builtin) return onChange({ kind: "builtin", field: builtin });
-          if (kind === "existing") {
-            const definition = definitions.find((candidate) => candidate.id === rest);
-            if (!definition) return onChange({ kind: "ignore" });
-            return onChange({ kind: "existing", definitionId: definition.id, type: definition.type });
-          }
-          return onChange({
-            kind: "create",
-            name: entry.label,
-            type: rest as PropertyType,
-            options: rest === "select" ? entry.values : [],
-          });
-        }}
-      >
-        <SelectTrigger
-          size="sm"
-          className="col-start-1 col-end-3 row-start-3 w-auto max-w-full justify-self-start sm:col-start-4 sm:col-end-5 sm:row-start-1 sm:w-full"
-        >
-          <SelectValue>
-            <PropertyActionLabel action={action} definitions={definitions} />
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          {builtin ? (
-            <SelectGroup>
-              <SelectLabel>Built in</SelectLabel>
-              <SelectItem value={`builtin:${builtin}`}>
-                <Sparkles className="h-3.5 w-3.5 text-muted-foreground" />
-                Into {BUILTIN_LABEL[builtin]}
-              </SelectItem>
-            </SelectGroup>
-          ) : null}
-          {definitions.length > 0 ? (
-            <SelectGroup>
-              <SelectLabel>Existing property</SelectLabel>
-              {definitions.map((definition) => (
-                <SelectItem key={definition.id} value={`existing:${definition.id}`}>
-                  <Columns3 className="h-3.5 w-3.5 text-muted-foreground" />
-                  {definition.name}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          ) : null}
-          <SelectGroup>
-            <SelectLabel>Create a property</SelectLabel>
-            {PROPERTY_TYPES.map((type) => (
-              <SelectItem key={type} value={`create:${type}`}>
-                <Plus className="h-3.5 w-3.5 text-muted-foreground" />
-                New {PROPERTY_TYPE_LABELS[type].toLowerCase()} property
-              </SelectItem>
-            ))}
-          </SelectGroup>
-          <SelectGroup>
-            <SelectLabel>Or not at all</SelectLabel>
-            <SelectItem value="ignore">
-              <EyeOff className="h-3.5 w-3.5 text-muted-foreground" />
-              Keep hidden
-            </SelectItem>
-          </SelectGroup>
-        </SelectContent>
-      </Select>
-    </li>
+    <ul className={LIST}>
+      {entries.map((entry) => {
+        const action = actionFor(entry);
+        const builtin = entry.suggested.kind === "builtin" ? entry.suggested.field : null;
+        const pick = (value: string | null) => {
+          const [kind, rest] = (value ?? "ignore").split(":");
+          const definition = definitions.find(({ id }) => id === rest);
+          if (kind === "builtin" && builtin) onChange(entry, { kind, field: builtin });
+          else if (kind === "existing" && definition) onChange(entry, { kind, definitionId: definition.id, type: definition.type });
+          else if (kind === "create") onChange(entry, { kind, name: entry.label, type: rest as PropertyType, options: rest === "select" ? entry.values : [] });
+          else onChange(entry, { kind: kind === "text" ? "text" : "ignore" });
+        };
+        return (
+          <li key={entry.keyId} className="flex items-center gap-3 px-4 py-2.5">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-base sm:text-sm">{entry.label}</span>
+              <span className="block truncate text-[13px] text-muted-foreground">
+                {counted(entry.files, "note")}
+                {entry.values[0] ? `, like ${entry.values[0]}` : ""}
+              </span>
+            </span>
+            <Select value={valueOf(action)} onValueChange={pick}>
+              <SelectTrigger aria-label={`${entry.label} becomes ${propertyLabel(action, definitions)}`} className="max-w-[48%] shrink-0">
+                <SelectValue>
+                  <span className="truncate">{propertyLabel(action, definitions)}</span>
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent alignItemWithTrigger={false} align="end" className="w-60">
+                {builtin ? <SelectItem value={`builtin:${builtin}`}>{BUILTIN_LABEL[builtin]}</SelectItem> : null}
+                <SelectItem value="text">In the text of the note</SelectItem>
+                <SelectItem value="ignore">Leave out</SelectItem>
+                {definitions.length > 0 ? (
+                  <SelectGroup className="px-0">
+                    <SelectLabel className="px-3">A property you have</SelectLabel>
+                    {definitions.map((definition) => (
+                      <SelectItem key={definition.id} value={`existing:${definition.id}`}>
+                        {definition.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                ) : null}
+                <SelectGroup className="px-0">
+                  <SelectLabel className="px-3">A new property</SelectLabel>
+                  {PROPERTY_TYPES.map((type) => (
+                    <SelectItem key={type} value={`create:${type}`}>
+                      {PROPERTY_TYPE_LABELS[type]}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
 // --- Tags --------------------------------------------------------------------
 
-const TAG_ACTION_LABEL: Record<TagActionKind, string> = {
-  existing: "Use existing tag",
-  create: "Create tag",
-  link: "Link only",
+const TAG_LABEL: Record<TagActionKind, string> = {
+  existing: "Your tag",
+  create: "New tag",
+  link: "Link",
   both: "Tag and link",
-  ignore: "Ignore",
+  ignore: "Leave out",
 };
 
-const TAG_ACTION_ICON: Record<TagActionKind, LucideIcon> = {
-  existing: TagIcon,
-  create: Plus,
-  link: Link2,
-  both: Link2,
-  ignore: EyeOff,
-};
-
-export function TagRow({
-  entry,
-  decision,
+export function TagList({
+  entries,
+  decisionFor,
   tags,
   onChange,
 }: {
-  entry: TagCensusEntry;
-  decision: TagDecision;
-  tags: ReadonlyArray<{ id: string; name: string }>;
-  onChange: (decision: TagDecision) => void;
+  entries: readonly TagCensusEntry[];
+  decisionFor: (entry: TagCensusEntry) => TagDecision;
+  tags: readonly ExistingTag[];
+  onChange: (entry: TagCensusEntry, decision: TagDecision) => void;
 }) {
-  const kind = tagActionKind(decision);
-  const Icon = TAG_ACTION_ICON[kind];
-  const naming = kind === "create" || kind === "both";
-  const name = decision.tag && "createName" in decision.tag ? decision.tag.createName : entry.label;
-  const existing = tags.find((tag) => tag.name.trim().toLowerCase() === entry.valueId);
-  // Read off the name as it stands, so the row and the footer's block always
-  // agree — including for spaces typed into a name that arrived without any.
-  const problem = tagDecisionProblem(decision);
-  const warning = problem === "spaces" ? tagNameWarning(name) : null;
+  const [renaming, setRenaming] = useState<string | null>(null);
 
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1.5 py-3 sm:grid-cols-[minmax(5rem,9rem)_2.25rem_minmax(0,1fr)_11rem] sm:gap-y-0 sm:py-2">
-      <span
-        className="col-start-1 row-start-1 truncate text-sm text-foreground sm:pt-1.5"
-        title={entry.variants.join(" / ")}
-      >
-        {entry.source === "hashtag" ? `#${entry.label}` : entry.label}
-      </span>
-      <span className="col-start-2 row-start-1 text-xs tabular-nums text-muted-foreground sm:pt-2">
-        {entry.files}&times;
-      </span>
-
-      <div className="col-start-1 col-end-3 row-start-2 min-w-0 sm:col-start-3 sm:col-end-4 sm:row-start-1">
-        {naming ? (
-          <Input
-            value={name}
-            onChange={(event) => onChange({ ...decision, tag: { createName: event.target.value } })}
-            aria-label={`Tag name for ${entry.label}`}
-            aria-invalid={problem !== null}
-            // Marks the row the footer is refusing to import on.
-            className={cn("h-8 text-sm", problem && "border-amber-500/70")}
-          />
-        ) : (
-          // Never an empty box: say what will happen instead.
-          <p className="pt-1.5 text-xs text-muted-foreground">
-            {kind === "existing"
-              ? `Tagged “${existing?.name ?? entry.label}”`
-              : kind === "link"
-                ? `Linked as [[${entry.label}]]`
-                : "Left out"}
-          </p>
-        )}
-        {warning ? (
-          <p className="mt-1.5 flex items-start gap-1.5 text-xs leading-4 text-amber-700 dark:text-amber-400">
-            <AlertTriangle className="mt-px h-3 w-3 shrink-0" />
-            <span>
-              Spaces don&rsquo;t work with the <code className="font-mono">tag:</code> search prefix.{" "}
-              <button
-                type="button"
-                className="font-medium whitespace-nowrap underline underline-offset-2 hover:text-foreground"
-                onClick={() => onChange({ ...decision, tag: { createName: warning.suggestion } })}
+    <ul className={LIST}>
+      {entries.map((entry) => {
+        const decision = decisionFor(entry);
+        const kind = tagActionKind(decision);
+        // The tag it goes to when tagged at all, whatever is chosen now.
+        const tagged = decision.tag ?? entry.suggested.tag ?? { createName: tagNameFor(entry.label) };
+        const name = "createName" in tagged ? tagged.createName : (tags.find(({ id }) => id === tagged.existingId)?.name ?? entry.label);
+        const isNew = decision.tag !== null && "createName" in decision.tag;
+        const kinds: TagActionKind[] = ["existingId" in tagged ? "existing" : "create", ...(entry.isPageTitle ? (["both", "link"] as const) : []), "ignore"];
+        return (
+          <li key={entry.valueId} className="px-4 py-2.5">
+            <div className="flex items-center gap-3">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-base sm:text-sm">{entry.label}</span>
+                <span className="block truncate text-[13px] text-muted-foreground">
+                  {counted(entry.files, "note")}
+                  {decision.tag && name !== entry.label ? `, as ${name || "no tag, until it has a name"}` : ""}
+                </span>
+              </span>
+              {isNew ? (
+                <button
+                  type="button"
+                  aria-label={`Rename the tag ${name}`}
+                  aria-expanded={renaming === entry.valueId}
+                  onClick={() => setRenaming(renaming === entry.valueId ? null : entry.valueId)}
+                  className="grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring sm:size-9"
+                >
+                  <Pencil className="size-4" aria-hidden />
+                </button>
+              ) : null}
+              <Select
+                value={kind}
+                onValueChange={(next: TagActionKind | null) => onChange(entry, { tag: next === "link" || next === "ignore" || !next ? null : tagged, link: next === "link" || next === "both" })}
               >
-                Use {warning.suggestion}
-              </button>
-            </span>
-          </p>
-        ) : null}
-      </div>
-
-      <Select
-        value={kind}
-        onValueChange={(next) => {
-          if (next === "existing" && existing) return onChange({ tag: { existingId: existing.id }, link: false });
-          if (next === "create") return onChange({ tag: { createName: entry.label }, link: false });
-          if (next === "link") return onChange({ tag: null, link: true });
-          if (next === "both") return onChange({ tag: { createName: entry.label }, link: true });
-          return onChange({ tag: null, link: false });
-        }}
-      >
-        <SelectTrigger
-          size="sm"
-          className="col-start-1 col-end-3 row-start-3 w-auto max-w-full justify-self-start sm:col-start-4 sm:col-end-5 sm:row-start-1 sm:w-full"
-        >
-          <SelectValue>
-            <Icon className="h-3.5 w-3.5 text-muted-foreground" />
-            <span className="truncate">{TAG_ACTION_LABEL[kind]}</span>
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          {existing ? (
-            <SelectItem value="existing">
-              <TagIcon className="h-3.5 w-3.5 text-muted-foreground" />
-              Use existing tag
-            </SelectItem>
-          ) : null}
-          <SelectItem value="create">
-            <Plus className="h-3.5 w-3.5 text-muted-foreground" />
-            Create tag
-          </SelectItem>
-          {entry.isPageTitle ? (
-            <SelectItem value="link">
-              <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
-              Link only
-            </SelectItem>
-          ) : null}
-          {entry.isPageTitle ? (
-            <SelectItem value="both">
-              <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
-              Tag and link
-            </SelectItem>
-          ) : null}
-          <SelectItem value="ignore">
-            <EyeOff className="h-3.5 w-3.5 text-muted-foreground" />
-            Ignore
-          </SelectItem>
-        </SelectContent>
-      </Select>
-    </li>
+                <SelectTrigger aria-label={`${entry.label} becomes ${TAG_LABEL[kind]}`} className="shrink-0">
+                  <SelectValue>{TAG_LABEL[kind]}</SelectValue>
+                </SelectTrigger>
+                <SelectContent alignItemWithTrigger={false} align="end" className="w-44">
+                  {kinds.map((option) => (
+                    <SelectItem key={option} value={option}>
+                      {TAG_LABEL[option]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            {isNew && renaming === entry.valueId ? (
+              <Input
+                autoFocus
+                value={name}
+                aria-label={`Tag name for ${entry.label}`}
+                // Dash's tag search stops at a space, so a tag can't hold one.
+                onChange={(event) => onChange(entry, { ...decision, tag: { createName: event.target.value.replace(/\s+/g, "-") } })}
+                onKeyDown={(event) => event.key === "Enter" && setRenaming(null)}
+                className="my-1.5 max-sm:h-11"
+              />
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
   );
 }

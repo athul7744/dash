@@ -14,7 +14,6 @@ export type BuiltinPropertyField =
   | "emoji"
   | "favorite"
   | "created"
-  | "updated"
   | "banner"
   | "bannerAlign";
 
@@ -29,9 +28,6 @@ const BUILTIN_BY_KEY: Record<string, BuiltinPropertyField> = {
   starred: "favorite",
   created: "created",
   "created-at": "created",
-  updated: "updated",
-  modified: "updated",
-  "updated-at": "updated",
   banner: "banner",
   "banner-align": "bannerAlign",
 };
@@ -45,6 +41,33 @@ const BUILTIN_BY_KEY: Record<string, BuiltinPropertyField> = {
  */
 export function builtinFieldFor(key: string): BuiltinPropertyField | null {
   return BUILTIN_BY_KEY[key.trim().toLowerCase()] ?? null;
+}
+
+/** What Logseq keeps for itself: how it drew the page, not what the page says. */
+const INTERNAL_KEYS = new Set([
+  "id",
+  // Dated by the import itself: search finds what is new by this date, and would miss a note dated last year.
+  "updated",
+  "updated-at",
+  "modified",
+  "collapsed",
+  "heading",
+  "background-color",
+  "background-image",
+  "banner-repeat",
+  "title-align",
+  "public",
+  "exclude-from-graph-view",
+  "filters",
+  "template",
+  "template-including-parent",
+  "file-path",
+  "ls-type",
+]);
+
+export function isInternalKey(key: string): boolean {
+  const id = propertyKeyId(key);
+  return INTERNAL_KEYS.has(id) || /^(?:logseq\.|query-|card-(?:last|repeats|ease|next)|hl-)/.test(id);
 }
 
 /** Case/space-insensitive key identity, so `Tags` and `tags` are one key. */

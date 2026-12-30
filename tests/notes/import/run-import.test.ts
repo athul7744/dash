@@ -47,7 +47,9 @@ vi.mock("@/lib/links/links", () => ({
 
 import { runMarkdownImport, type ImportMapping } from "@/lib/notes/import/run-import";
 import { buildAssetIndex } from "@/lib/notes/import/asset-index";
-import type { ScannedFile } from "@/lib/notes/import/scan-import";
+import type { ScannedFile, VaultScan } from "@/lib/notes/import/scan-import";
+
+const vault = (files: File[] = [], over: Partial<VaultScan> = {}) => ({ assets: buildAssetIndex(files), blocks: new Map(), ...over });
 
 /** A statement run inside a transaction, with its params. */
 type Statement = { sql: string; params: unknown[] };
@@ -64,13 +66,14 @@ function scanned(path: string, text: string, over: Partial<ScannedFile> = {}): S
     file: vaultFile(path, text),
     path,
     title: path.split("/").pop()?.replace(/\.md$/, "") ?? path,
+    day: null,
     status: "ready",
-    detail: "",
     notes: [],
-    embedsLinked: 0,
     blockCount: 1,
+    tasks: 0,
     remoteImages: 0,
     localImages: 0,
+    missingImages: 0,
     banner: null,
     properties: [],
     hashtags: [],
@@ -94,6 +97,9 @@ function mapping(over: Partial<ImportMapping> = {}): ImportMapping {
 /** Every statement from every transaction, flattened. */
 const allStatements = () => statements.flat();
 const inserts = (table: string) => allStatements().filter((s) => s.sql.includes(`INSERT INTO ${table}`));
+type BlockRow = { blockId: string; parentId: string | null; content: string; sortRank: string };
+/** The blocks written, which go in as one JSON list per page. */
+const blockRows = () => inserts("blocks").flatMap((s) => JSON.parse(String(s.params[3])) as BlockRow[]);
 
 beforeEach(() => {
   statements = [];
@@ -131,14 +137,26 @@ beforeEach(() => {
 });
 
 describe("runMarkdownImport", () => {
-  it("writes one transaction per file", async () => {
+  it("writes files together, not one by one", async () => {
+    // Every list on screen is read again after each write.
     const files = [scanned("pages/A.md", "- one"), scanned("pages/B.md", "- two")];
 
-    const result = await runMarkdownImport(files, buildAssetIndex([]), mapping(), { existingTitles: [] });
+    const result = await runMarkdownImport(files, vault(), mapping(), { existingPages: [] });
 
     expect(result.pageIds).toHaveLength(2);
     expect(result.failures).toEqual([]);
-    expect(writeTransaction).toHaveBeenCalledTimes(2);
+    expect(writeTransaction).toHaveBeenCalledTimes(1);
+  });
+
+  it("writes a failed group again file by file, so a bad one costs only itself", async () => {
+    setEntityTags.mockImplementation((_id: string, _kind: string, tags: string[]) => (tags.includes("bad") ? Promise.reject(new Error("refused")) : Promise.resolve()));
+    const tagged = mapping({ properties: new Map([["tags", { kind: "builtin", field: "tags" }]]), tags: new Map([["x", { tag: { existingId: "bad" }, link: false }]]) });
+    const files = [scanned("pages/A.md", "- one"), scanned("pages/B.md", "tags:: x\n\n- two"), scanned("pages/C.md", "- three")];
+
+    const result = await runMarkdownImport(files, vault(), tagged, { existingPages: [] });
+
+    expect(result.pageIds).toHaveLength(2);
+    expect(result.failures).toEqual([{ path: "pages/B.md", message: "refused" }]);
   });
 
   it("keeps the files that worked when one fails", async () => {
@@ -147,39 +165,39 @@ describe("runMarkdownImport", () => {
     bad.file = { name: "B.md", text: () => Promise.reject(new Error("unreadable")) } as unknown as File;
     const files = [scanned("pages/A.md", "- one"), bad, scanned("pages/C.md", "- three")];
 
-    const result = await runMarkdownImport(files, buildAssetIndex([]), mapping(), { existingTitles: [] });
+    const result = await runMarkdownImport(files, vault([]), mapping(), { existingPages: [] });
 
     expect(result.pageIds).toHaveLength(2);
     expect(result.failures).toEqual([{ path: "pages/B.md", message: "unreadable" }]);
   });
 
   it("gives every block a real id and keeps document order", async () => {
-    await runMarkdownImport([scanned("pages/A.md", "- one\n- two\n- three")], buildAssetIndex([]), mapping(), {
-      existingTitles: [],
+    await runMarkdownImport([scanned("pages/A.md", "- one\n- two\n- three")], vault([]), mapping(), {
+      existingPages: [],
     });
 
-    const rows = inserts("blocks");
+    const rows = blockRows();
     expect(rows).toHaveLength(3);
-    for (const row of rows) expect(row.params[0]).toMatch(/^[0-9a-f-]{36}$/);
-    const ranks = rows.map((row) => String(row.params[6]));
+    for (const row of rows) expect(row.blockId).toMatch(/^[0-9a-f-]{36}$/);
+    const ranks = rows.map((row) => row.sortRank);
     expect([...ranks].sort()).toEqual(ranks);
   });
 
   it("nests a child block under its parent", async () => {
-    await runMarkdownImport([scanned("pages/A.md", "- parent\n\t- child")], buildAssetIndex([]), mapping(), {
-      existingTitles: [],
+    await runMarkdownImport([scanned("pages/A.md", "- parent\n\t- child")], vault([]), mapping(), {
+      existingPages: [],
     });
 
-    const rows = inserts("blocks");
+    const rows = blockRows();
     expect(rows).toHaveLength(2);
     const [parent, child] = rows;
-    expect(parent.params[3]).toBeNull();
-    expect(child.params[3]).toBe(parent.params[0]);
+    expect(parent.parentId).toBeNull();
+    expect(child.parentId).toBe(parent.blockId);
   });
 
   it("never marks an imported page as a system page", async () => {
     // A `kind` would hide it from /notes, search, the graph and trash.
-    await runMarkdownImport([scanned("pages/A.md", "- one")], buildAssetIndex([]), mapping(), { existingTitles: [] });
+    await runMarkdownImport([scanned("pages/A.md", "- one")], vault([]), mapping(), { existingPages: [] });
 
     const page = inserts("pages")[0];
     const properties = JSON.parse(String(page.params[3]));
@@ -193,7 +211,7 @@ describe("runMarkdownImport", () => {
     // "the last import" once the dialog has closed.
     const files = [scanned("pages/A.md", "- one"), scanned("pages/B.md", "- two")];
 
-    const result = await runMarkdownImport(files, buildAssetIndex([]), mapping(), { existingTitles: [] });
+    const result = await runMarkdownImport(files, vault([]), mapping(), { existingPages: [] });
 
     const batches = inserts("pages").map((row) => JSON.parse(String(row.params[3])));
     expect(new Set(batches.map((p) => p.importedBatch)).size).toBe(1);
@@ -202,56 +220,12 @@ describe("runMarkdownImport", () => {
   });
 
   it("allocates around an existing title", async () => {
-    await runMarkdownImport([scanned("pages/Ideas.md", "- one")], buildAssetIndex([]), mapping(), {
-      existingTitles: ["Ideas"],
+    await runMarkdownImport([scanned("pages/Ideas.md", "- one")], vault([]), mapping(), {
+      existingPages: [{ id: "p-old", title: "Ideas" }],
     });
     expect(inserts("pages")[0].params[2]).toBe("Ideas (2)");
   });
 
-  it("resolves links only after every page exists", async () => {
-    // Reconciling per file would drop a link to a page imported later.
-    const files = [scanned("pages/A.md", "- see [[B]]"), scanned("pages/B.md", "- hello")];
-
-    await runMarkdownImport(files, buildAssetIndex([]), mapping(), { existingTitles: [] });
-
-    getAll.mockResolvedValue([]);
-    // The second pass reads the imported pages' blocks back.
-    expect(getAll).toHaveBeenCalledWith(expect.stringContaining("FROM blocks WHERE page_id IN"), expect.any(Array));
-  });
-
-  it("reconciles a block's links once, in the second pass only", async () => {
-    // Doing it inside the write transaction as well reads every page title per
-    // block — the expensive half of a large import — to produce edges the second
-    // pass replaces, and drops any link to a page not yet written.
-    getAll.mockImplementation((sql: string) =>
-      Promise.resolve(sql.includes("FROM blocks WHERE page_id IN") ? [{ id: "b1", content: '{"type":"doc"}' }] : []),
-    );
-
-    await runMarkdownImport([scanned("pages/A.md", "- see [[B]]")], buildAssetIndex([]), mapping(), {
-      existingTitles: [],
-    });
-
-    expect(reconcileEntityRefs).toHaveBeenCalledTimes(1);
-  });
-
-  it("keeps a page that landed even if recording its files fails", async () => {
-    // The page is committed by then, so calling the file a page failure would
-    // leave it out of `pageIds` — unlinked, and missed by the import's undo.
-    insertAttachmentRow.mockRejectedValueOnce(new Error("disk full"));
-    const png = new File([new Uint8Array(4)], "photo.png", { type: "image/png" });
-    Object.defineProperty(png, "webkitRelativePath", { value: "Vault/assets/photo.png" });
-
-    const result = await runMarkdownImport(
-      [scanned("pages/A.md", "- ![](../assets/photo.png)")],
-      buildAssetIndex([png]),
-      mapping(),
-      { existingTitles: [] },
-    );
-
-    expect(result.failures).toEqual([]);
-    expect(result.pageIds).toHaveLength(1);
-    expect(discardStoredBytes).toHaveBeenCalledWith(expect.objectContaining({ id: "att-1" }));
-  });
 });
 
 describe("images", () => {
@@ -262,17 +236,17 @@ describe("images", () => {
   };
 
   it("stores a resolvable image against its own block and points the node at it", async () => {
-    const assets = buildAssetIndex([png()]);
+    const assets = vault([png()]);
 
     await runMarkdownImport([scanned("pages/A.md", "- ![](../assets/photo.png)")], assets, mapping(), {
-      existingTitles: [],
+      existingPages: [],
     });
 
     expect(storeFileBytes).toHaveBeenCalledTimes(1);
     const [, target] = storeFileBytes.mock.calls[0];
-    const blockRow = inserts("blocks").find((row) => String(row.params[5]).includes("attachmentId"));
-    expect(blockRow?.params[0]).toBe((target as { blockId: string }).blockId);
-    expect(String(blockRow?.params[5])).not.toContain('"src"');
+    const blockRow = blockRows().find((row) => row.content.includes("attachmentId"));
+    expect(blockRow?.blockId).toBe((target as { blockId: string }).blockId);
+    expect(blockRow?.content).not.toContain('"src"');
   });
 
   it("records the row only after the block that owns it", async () => {
@@ -280,8 +254,8 @@ describe("images", () => {
     // written before its `blocks` row reaches the server first, is refused by
     // `attachments_block_id_fkey`, and gets dropped — leaving the image on this
     // device alone. Bytes still come first: the node carries the id.
-    await runMarkdownImport([scanned("pages/A.md", "- ![](../assets/photo.png)")], buildAssetIndex([png()]), mapping(), {
-      existingTitles: [],
+    await runMarkdownImport([scanned("pages/A.md", "- ![](../assets/photo.png)")], vault([png()]), mapping(), {
+      existingPages: [],
     });
 
     expect(insertAttachmentRow).toHaveBeenCalledTimes(1);
@@ -292,20 +266,30 @@ describe("images", () => {
     expect(pageAt).toBeLessThan(rowAt);
   });
 
-  it("leaves a reference it can't resolve as-is", async () => {
-    await runMarkdownImport([scanned("pages/A.md", "- ![](../assets/missing.png)")], buildAssetIndex([]), mapping(), {
-      existingTitles: [],
+  it("says in the note where a picture is missing", async () => {
+    await runMarkdownImport([scanned("pages/A.md", "- ![](../assets/missing.png)")], vault([]), mapping(), {
+      existingPages: [],
     });
     expect(storeFileBytes).not.toHaveBeenCalled();
+    expect(blockRows()[0].content).toContain("Missing picture: missing.png");
+  });
+
+  it("counts a picture Dash can't keep as missing, and keeps the note", async () => {
+    storeFileBytes.mockRejectedValue(new Error("Too large"));
+
+    const result = await runMarkdownImport([scanned("pages/A.md", "- ![boat](../assets/photo.png)")], vault([png()]), mapping(), { existingPages: [] });
+
+    expect(result).toMatchObject({ failures: [], images: 0, missingImages: 1 });
+    expect(blockRows()[0].content).toContain("Missing picture: boat");
   });
 
   it("leaves a remote image alone when downloading is off", async () => {
     // Then it stays hotlinked, and the editor's adopt pass can take it later.
     await runMarkdownImport(
       [scanned("pages/A.md", "- ![](https://example.com/x.png)")],
-      buildAssetIndex([png()]),
+      vault([png()]),
       mapping({ downloadRemoteImages: false }),
-      { existingTitles: [] },
+      { existingPages: [] },
     );
     expect(fetchRemoteImage).not.toHaveBeenCalled();
     expect(storeFileBytes).not.toHaveBeenCalled();
@@ -318,14 +302,14 @@ describe("images", () => {
 
     await runMarkdownImport(
       [scanned("pages/A.md", "- ![](https://example.com/x.png)")],
-      buildAssetIndex([]),
+      vault([]),
       mapping({ downloadRemoteImages: true }),
-      { existingTitles: [] },
+      { existingPages: [] },
     );
 
     expect(fetchRemoteImage).toHaveBeenCalledWith("https://example.com/x.png");
     expect(storeFileBytes).toHaveBeenCalledTimes(1);
-    const content = String(inserts("blocks")[0].params[5]);
+    const content = blockRows()[0].content;
     expect(content).toContain("attachmentId");
     // The url survives, so a markdown export still points at the source.
     expect(content).toContain("https://example.com/x.png");
@@ -336,22 +320,22 @@ describe("images", () => {
 
     const result = await runMarkdownImport(
       [scanned("pages/A.md", "- ![](https://example.com/x.png)")],
-      buildAssetIndex([]),
+      vault([]),
       mapping({ downloadRemoteImages: true }),
-      { existingTitles: [] },
+      { existingPages: [] },
     );
 
     expect(result.failures).toEqual([]);
     expect(storeFileBytes).not.toHaveBeenCalled();
-    expect(String(inserts("blocks")[0].params[5])).toContain("https://example.com/x.png");
+    expect(blockRows()[0].content).toContain("https://example.com/x.png");
   });
 
   it("does not download a data: or blob: src", async () => {
     await runMarkdownImport(
       [scanned("pages/A.md", "- ![](data:image/png;base64,AAAA)")],
-      buildAssetIndex([]),
+      vault([]),
       mapping({ downloadRemoteImages: true }),
-      { existingTitles: [] },
+      { existingPages: [] },
     );
     expect(fetchRemoteImage).not.toHaveBeenCalled();
   });
@@ -363,9 +347,9 @@ describe("images", () => {
 
     const result = await runMarkdownImport(
       [scanned("pages/A.md", "- ![](../assets/photo.png)")],
-      buildAssetIndex([png()]),
+      vault([png()]),
       mapping(),
-      { existingTitles: [] },
+      { existingPages: [] },
     );
 
     expect(result.failures).toHaveLength(1);
@@ -395,8 +379,8 @@ describe("mapped properties and tags", () => {
     });
 
   it("applies each mapped field to the page", async () => {
-    await runMarkdownImport([scanned("pages/Sapiens.md", source)], buildAssetIndex([]), fullMapping(), {
-      existingTitles: [],
+    await runMarkdownImport([scanned("pages/Sapiens.md", source)], vault([]), fullMapping(), {
+      existingPages: [],
     });
 
     const properties = JSON.parse(String(inserts("pages")[0].params[3]));
@@ -411,13 +395,13 @@ describe("mapped properties and tags", () => {
     // text it's an unparseable string the properties panel can't render.
     await runMarkdownImport(
       [scanned("pages/Sapiens.md", ["date:: [[Aug 26th, 2020]]", "", "- body"].join("\n"))],
-      buildAssetIndex([]),
+      vault([]),
       mapping({
         properties: new Map([
           ["date", { kind: "existing", definitionId: "def-date", type: "date" }],
         ]) as ImportMapping["properties"],
       }),
-      { existingTitles: [] },
+      { existingPages: [] },
     );
 
     const properties = JSON.parse(String(inserts("pages")[0].params[3]));
@@ -428,16 +412,16 @@ describe("mapped properties and tags", () => {
     // The dialog creates it hyphenated (spaces break `tag:` search), so the
     // lookup has to use the same name or the tag silently never applies.
     const withFolders = mapping({ tagFolders: true, tagIds: new Map([["things-to-write", "tag-folder"]]) });
-    await runMarkdownImport([scanned("pages/Things To Write/Idea.md", "- body")], buildAssetIndex([]), withFolders, {
-      existingTitles: [],
+    await runMarkdownImport([scanned("pages/Things To Write/Idea.md", "- body")], vault([]), withFolders, {
+      existingPages: [],
     });
 
     expect(setEntityTags).toHaveBeenCalledWith(expect.any(String), "note", ["tag-folder"], expect.anything());
   });
 
   it("tags the page with both the created and the existing tag", async () => {
-    await runMarkdownImport([scanned("pages/Sapiens.md", source)], buildAssetIndex([]), fullMapping(), {
-      existingTitles: [],
+    await runMarkdownImport([scanned("pages/Sapiens.md", source)], vault([]), fullMapping(), {
+      existingPages: [],
     });
 
     expect(setEntityTags).toHaveBeenCalledWith(
@@ -449,28 +433,28 @@ describe("mapped properties and tags", () => {
   });
 
   it("adds a link block for a value mapped to a page", async () => {
-    await runMarkdownImport([scanned("pages/Sapiens.md", source)], buildAssetIndex([]), fullMapping(), {
-      existingTitles: [],
+    await runMarkdownImport([scanned("pages/Sapiens.md", source)], vault([]), fullMapping(), {
+      existingPages: [],
     });
 
-    const first = inserts("blocks")[0];
-    expect(String(first.params[5])).toContain("[[Books To Read]]");
+    // Last, or a card would show the tag and not the note.
+    expect(blockRows().at(-1)?.content).toContain("[[Books To Read]]");
   });
 
   it("takes a title from the mapped title property", async () => {
     await runMarkdownImport(
-      [scanned("pages/file-name.md", "title:: Real Title\n\n- body")],
-      buildAssetIndex([]),
+      [scanned("pages/file-name.md", "title:: Real Title\n\n- body", { properties: [{ key: "title", value: "Real Title" }] })],
+      vault([]),
       mapping({ properties: new Map([["title", { kind: "builtin", field: "title" }]]) }),
-      { existingTitles: [] },
+      { existingPages: [] },
     );
     expect(inserts("pages")[0].params[2]).toBe("Real Title");
   });
 
   it("tags a page with its folder only when asked", async () => {
     const withFolders = mapping({ tagFolders: true, tagIds: new Map([["books", "tag-folder"]]) });
-    await runMarkdownImport([scanned("pages/Books/Sapiens.md", "- body")], buildAssetIndex([]), withFolders, {
-      existingTitles: [],
+    await runMarkdownImport([scanned("pages/Books/Sapiens.md", "- body")], vault([]), withFolders, {
+      existingPages: [],
     });
 
     expect(setEntityTags).toHaveBeenCalledWith(expect.any(String), "note", ["tag-folder"], expect.anything());
@@ -500,9 +484,9 @@ describe("banners", () => {
     // properties are the only place its id can live without a schema change.
     await runMarkdownImport(
       [scanned("pages/Home.md", ["banner:: ../assets/cover.jpg", "banner-align:: 70%", "", "- body"].join("\n"))],
-      buildAssetIndex([jpg()]),
+      vault([jpg()]),
       bannerMapping(),
-      { existingTitles: [] },
+      { existingPages: [] },
     );
 
     const [, target] = storeFileBytes.mock.calls[0];
@@ -513,9 +497,9 @@ describe("banners", () => {
   it("records the banner's row after the page it belongs to", async () => {
     await runMarkdownImport(
       [scanned("pages/Home.md", ["banner:: ../assets/cover.jpg", "", "- body"].join("\n"))],
-      buildAssetIndex([jpg()]),
+      vault([jpg()]),
       bannerMapping(),
-      { existingTitles: [] },
+      { existingPages: [] },
     );
 
     expect(writeTransaction.mock.invocationCallOrder[0]).toBeLessThan(
@@ -526,9 +510,9 @@ describe("banners", () => {
   it("centres a banner the vault didn't position", async () => {
     await runMarkdownImport(
       [scanned("pages/Home.md", "banner:: ../assets/cover.jpg\n\n- body")],
-      buildAssetIndex([jpg()]),
+      vault([jpg()]),
       bannerMapping(),
-      { existingTitles: [] },
+      { existingPages: [] },
     );
 
     const properties = pageProperties();
@@ -540,9 +524,9 @@ describe("banners", () => {
   it("imports the page without a banner when the vault no longer holds the file", async () => {
     const result = await runMarkdownImport(
       [scanned("pages/Home.md", "banner:: ../assets/gone.jpg\n\n- body")],
-      buildAssetIndex([]),
+      vault([]),
       bannerMapping(),
-      { existingTitles: [] },
+      { existingPages: [] },
     );
 
     expect(result.failures).toEqual([]);
@@ -555,8 +539,8 @@ describe("banners", () => {
     fetchRemoteImage.mockResolvedValue(new Blob([new Uint8Array(4)], { type: "image/jpeg" }));
     const source = "banner:: https://example.com/cover.jpg\n\n- body";
 
-    await runMarkdownImport([scanned("pages/A.md", source)], buildAssetIndex([]), bannerMapping(), {
-      existingTitles: [],
+    await runMarkdownImport([scanned("pages/A.md", source)], vault([]), bannerMapping(), {
+      existingPages: [],
     });
     expect(fetchRemoteImage).not.toHaveBeenCalled();
     expect(pageProperties().banner).toBeUndefined();
@@ -564,9 +548,9 @@ describe("banners", () => {
     statements = [];
     await runMarkdownImport(
       [scanned("pages/B.md", source)],
-      buildAssetIndex([]),
+      vault([]),
       bannerMapping({ downloadRemoteImages: true }),
-      { existingTitles: [] },
+      { existingPages: [] },
     );
     expect(fetchRemoteImage).toHaveBeenCalledWith("https://example.com/cover.jpg");
     expect(pageProperties().banner).toBe("att-1");
@@ -577,9 +561,9 @@ describe("banners", () => {
 
     const result = await runMarkdownImport(
       [scanned("pages/Home.md", "banner:: ../assets/cover.jpg\n\n- body")],
-      buildAssetIndex([jpg()]),
+      vault([jpg()]),
       bannerMapping(),
-      { existingTitles: [] },
+      { existingPages: [] },
     );
 
     expect(result.failures).toHaveLength(1);
@@ -591,9 +575,9 @@ describe("banners", () => {
     // The mapping screen is the whole contract: nothing is stored that it didn't show.
     await runMarkdownImport(
       [scanned("pages/Home.md", "banner:: ../assets/cover.jpg\n\n- body")],
-      buildAssetIndex([jpg()]),
+      vault([jpg()]),
       mapping(),
-      { existingTitles: [] },
+      { existingPages: [] },
     );
 
     expect(storeFileBytes).not.toHaveBeenCalled();

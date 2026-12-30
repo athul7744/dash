@@ -221,7 +221,7 @@ export function AppHeader({
       />
       {/* Mounted only while open: it queries every page, definition and tag, and
           this header is on every route. */}
-      {importOpen ? <ImportLogseqDialog open onOpenChange={setImportOpen} hideTrigger /> : null}
+      {importOpen ? <ImportLogseqDialog open onOpenChange={setImportOpen} /> : null}
     </>
   );
 }

@@ -1,37 +1,32 @@
-/**
- * Getting vault files from the user.
- *
- * A folder pick is the useful one: it hands over every file with its
- * `webkitRelativePath`, which is what lets an image reference inside a note find
- * the actual asset. A plain multi-file pick works too, without assets.
- */
+/** Getting a vault's files from the user: a folder, a zip of it, or the files themselves. */
 
-const MARKDOWN_ACCEPT = ".md,.markdown,text/markdown";
+export type VaultPick = "folder" | "zip" | "files";
+
+const ZIP_ACCEPT = ".zip,application/zip,application/x-zip-compressed,application/octet-stream";
 
 export function isMarkdownFile(file: File): boolean {
   return /\.(md|markdown)$/i.test(file.name);
 }
 
 /**
- * Open the OS picker and resolve the chosen files (empty if dismissed).
+ * Open the system's picker. Null when it was closed without choosing.
  *
- * A transient input, so it doesn't depend on where in a component tree the caller
- * renders — the same approach the editor's image picker uses.
+ * Plain files are asked for without a type: Android has none for `.md`, and would
+ * grey out the very files wanted.
  */
-export function pickVaultFiles({ folder = false }: { folder?: boolean } = {}): Promise<File[]> {
+export function pickVaultFiles(kind: VaultPick): Promise<File[] | null> {
   return new Promise((resolve) => {
     const input = document.createElement("input");
     input.type = "file";
-    input.multiple = true;
-    if (folder) {
-      // Not in the TS DOM lib; both attribute spellings are needed in practice.
+    if (kind === "folder") {
+      // Not in the TS DOM lib.
       input.setAttribute("webkitdirectory", "");
-      input.setAttribute("directory", "");
-    } else {
-      input.accept = MARKDOWN_ACCEPT;
+    } else if (kind === "zip") {
+      input.accept = ZIP_ACCEPT;
     }
+    input.multiple = kind !== "zip";
     input.addEventListener("change", () => resolve(Array.from(input.files ?? [])));
-    input.addEventListener("cancel", () => resolve([]));
+    input.addEventListener("cancel", () => resolve(null));
     input.click();
   });
 }

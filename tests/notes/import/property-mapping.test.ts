@@ -79,9 +79,9 @@ describe("buildPropertyCensus", () => {
     expect(census[0].suggested).toMatchObject({ kind: "create", type: "date" });
   });
 
-  it("ignores a key only one or two files use", () => {
+  it("writes a key only one or two files use in the note, so it isn't lost", () => {
     const census = buildPropertyCensus(spread("oddity", ["x", "y"]), []);
-    expect(census[0].suggested).toEqual({ kind: "ignore" });
+    expect(census[0].suggested).toEqual({ kind: "text" });
   });
 
   it("ignores Logseq's own bookkeeping however often it appears", () => {

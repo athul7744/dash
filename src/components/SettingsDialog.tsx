@@ -367,10 +367,10 @@ function DataSection({ onClose, onImportLogseq }: { onClose: () => void; onImpor
             icon={Undo2}
             busy={undoing}
             label={undoing ? "Undoing…" : "Undo last import"}
-            hint={`${lastImport.pageCount} ${lastImport.pageCount === 1 ? "note" : "notes"}${
+            hint={`${lastImport.pageCount} ${lastImport.pageCount === 1 ? "note or day" : "notes and days"}${
               lastImport.importedAt ? `, ${formatRelativeTime(new Date(lastImport.importedAt))}` : ""
-            }. Moves them to the Trash.`}
-            title="Moves them to the Trash, where any can be restored"
+            }. Notes go to the Trash.`}
+            title="Notes go to the Trash, where any can be restored. Journal days lose only what the import added."
             onClick={() => void undoLastImport()}
           />
         ) : null}

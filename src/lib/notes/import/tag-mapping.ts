@@ -11,8 +11,8 @@ import { normalizeTitleKey } from "@/lib/links/tokens";
 
 import { splitPropertyList } from "./page-properties";
 
-/** A value seen in at least this many files is worth a tag of its own. */
-const RECURRENCE_THRESHOLD = 2;
+/** A `#tag` in the text becomes one of Dash's tags once this many notes use it. */
+const HASHTAG_FILES = 2;
 
 export interface TagDecision {
   /** null → don't tag. Otherwise map to an existing tag or create one. */
@@ -98,16 +98,10 @@ export function buildTagCensus(
     .sort((a, b) => b.files - a.files || a.label.localeCompare(b.label));
 }
 
-/**
- * The app's search grammar is `tag:<name>`, which stops at a space — so a tag
- * called "personal development" can't be searched for that way.
- */
-export function tagNameWarning(name: string): { reason: string; suggestion: string } | null {
-  if (!/\s/.test(name.trim())) return null;
-  return {
-    reason: "Spaces can't be used with the tag: search prefix",
-    suggestion: name.trim().replace(/\s+/g, "-").toLowerCase(),
-  };
+/** The name a tag is made under. Dash's `tag:` search stops at a space, so it can't have one. */
+export function tagNameFor(label: string): string {
+  const name = label.trim();
+  return /\s/.test(name) ? name.replace(/\s+/g, "-").toLowerCase() : name;
 }
 
 function suggestDecision({
@@ -125,18 +119,15 @@ function suggestDecision({
   tagByName: Map<string, ExistingTag>;
   valueId: string;
 }): TagDecision {
-  // An inline hashtag is prose, not a deliberate label — left alone unless asked.
-  if (source === "hashtag") return { tag: null, link: false };
+  const existing = tagByName.get(valueId) ?? tagByName.get(normalizeTitleKey(tagNameFor(label)));
+  // Used once in a sentence, a `#tag` is only a word. In a `tags::` line it was meant as one.
+  if (source === "hashtag" && !existing && files < HASHTAG_FILES) return { tag: null, link: false };
 
-  const existing = tagByName.get(valueId);
-  if (existing) return { tag: { existingId: existing.id }, link: false };
-
-  // The value is a page: in Logseq that's a label *and* a link, so do both.
-  if (isPageTitle) return { tag: { createName: label }, link: true };
-
-  if (files >= RECURRENCE_THRESHOLD) return { tag: { createName: label }, link: false };
-
-  return { tag: null, link: false };
+  return {
+    tag: existing ? { existingId: existing.id } : { createName: tagNameFor(label) },
+    // On a `tags::` line the value is also a link, which would go with the line.
+    link: source === "property" && isPageTitle,
+  };
 }
 
 /** The five choices the dialog offers, derived from a decision. */
@@ -146,54 +137,4 @@ export function tagActionKind(decision: TagDecision): TagActionKind {
   if (!decision.tag) return decision.link ? "link" : "ignore";
   if (decision.link) return "both";
   return "existingId" in decision.tag ? "existing" : "create";
-}
-
-/**
- * The name a tag is actually created under.
- *
- * For names the mapping screen never shows — a folder name, when folder tagging
- * is on — so they get the same treatment the screen insists on for every other
- * created tag, rather than quietly producing one `tag:` search can't find.
- */
-export function tagNameFor(label: string): string {
-  return tagNameWarning(label)?.suggestion ?? label.trim();
-}
-
-/** Why a tag can't be created under the name it currently has. */
-export type TagNameProblem =
-  /** Cleared. `ensureTagIdsByName` skips blanks, so it would create nothing. */
-  | "empty"
-  /** Unsearchable: the `tag:<name>` prefix stops at a space. */
-  | "spaces";
-
-/**
- * The problem with a decision's tag name, or null when there is none.
- *
- * The name is editable, so both states are reachable, and both cost something
- * silently: an empty name creates no tag at all and every page carrying the value
- * loses it without a word, and a name with spaces creates a tag that the app's own
- * search can never find. The import step refuses to start while either stands —
- * one keystroke or the suggested name fixes it, which is cheaper than finding out
- * afterwards. Only a *created* name is in question; mapping onto an existing tag
- * or leaving the value out has no name to get wrong.
- */
-export function tagDecisionProblem(decision: TagDecision): TagNameProblem | null {
-  if (decision.tag === null || !("createName" in decision.tag)) return null;
-  const name = decision.tag.createName.trim();
-  if (!name) return "empty";
-  return /\s/.test(name) ? "spaces" : null;
-}
-
-/** Tag names this mapping will create, deduplicated. */
-export function tagNamesToCreate(decisions: Iterable<TagDecision>): string[] {
-  const names = new Map<string, string>();
-  for (const decision of decisions) {
-    if (decision.tag && "createName" in decision.tag) {
-      const name = decision.tag.createName.trim();
-      // First spelling wins: the census lists the commonest one first.
-      const key = normalizeTitleKey(name);
-      if (name && !names.has(key)) names.set(key, name);
-    }
-  }
-  return [...names.values()];
 }

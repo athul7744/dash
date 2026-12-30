@@ -1,26 +1,18 @@
 /**
  * Undoing an import after the fact.
  *
- * The point of an import isn't decided in the dialog — it's decided once you've
- * opened a few of the pages and seen whether they came across intact. So the undo
- * has to outlive the dialog, which rules out holding the page ids in component
- * state.
- *
- * It needs no new storage: every imported page already carries
- * `properties.importedBatch`, so the last import can be found by querying for it.
- * That also means the undo survives a reload, which isn't required but costs
- * nothing.
+ * Whether an import was any good shows once you have opened a few of its notes, so
+ * the undo has to outlive the dialog. It needs no storage of its own: every page an
+ * import wrote carries `properties.importedBatch`.
  */
 
+import type { DbContext } from "@/lib/links/links";
 import { db } from "@/lib/powersync/db";
-import { softDeleteEntity } from "@/lib/shared/trash";
-import { yieldToUI } from "@/lib/shared/utils";
+import { deleteEntityAttachments } from "@/lib/storage/attachments";
+import { SQL_UTC_NOW_EXPRESSION as NOW } from "@/lib/shared/debounced-update";
 
-/** Pages soft-deleted per yield, so undoing a large vault doesn't lock the tab. */
-const UNDO_BATCH = 25;
-
-/** Only live pages — one already in the Trash has nothing left to undo. */
-const BATCH_SELECT = `
+/** The newest import still standing. One already in the Trash has nothing left to undo. */
+export const LAST_IMPORT_BATCH_QUERY = `
   SELECT json_extract(properties, '$.importedBatch') AS batch_id,
          json_extract(properties, '$.importedAt') AS imported_at,
          count(*) AS page_count
@@ -36,9 +28,6 @@ export interface ImportBatchSummary {
   importedAt: string;
   pageCount: number;
 }
-
-/** A reactive query for the most recent import still standing. */
-export const LAST_IMPORT_BATCH_QUERY = BATCH_SELECT;
 
 export interface LastImportBatchRow {
   batch_id: string | null;
@@ -56,23 +45,50 @@ export function toImportBatchSummary(row: LastImportBatchRow | undefined): Impor
 }
 
 /**
- * Move every page from one import to the Trash.
- *
- * A soft delete, so blocks, tags, links and stored images survive and any single
- * page can be restored from `/trash` — undoing an import is reversible in turn.
- * Returns how many pages moved.
+ * Take one import back: its notes go to the Trash, where each can be restored, and
+ * what it added to the journal comes out of it. All in one write: note by note, every
+ * list on screen would be read again hundreds of times.
  */
-export async function undoImportBatch(batchId: string): Promise<number> {
-  const rows = await db.getAll<{ id: string }>(
-    `SELECT id FROM pages
-     WHERE deleted_at IS NULL AND json_extract(properties, '$.importedBatch') = ?`,
-    [batchId],
-  );
+export async function undoImportBatch(batchId: string): Promise<{ notes: number; days: number }> {
+  return db.writeTransaction(async (tx) => {
+    const rows = await tx.getAll<{ id: string; kind: string | null; properties: string | null }>(
+      `SELECT id, json_extract(properties, '$.kind') AS kind, properties FROM pages
+       WHERE deleted_at IS NULL AND json_extract(properties, '$.importedBatch') = ?`,
+      [batchId],
+    );
+    const notes = rows.filter((row) => !row.kind);
+    const days = rows.filter((row) => row.kind);
 
-  for (const [index, row] of rows.entries()) {
-    await softDeleteEntity("note", row.id);
-    if ((index + 1) % UNDO_BATCH === 0) await yieldToUI();
+    const ids = JSON.stringify(notes.map((note) => note.id));
+    await tx.execute(`UPDATE pages SET deleted_at = ${NOW}, updated_at = ${NOW} WHERE id IN (SELECT value FROM json_each(?))`, [ids]);
+    // What was logged against a note goes with it, as in `softDeleteEntity`.
+    await tx.execute(
+      `UPDATE blocks SET deleted_at = ${NOW}, updated_at = ${NOW}
+       WHERE type = 'occurrence' AND deleted_at IS NULL AND json_extract(content, '$.subjectId') IN (SELECT value FROM json_each(?))`,
+      [ids],
+    );
+    for (const day of days) await takeOutOfDay(day.id, JSON.parse(day.properties ?? "{}") as Record<string, unknown>, tx);
+
+    return { notes: notes.length, days: days.length };
+  });
+}
+
+/** Removes an import's lines from a day. A line changed since is the user's now, and stays. */
+async function takeOutOfDay(pageId: string, properties: Record<string, unknown>, tx: DbContext): Promise<void> {
+  const { importedBlocks, importedBlocksAt, importedNew, importedAt: _at, importedFrom: _from, importedBatch: _batch, ...rest } = properties;
+  const imported = new Set(Array.isArray(importedBlocks) ? (importedBlocks as string[]) : []);
+  const writtenAt = Date.parse(String(importedBlocksAt));
+
+  const blocks = await tx.getAll<{ id: string; updated_at: string | null }>("SELECT id, updated_at FROM blocks WHERE page_id = ?", [pageId]);
+  const ours = blocks.filter((block) => imported.has(block.id) && !(Date.parse(block.updated_at ?? "") > writtenAt));
+  for (const { id } of ours) {
+    await deleteEntityAttachments(id, tx);
+    await tx.execute("DELETE FROM edges WHERE source_block_id = ?", [id]);
+    await tx.execute("DELETE FROM blocks WHERE id = ?", [id]);
   }
-
-  return rows.length;
+  if (importedNew === true && ours.length === blocks.length) {
+    await tx.execute("DELETE FROM pages WHERE id = ?", [pageId]);
+  } else {
+    await tx.execute(`UPDATE pages SET properties = ?, updated_at = ${NOW} WHERE id = ?`, [JSON.stringify(rest), pageId]);
+  }
 }

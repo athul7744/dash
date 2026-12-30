@@ -1,48 +1,55 @@
 /**
- * Writing a scanned vault into Notes.
+ * Writing a scanned vault into Dash.
  *
- * Two rules shape everything here.
+ * **Files are written in groups.** Every list on screen is read again after each
+ * write, which made a file at a time several times slower. A group that fails is
+ * written again file by file, so a bad one costs only itself, and is recorded, not
+ * thrown. Nothing slow (reading a file, storing a picture) happens in a write.
  *
- * **One transaction per file, not one per import.** A vault where file 300 is
- * malformed must still land the other 499, so each file commits on its own and a
- * failure is recorded rather than thrown. Nothing that awaits I/O — reading the
- * file, storing an image — happens inside a write lock.
- *
- * **Links resolve in a second pass.** `reconcileEntityRefs` drops a `[[Title]]`
- * whose page doesn't exist yet, so a file linking to one imported later would lose
- * the edge. Once every page is in, every imported block is reconciled again
- * against a title index built once.
+ * **Every note's id is known before the first is written**, so a link to a note that
+ * comes later, or that gets another title, is right from the start. If the import
+ * stops early, links to what never came turn back into text.
  */
 
 import type { JSONContent } from "@tiptap/core";
-import { v4 as uuidv4 } from "uuid";
+import { parseISO } from "date-fns";
+import { v4 as uuidv4, v5 as uuidv5 } from "uuid";
 
-import { buildTitleIndex } from "@/lib/links/links";
-import { BLOCK_NODE_TYPE, DEFAULT_BLOCK_TYPE, stampBlockIds } from "@/lib/notes/editor/block-document";
-import { markdownToBlockNodes } from "@/lib/notes/editor/markdown-paste";
-import { createNotePageFromBlockNodes, reconcileNoteBlockEdges } from "@/lib/notes/notes";
+import { journalPageTitle } from "@/hooks/use-journal";
+import type { DbContext, TitleIndex } from "@/lib/links/links";
+import { ENTITY_REF_NODE_TYPE, normalizeTitleKey } from "@/lib/links/tokens";
+import { DATE_TOKEN_NODE_TYPE } from "@/lib/notes/date-tokens";
+import { diffBlocks } from "@/lib/notes/editor/block-diff";
+import { decomposeDoc, stampBlockIds } from "@/lib/notes/editor/block-document";
+import { reconcileNoteBlockEdges } from "@/lib/notes/notes";
+import { systemPageId } from "@/lib/notes/system-pages";
 import { db } from "@/lib/powersync/db";
-import {
-  discardStoredBytes,
-  insertAttachmentRow,
-  storeFileBytes,
-  type StoredBytes,
-} from "@/lib/storage/attachments";
-import { fetchRemoteImage, imageFileNameFromUrl } from "@/lib/storage/remote-image";
-import { yieldToUI } from "@/lib/shared/utils";
+import { getCurrentUserId } from "@/lib/shared/auth";
+import { logger } from "@/lib/shared/logger";
 import type { JsonValue } from "@/lib/shared/types";
+import { getNextRank } from "@/lib/shared/ranked-order";
+import { yieldToUI } from "@/lib/shared/utils";
+import { discardStoredBytes, insertAttachmentRow, storeFileBytes, type AttachTarget, type StoredBytes } from "@/lib/storage/attachments";
+import { fetchRemoteImage, imageFileNameFromUrl } from "@/lib/storage/remote-image";
+import { setEntityTags } from "@/lib/tags/entity-tags";
 
 import { collectImageNodes, imageSrcOf, isExternalRef, resolveAssetRef, type AssetIndex } from "./asset-index";
-import { normalizeLogseqMarkdown } from "./logseq-normalize";
-import { bannerAlignPercent, propertyKeyId, splitPropertyList } from "./page-properties";
+import { logseqToBlockNodes } from "./logseq-blocks";
+import { normalizeLogseqMarkdown, readLogseqLine, type VaultLinks } from "./logseq-normalize";
+import { bannerAlignPercent, builtinFieldFor, isInternalKey, propertyKeyId, splitPropertyList } from "./page-properties";
 import { propertyValueFor, type PropertyAction } from "./property-mapping";
-import { normalizeTitleKey } from "@/lib/links/tokens";
+import type { ScannedFile, VaultScan } from "./scan-import";
 import { tagNameFor, type TagDecision } from "./tag-mapping";
-import type { ScannedFile } from "./scan-import";
-import { createTitleAllocator } from "./title-allocator";
+import { planTitles, titleFromVaultPath } from "./title-allocator";
 
-/** Blocks re-reconciled per query when resolving links at the end. */
-const RECONCILE_BATCH = 100;
+/** Never change it: the ids of imported notes are made from it. */
+const NOTE_ID_NAMESPACE = "5f0c6f3e-6a0b-4a53-9d2e-2b8f4f1c7a90";
+/** Files per write. */
+const WRITE_GROUP = 20;
+/** Pages looked through per query when links have to turn back into text. */
+const UNLINK_BATCH = 100;
+/** A `[[title]]` still standing has no note, so there is nothing to look up. */
+const NO_TITLES: TitleIndex = new Map();
 
 export interface ImportMapping {
   /** Property key id → what to do with it. */
@@ -55,13 +62,7 @@ export interface ImportMapping {
   tagIds: Map<string, string>;
   /** Also tag each page with the folder it came from. */
   tagFolders: boolean;
-  /**
-   * Fetch images that live at a URL and store them too.
-   *
-   * Without this they stay hotlinked and are only pulled in when the page is next
-   * opened (the editor's adopt pass), which for a whole vault means visiting every
-   * page. Off, the import is faster and offline-safe.
-   */
+  /** Keep a copy of pictures at a web address. Off, they need the network each time they are seen. */
   downloadRemoteImages: boolean;
 }
 
@@ -71,143 +72,325 @@ export interface ImportFailure {
 }
 
 export interface ImportResult {
+  /** The notes made. */
   pageIds: string[];
+  /** How many days of the journal got something. */
+  days: number;
+  /** Pictures stored. */
+  images: number;
+  /** Pictures named in what came in that couldn't be stored. */
+  missingImages: number;
   failures: ImportFailure[];
-  /** Identifies this run on every page it created, so it can be undone later. */
+  /** Files not reached, when it was stopped. */
+  left: number;
+  /** Identifies this run on every page it wrote to, so it can be undone later. */
   batchId: string;
 }
 
-export interface RunImportOptions {
-  /** Every existing page title, so allocated titles can't collide. */
-  existingTitles: readonly string[];
-  onProgress?: (done: number, total: number) => void;
+export interface ExistingPage {
+  id: string;
+  /** Empty for one a new note can share its title with: a journal day, or one in the Trash. */
+  title: string;
+  /** The vault file it came from, when an import made it. */
+  importedFrom?: string;
 }
 
-/** Identifies one import run across every page it creates. */
-export interface ImportBatch {
+export interface RunImportOptions {
+  /** Every page there is: a new title can't be one of theirs, and a link can lead to them. */
+  existingPages: readonly ExistingPage[];
+  onProgress?: (done: number, total: number) => void;
+  /** Stops after the file being written. What is in stays. */
+  signal?: AbortSignal;
+}
+
+/** Identifies one import run across every page it writes to. */
+interface ImportBatch {
   id: string;
   at: string;
 }
 
 export async function runMarkdownImport(
   files: readonly ScannedFile[],
-  assets: AssetIndex,
+  { assets, blocks, dayFormat }: Pick<VaultScan, "assets" | "blocks" | "dayFormat">,
   mapping: ImportMapping,
   options: RunImportOptions,
 ): Promise<ImportResult> {
-  const allocator = createTitleAllocator(options.existingTitles);
-  const pageIds: string[] = [];
-  const failures: ImportFailure[] = [];
-  // Stamped on every page in the run. Per-file timestamps would differ by
-  // milliseconds, which is no use for finding "the last import" afterwards.
   const batch: ImportBatch = { id: uuidv4(), at: new Date().toISOString() };
+  const result: ImportResult = { pageIds: [], days: 0, images: 0, missingImages: 0, failures: [], left: 0, batchId: batch.id };
 
-  for (const [index, entry] of files.entries()) {
-    try {
-      pageIds.push(await importOneFile(entry, assets, mapping, allocator.allocate.bind(allocator), batch));
-    } catch (error) {
-      failures.push({ path: entry.path, message: error instanceof Error ? error.message : "failed" });
+  const notes = files.filter((file) => !file.day);
+  const titles = planTitles(mapping.properties.get("title")?.kind === "builtin" ? notes : notes.map((file) => ({ ...file, properties: [] })), options.existingPages.map((page) => page.title));
+  // An id made from the file's own path: if the system ends the app halfway, links to the notes
+  // that hadn't come yet work once the rest is imported. A second copy needs another id.
+  const taken = new Set(options.existingPages.map((page) => page.id));
+  const userId = await getCurrentUserId();
+  const ids = new Map(
+    notes.map((file) => {
+      const id = uuidv5(`${userId}|${file.path}`, NOTE_ID_NAMESPACE);
+      return [file.path, taken.has(id) ? uuidv4() : id];
+    }),
+  );
+  const idByTitle = indexTitles(notes, titles, ids, options.existingPages);
+
+  const written: string[] = [];
+  let group: PreparedFile[] = [];
+  const flush = async () => {
+    const files = group;
+    group = [];
+    const { landed, failures } = await writeGroup(files, batch);
+    for (const file of landed) {
+      written.push(file.pageId);
+      result.images += file.stored.length;
+      result.missingImages += file.missing;
     }
+    result.pageIds.push(...landed.flatMap((file) => (file.entry.day ? [] : [file.pageId])));
+    result.failures.push(...failures);
+  };
+
+  // Notes first: if it stops early, the links from the days still lead somewhere.
+  for (const [index, entry] of [...notes, ...files.filter((file) => file.day)].entries()) {
+    if (options.signal?.aborted) {
+      result.left = files.length - index;
+      break;
+    }
+    try {
+      const plan = titles.get(entry.path);
+      const links: VaultLinks = {
+        pageId: (title) => idByTitle.get(normalizeTitleKey(title)),
+        block: (id) => blocks.get(id),
+        dayFormat,
+        page: entry.day ?? plan?.renamedFrom ?? plan?.title ?? entry.title,
+      };
+      const pageId = entry.day ? systemPageId(userId, "journal", entry.day) : ids.get(entry.path)!;
+      group.push(await prepareFile(entry, pageId, plan?.title ?? entry.title, links, assets, mapping, batch));
+    } catch (error) {
+      result.failures.push(failureOf(entry, error));
+    }
+    if (group.length >= WRITE_GROUP) await flush();
     options.onProgress?.(index + 1, files.length);
     await yieldToUI();
   }
+  await flush();
+  result.days = new Set(written).size - result.pageIds.length;
 
-  if (pageIds.length > 0) await resolveImportedLinks(pageIds);
+  const landed = new Set(result.pageIds);
+  const lost = new Set([...ids.values()].filter((id) => !landed.has(id)));
+  if (lost.size > 0) await unlinkLost(written, lost);
 
-  return { pageIds, failures, batchId: batch.id };
+  return result;
 }
 
-async function importOneFile(
+/** Every name a `[[link]]` can use → the note it means. Later entries win: a page's own title over another's alias. */
+function indexTitles(
+  notes: readonly ScannedFile[],
+  titles: ReturnType<typeof planTitles>,
+  ids: ReadonlyMap<string, string>,
+  existing: readonly ExistingPage[],
+): Map<string, string> {
+  const index = new Map<string, string>();
+  const add = (title: string | undefined, id: string) => {
+    const key = normalizeTitleKey(title ?? "");
+    if (key) index.set(key, id);
+  };
+  for (const page of existing) add(page.title, page.id);
+  // A note that had to be renamed on import is still what the vault calls it.
+  for (const page of existing) if (page.importedFrom) add(titleFromVaultPath(page.importedFrom), page.id);
+  for (const file of notes) {
+    for (const { key, value } of file.properties) {
+      if (/^alias(?:es)?$/i.test(key)) for (const alias of splitPropertyList(value)) add(alias, ids.get(file.path)!);
+    }
+  }
+  for (const file of notes) add(file.title, ids.get(file.path)!);
+  for (const file of notes) add(titles.get(file.path)?.renamedFrom ?? titles.get(file.path)?.title, ids.get(file.path)!);
+  return index;
+}
+
+const failureOf = (entry: ScannedFile, error: unknown): ImportFailure => {
+  logger.error(`Importing ${entry.path} failed:`, error);
+  return { path: entry.path, message: error instanceof Error ? error.message : "failed" };
+};
+
+/** A file read, translated and with its pictures stored: all that is left is to write it. */
+interface PreparedFile {
+  entry: ScannedFile;
+  pageId: string;
+  title: string;
+  fields: PageFields;
+  blockNodes: JSONContent[];
+  stored: StoredBytes[];
+  /** Pictures that couldn't be stored. */
+  missing: number;
+}
+
+async function prepareFile(
   entry: ScannedFile,
+  pageId: string,
+  title: string,
+  links: VaultLinks,
   assets: AssetIndex,
   mapping: ImportMapping,
-  allocate: (base: string) => string,
   batch: ImportBatch,
-): Promise<string> {
-  const normalized = normalizeLogseqMarkdown(await entry.file.text());
+): Promise<PreparedFile> {
+  const normalized = normalizeLogseqMarkdown(await entry.file.text(), links);
   const fields = resolvePageFields(entry, normalized.properties, mapping, batch);
 
-  const pageId = uuidv4();
-  const title = allocate(fields.title || entry.title);
+  // Properties stay where they stood, above everything else. Tags that are links go last: a card shows a note's first line.
+  const write = (line: string) => readLogseqLine(line, links);
+  const tagLinks = write(fields.links.map((label) => `[[${label}]]`).join(" "));
 
-  // Ids first: an image's file is stored against the block that owns it, so the
-  // block needs its id before anything is written.
-  const blockNodes = stampBlockIds([
-    ...(fields.links.length > 0 ? [linkBlock(fields.links)] : []),
-    ...markdownToBlockNodes(normalized.body),
-  ]);
+  // Ids first: a picture's file is stored against the block that owns it.
+  const blockNodes = stampBlockIds(logseqToBlockNodes([...fields.lines.map(write), normalized.body, tagLinks].filter(Boolean).join("\n\n")));
 
   const stored: StoredBytes[] = [];
-  let written: string;
+  const missing = await storeImages(blockNodes, entry.path, assets, stored, mapping.downloadRemoteImages);
+  if (fields.banner) {
+    const banner = await storeImage(fields.banner, { pageId }, entry.path, assets, mapping.downloadRemoteImages);
+    // A banner the vault no longer holds leaves the page without one.
+    if (banner) {
+      stored.push(banner);
+      fields.properties.banner = banner.id;
+      if (fields.bannerAlign !== undefined) fields.properties.bannerAlign = fields.bannerAlign;
+    }
+  }
+  return { entry, pageId, title, fields, blockNodes, stored, missing };
+}
+
+async function writeGroup(files: readonly PreparedFile[], batch: ImportBatch): Promise<{ landed: PreparedFile[]; failures: ImportFailure[] }> {
+  if (files.length === 0) return { landed: [], failures: [] };
   try {
-    await storeImageBytes(blockNodes, entry.path, assets, stored, mapping.downloadRemoteImages);
-
-    if (fields.banner) {
-      const banner = await storeBannerBytes(
-        fields.banner,
-        entry.path,
-        assets,
-        pageId,
-        mapping.downloadRemoteImages,
-      );
-      // A banner the vault referenced but doesn't hold leaves the page without
-      // one, rather than pointing at a file that was never stored.
-      if (banner) {
-        stored.push(banner);
-        fields.properties.banner = banner.id;
-        if (fields.bannerAlign !== undefined) fields.properties.bannerAlign = fields.bannerAlign;
-      }
-    }
-
-    written = await createNotePageFromBlockNodes({
-      id: pageId,
-      title,
-      blockNodes,
-      properties: fields.properties,
-      tagIds: fields.tagIds,
-      createdAt: fields.createdAt,
-      updatedAt: fields.updatedAt,
-      // Every imported block is reconciled again at the end against one shared
-      // title index. Doing it here as well would scan the whole `pages` table per
-      // block, inside the write lock, to produce edges the second pass replaces.
-      deferEdges: true,
+    const userId = await getCurrentUserId();
+    await db.writeTransaction(async (tx) => {
+      for (const file of files) await writeFile(file, userId, batch, tx);
     });
+    return { landed: [...files], failures: [] };
   } catch (error) {
-    // Bytes nothing will ever reference. They're inert without a row — no Storage
-    // object exists yet — so dropping them is the whole cleanup.
-    await Promise.all(stored.map((bytes) => discardStoredBytes(bytes).catch(() => {})));
-    throw error;
-  }
-
-  // Rows last, once their page and blocks exist: the upload queue keeps that
-  // order, so no `attachments` row reaches the server ahead of the row it points
-  // at, which the server refuses and the connector drops. Past the commit the
-  // page has landed, so a row that won't write costs its image, not the file.
-  for (const bytes of stored) {
-    try {
-      await insertAttachmentRow(bytes);
-    } catch {
-      await discardStoredBytes(bytes).catch(() => {});
+    if (files.length === 1) {
+      // Bytes nothing will ever refer to.
+      await Promise.all(files[0].stored.map((bytes) => discardStoredBytes(bytes).catch(() => {})));
+      return { landed: [], failures: [failureOf(files[0].entry, error)] };
     }
+    const landed: PreparedFile[] = [];
+    const failures: ImportFailure[] = [];
+    for (const file of files) {
+      const alone = await writeGroup([file], batch);
+      landed.push(...alone.landed);
+      failures.push(...alone.failures);
+    }
+    return { landed, failures };
+  }
+}
+
+/**
+ * A page, its blocks and all that hangs on them, in the order they upload: the
+ * server refuses a row whose owner it doesn't have yet.
+ *
+ * A journal file goes into its day, under anything already written there. The page
+ * remembers which lines came from the import, so an undo takes out only those.
+ */
+async function writeFile({ entry, pageId, title, fields, blockNodes, stored }: PreparedFile, userId: string, batch: ImportBatch, tx: DbContext): Promise<void> {
+  const now = new Date().toISOString();
+  const { writes } = diffBlocks(decomposeDoc({ type: "doc", content: blockNodes }), new Map());
+  const rows = writes.flatMap((write) => (write.op === "insert" ? [write.row] : []));
+
+  let properties = fields.properties;
+  let exists = false;
+  if (entry.day) {
+    const [page] = await tx.getAll<{ properties: string | null }>("SELECT properties FROM pages WHERE id = ?", [pageId]);
+    const before = JSON.parse(page?.properties ?? "{}") as Record<string, JsonValue>;
+    // The same day can come from two files, `2026_12_30.md` and `2026-12-30.md`.
+    const again = before.importedBatch === batch.id;
+    exists = Boolean(page);
+    properties = {
+      ...before,
+      kind: "journal",
+      key: entry.day,
+      importedFrom: entry.path,
+      importedAt: batch.at,
+      importedBatch: batch.id,
+      importedBlocks: [...(again ? (before.importedBlocks as string[]) : []), ...rows.map((row) => row.blockId)],
+      importedBlocksAt: now,
+      importedNew: again ? before.importedNew : !page,
+    };
   }
 
-  return written;
+  if (exists) {
+    await tx.execute("UPDATE pages SET properties = ?, updated_at = ? WHERE id = ?", [JSON.stringify(properties), now, pageId]);
+  } else {
+    await tx.execute("INSERT INTO pages (id, user_id, title, properties, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)", [
+      pageId,
+      userId,
+      entry.day ? journalPageTitle(parseISO(entry.day)) : title,
+      JSON.stringify(properties),
+      fields.createdAt ?? (entry.day ? now : new Date(Math.min(entry.file.lastModified || Infinity, Date.now())).toISOString()),
+      now,
+    ]);
+  }
+
+  const roots = exists ? await tx.getAll<{ sort_rank: string | null }>("SELECT sort_rank FROM blocks WHERE page_id = ? AND parent_block_id IS NULL", [pageId]) : [];
+  let rank = roots.length > 0 ? getNextRank(roots.map((root) => root.sort_rank)) : null;
+  const blocks = rows.map(({ blockId, parentId, type, content, sortRank }) => {
+    if (!rank || parentId !== null) return { blockId, parentId, type, content, sortRank };
+    const mine = rank;
+    rank = getNextRank([mine]);
+    return { blockId, parentId, type, content, sortRank: mine };
+  });
+  // In one statement: each one is a trip to the database's worker, and a long note has hundreds.
+  await tx.execute(
+    `INSERT INTO blocks (id, user_id, page_id, parent_block_id, type, content, sort_rank, updated_at)
+     SELECT json_extract(value, '$.blockId'), ?, ?, json_extract(value, '$.parentId'), json_extract(value, '$.type'),
+            json_extract(value, '$.content'), json_extract(value, '$.sortRank'), ?
+     FROM json_each(?)`,
+    [userId, pageId, now, JSON.stringify(blocks)],
+  );
+  for (const { blockId, content } of blocks) {
+    if (!content.includes(ENTITY_REF_NODE_TYPE) && !content.includes(DATE_TOKEN_NODE_TYPE)) continue;
+    await reconcileNoteBlockEdges(blockId, JSON.parse(content) as JsonValue, tx, NO_TITLES);
+  }
+
+  if (fields.tagIds.length > 0) await setEntityTags(pageId, "note", fields.tagIds, tx);
+  for (const bytes of stored) await insertAttachmentRow(bytes, tx);
+}
+
+/** Links to notes that never came say their name again, as a link to no note does. */
+async function unlinkLost(pageIds: readonly string[], lost: ReadonlySet<string>): Promise<void> {
+  for (let offset = 0; offset < pageIds.length; offset += UNLINK_BATCH) {
+    const some = pageIds.slice(offset, offset + UNLINK_BATCH);
+    await db.writeTransaction(async (tx) => {
+      const blocks = await tx.getAll<{ id: string; content: string }>(
+        `SELECT id, content FROM blocks WHERE page_id IN (${some.map(() => "?").join(", ")}) AND content LIKE '%${ENTITY_REF_NODE_TYPE}%'`,
+        some,
+      );
+      for (const { id, content } of blocks) {
+        const node = unlinkNode(JSON.parse(content) as JSONContent, lost);
+        const next = JSON.stringify(node);
+        if (next === content) continue;
+        await tx.execute("UPDATE blocks SET content = ? WHERE id = ?", [next, id]);
+        await reconcileNoteBlockEdges(id, node as JsonValue, tx, NO_TITLES);
+      }
+    });
+    await yieldToUI();
+  }
+}
+
+function unlinkNode(node: JSONContent, lost: ReadonlySet<string>): JSONContent {
+  if (node.type === ENTITY_REF_NODE_TYPE && lost.has(String(node.attrs?.id))) return { type: "text", text: `[[${node.attrs?.label}]]` };
+  return node.content ? { ...node, content: node.content.map((child) => unlinkNode(child, lost)) } : node;
 }
 
 // --- Properties → page fields ------------------------------------------------
 
 interface PageFields {
-  title: string;
   properties: Record<string, JsonValue>;
   tagIds: string[];
-  /** Values the mapping asked to render as `[[links]]`. */
+  /** Tags that are also links to their page. */
   links: string[];
+  /** Properties written in the note, as `**key:** value`. */
+  lines: string[];
   /** The raw `banner::` reference, resolved to a file once the page id exists. */
   banner: string | null;
   /** `banner-align::` as a vertical percent, when the vault set one. */
   bannerAlign?: number;
   createdAt?: string;
-  updatedAt?: string;
 }
 
 function resolvePageFields(
@@ -220,13 +403,13 @@ function resolvePageFields(
   const leftovers: Record<string, JsonValue> = {};
   const tagIds = new Set<string>();
   const links: string[] = [];
-  const fields: PageFields = {
-    title: "",
-    properties: {},
-    tagIds: [],
-    links,
-    banner: null,
-  };
+  const fields: PageFields = { properties: {}, tagIds: [], links, lines: [], banner: null };
+
+  // A day has no properties of its own, so what its file says is written out.
+  if (entry.day) {
+    fields.lines = properties.filter(({ key, value }) => value && !isInternalKey(key) && builtinFieldFor(key) !== "created").map(lineFor);
+    return fields;
+  }
 
   const applyTagValue = (label: string) => {
     const decision = mapping.tags.get(normalizeTitleKey(label));
@@ -236,7 +419,8 @@ function resolvePageFields(
       const id = mapping.tagIds.get(decision.tag.createName.trim().toLowerCase());
       if (id) tagIds.add(id);
     }
-    if (decision.link) links.push(label);
+    // `tags:: [[Travel]]` and `#travel` on one page are one link.
+    if (decision.link && !links.some((link) => normalizeTitleKey(link) === normalizeTitleKey(label))) links.push(label);
   };
 
   for (const { key, value } of properties) {
@@ -247,11 +431,15 @@ function resolvePageFields(
       leftovers[key] = value;
       continue;
     }
+    if (action.kind === "text") {
+      if (value) fields.lines.push(lineFor({ key, value }));
+      continue;
+    }
 
     if (action.kind === "builtin") {
       switch (action.field) {
         case "title":
-          fields.title = value.trim();
+          // Settled for all files at once, before the first was written.
           break;
         case "tags":
           for (const label of splitPropertyList(value)) applyTagValue(label);
@@ -264,9 +452,6 @@ function resolvePageFields(
           break;
         case "created":
           fields.createdAt = isoOrUndefined(value);
-          break;
-        case "updated":
-          fields.updatedAt = isoOrUndefined(value);
           break;
         case "banner":
           fields.banner = value.trim();
@@ -312,134 +497,64 @@ function resolvePageFields(
   return fields;
 }
 
+const lineFor = ({ key, value }: { key: string; value: string }) => `**${key}:** ${value}`;
+
 function isoOrUndefined(value: string): string | undefined {
+  // Logseq writes `created-at::` in milliseconds.
+  if (/^\d{12,13}$/.test(value.trim())) return new Date(Number(value)).toISOString();
   const parsed = Date.parse(value.replace(/[[\]]/g, "").replace(/(\d{1,2})(st|nd|rd|th)\b/gi, "$1"));
   return Number.isNaN(parsed) ? undefined : new Date(parsed).toISOString();
 }
 
 /** `pages/Books/Sapiens.md` → `Books`; nothing for a page at the vault root. */
-function folderNameOf(path: string): string | null {
+export function folderNameOf(path: string): string | null {
   const segments = path.split("/").slice(0, -1);
   const last = segments[segments.length - 1];
-  return last && last.toLowerCase() !== "pages" ? last : null;
+  return last && !/^(?:pages|journals)$/i.test(last) ? last : null;
 }
 
-/**
- * One block holding the `[[links]]` a tag mapping asked for — roughly where the
- * property line sat in Logseq, and enough to make the edges real.
- */
-function linkBlock(labels: readonly string[]): JSONContent {
-  const text = labels.map((label) => `[[${label}]]`).join(" ");
-  return {
-    type: BLOCK_NODE_TYPE,
-    attrs: { blockId: null, blockType: DEFAULT_BLOCK_TYPE },
-    content: [{ type: "paragraph", content: [{ type: "text", text }] }],
-  };
-}
-
-// --- Images ------------------------------------------------------------------
+// --- Pictures ----------------------------------------------------------------
 
 /**
- * Cache each image's bytes against the block that owns it, and point the node at
- * the id it will have. The rows follow once the blocks are written.
+ * Stores each picture against the block that owns it and points the node at its id.
+ * Returns how many the vault names but doesn't hold: those say so in the note.
  *
- * Two sources, both worth taking: a file from the picked folder, and — when
- * `downloadRemote` is on — an image that lives at a URL, fetched through the
- * server proxy. A vault's images are often mostly remote, and left hotlinked they
- * need the network on every read and die when the source moves; they'd otherwise
- * only be pulled in page by page as each is opened.
- *
- * Anything that can't be resolved or fetched keeps its `src`, which still renders
- * and leaves the editor's adopt pass free to try again later. A downloaded image
- * keeps its `src` too, so the original URL survives in a markdown export.
+ * One that couldn't be downloaded keeps its address, which the editor tries again
+ * when the note is opened.
  */
-async function storeImageBytes(
-  blockNodes: readonly JSONContent[],
-  fromPath: string,
-  assets: AssetIndex,
-  stored: StoredBytes[],
-  downloadRemote: boolean,
-): Promise<void> {
+async function storeImages(blockNodes: readonly JSONContent[], fromPath: string, assets: AssetIndex, stored: StoredBytes[], downloadRemote: boolean): Promise<number> {
+  let missing = 0;
   for (const { node, blockId } of collectImageNodes(blockNodes)) {
     const src = imageSrcOf(node);
     if (!src || !blockId || node.attrs?.attachmentId) continue;
-
-    if (isExternalRef(src)) {
-      if (!downloadRemote || !/^https?:\/\//i.test(src)) continue;
-      const blob = await fetchRemoteImage(src);
-      if (!blob) continue;
-      const attachment = await storeFileBytes(blob, { blockId }, {
-        fileName: imageFileNameFromUrl(src),
-        mimeType: blob.type,
-      });
-      stored.push(attachment);
-      node.attrs = { ...node.attrs, attachmentId: attachment.id };
-      continue;
+    const image = await storeImage(src, { blockId }, fromPath, assets, downloadRemote);
+    if (image) {
+      stored.push(image);
+      // A web address stays, so an export still says where it came from. A path means nothing here.
+      node.attrs = { ...node.attrs, attachmentId: image.id, src: isExternalRef(src) ? src : null };
+    } else if (!isExternalRef(src)) {
+      missing += 1;
+      const name = String(node.attrs?.alt || src.split("/").pop());
+      node.type = "paragraph";
+      delete node.attrs;
+      node.content = [{ type: "text", text: `Missing picture: ${name}` }];
     }
-
-    const file = resolveAssetRef(src, fromPath, assets);
-    if (!file) continue;
-    const attachment = await storeFileBytes(file, { blockId }, { fileName: file.name, mimeType: file.type });
-    stored.push(attachment);
-    // A local path is meaningless once imported, so it goes.
-    node.attrs = { ...node.attrs, attachmentId: attachment.id, src: null };
   }
+  return missing;
 }
 
-/**
- * A `banner::` image becomes the page's banner — a page-owned attachment whose id
- * the page records in `properties.banner`.
- *
- * Returns the cached bytes, or null when the reference resolves to nothing: a
- * vault can name an asset it no longer holds, and a remote banner needs the same
- * proxy an inline image does.
- */
-async function storeBannerBytes(
-  ref: string,
-  fromPath: string,
-  assets: AssetIndex,
-  pageId: string,
-  downloadRemote: boolean,
-): Promise<StoredBytes | null> {
-  if (isExternalRef(ref)) {
-    if (!downloadRemote || !/^https?:\/\//i.test(ref)) return null;
-    const blob = await fetchRemoteImage(ref);
-    if (!blob) return null;
-    return storeFileBytes(blob, { pageId }, { fileName: imageFileNameFromUrl(ref), mimeType: blob.type });
-  }
-
-  const file = resolveAssetRef(ref, fromPath, assets);
-  if (!file) return null;
-  return storeFileBytes(file, { pageId }, { fileName: file.name, mimeType: file.type });
-}
-
-// --- Pass two: resolve links now that every page exists ----------------------
-
-/**
- * Re-reconcile every imported block against a title index built once.
- *
- * `reconcileEntityRefs` reads all page titles per call, so doing this without the
- * shared index would scan the table once per block.
- */
-async function resolveImportedLinks(pageIds: readonly string[]): Promise<void> {
-  const titleIndex = await buildTitleIndex();
-
-  for (let offset = 0; offset < pageIds.length; offset += RECONCILE_BATCH) {
-    const batch = pageIds.slice(offset, offset + RECONCILE_BATCH);
-    const placeholders = batch.map(() => "?").join(", ");
-    const blocks = await db.getAll<{ id: string; content: string | null }>(
-      `SELECT id, content FROM blocks WHERE page_id IN (${placeholders})`,
-      batch,
-    );
-
-    for (const block of blocks) {
-      if (!block.content) continue;
-      try {
-        await reconcileNoteBlockEdges(block.id, JSON.parse(block.content) as JsonValue, undefined, titleIndex);
-      } catch {
-        // A link that won't resolve isn't worth failing an import over.
-      }
+/** Null when the picture isn't in the vault, won't download, or is of a kind or size Dash can't keep. */
+async function storeImage(ref: string, target: AttachTarget, fromPath: string, assets: AssetIndex, downloadRemote: boolean): Promise<StoredBytes | null> {
+  try {
+    if (isExternalRef(ref)) {
+      if (!downloadRemote || !/^https?:\/\//i.test(ref)) return null;
+      const blob = await fetchRemoteImage(ref);
+      return blob ? await storeFileBytes(blob, target, { fileName: imageFileNameFromUrl(ref), mimeType: blob.type }) : null;
     }
-    await yieldToUI();
+    const file = resolveAssetRef(ref, fromPath, assets);
+    return file ? await storeFileBytes(file, target, { fileName: file.name, mimeType: file.type }) : null;
+  } catch (error) {
+    logger.warn(`Couldn't store ${ref}:`, error);
+    return null;
   }
 }

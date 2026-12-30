@@ -34,14 +34,11 @@ describe("scanVaultFiles", () => {
     expect(file.selected).toBe(true);
   });
 
-  it("leaves a journal unticked but keeps it listed", async () => {
-    // Out of scope by default, still tickable — the file list shouldn't lie about
-    // what the folder contains.
-    const result = await scan([vaultFile("journals/2022_12_28.md", "- Was a fun day")]);
+  it("knows a journal file by its day, however the name writes it", async () => {
+    const result = await scan([vaultFile("journals/2022_12_28.md", "- Was a fun day"), vaultFile("journals/2022-12-29.md", "- So was this"), vaultFile("journals/2022_13_40.md", "- No such day")]);
 
-    expect(result.files[0].status).toBe("journal");
-    expect(result.files[0].title).toBe("2022-12-28");
-    expect(result.files[0].selected).toBe(false);
+    expect(Object.fromEntries(result.files.map((file) => [file.title, file.day]))).toEqual({ "2022-12-28": "2022-12-28", "2022-12-29": "2022-12-29", "2022_13_40": null });
+    expect(result.files.every((file) => file.selected)).toBe(true);
   });
 
   it("marks a file whose path was imported before", async () => {
@@ -63,21 +60,33 @@ describe("scanVaultFiles", () => {
 
     expect(file?.localImages).toBe(1);
     expect(file?.remoteImages).toBe(1);
+    expect(file?.missingImages).toBe(1);
   });
 
-  it("skips a non-markdown file but indexes it as an asset", async () => {
+  it("keeps a picture for its notes without listing it as one", async () => {
     const png = vaultFile("assets/photo.png", "binary", "image/png");
     const result = await scan([png, vaultFile("pages/A.md", "- ![](../assets/photo.png)")]);
 
-    const asset = result.files.find((file) => file.path === "assets/photo.png");
-    expect(asset?.status).toBe("notMarkdown");
-    expect(asset?.selected).toBe(false);
-    // Still resolvable, which is the whole point of picking a folder.
+    expect(result.files.map((file) => file.path)).toEqual(["pages/A.md"]);
     expect(result.assets.byPath.has("assets/photo.png")).toBe(true);
   });
 
+  it("leaves out Logseq's old copies, and says a file is Org", async () => {
+    const result = await scan([vaultFile("logseq/bak/pages/A/1.md", "- old"), vaultFile("logseq/.recycle/B.md", "- gone"), vaultFile("pages/Old.org", "* x"), vaultFile("pages/A.md", "- a")]);
+    expect(result.files.map((file) => [file.path, file.status])).toEqual([
+      ["pages/A.md", "ready"],
+      ["pages/Old.org", "org"],
+    ]);
+  });
+
+  it("counts a link to a line that isn't in the vault, whichever file comes first", async () => {
+    const id = (n: number) => `664f1a2b-0000-4000-8000-00000000000${n}`;
+    const result = await scan([vaultFile("pages/A.md", `- ((${id(1)})) and ((${id(2)}))`), vaultFile("pages/B.md", `- here\n  id:: ${id(1)}`)]);
+    expect(result.files[0].notes).toEqual([{ kind: "blockRef", count: 1 }]);
+  });
+
   it("marks a page with nothing in it", async () => {
-    expect((await scan([vaultFile("pages/Blank.md", "\n\n")])).files[0].status).toBe("empty");
+    for (const text of ["\n\n", "-", "- \n- "]) expect((await scan([vaultFile("pages/Blank.md", text)])).files[0].status).toBe("empty");
   });
 
   it("keeps a properties-only page, which is a real Logseq shape", async () => {
@@ -92,7 +101,6 @@ describe("scanVaultFiles", () => {
     const result = await scan([broken]);
 
     expect(result.files[0].status).toBe("failed");
-    expect(result.files[0].detail).toBe("unreadable");
   });
 
   it("carries the notes that need a second look", async () => {
@@ -100,10 +108,9 @@ describe("scanVaultFiles", () => {
 
     expect(result.files[0].status).toBe("ready");
     expect(result.files[0].notes).toEqual([{ kind: "query", count: 1 }]);
-    expect(result.files[0].embedsLinked).toBe(1);
   });
 
-  it("reports progress once per file and sorts by path", async () => {
+  it("reports progress and sorts by path", async () => {
     const seen: Array<[number, number]> = [];
     const result = await scanVaultFiles(
       [vaultFile("pages/B.md", "- b"), vaultFile("pages/A.md", "- a")],
@@ -111,10 +118,7 @@ describe("scanVaultFiles", () => {
       (done, total) => seen.push([done, total]),
     );
 
-    expect(seen).toEqual([
-      [1, 2],
-      [2, 2],
-    ]);
+    expect(seen.at(-1)).toEqual([2, 2]);
     expect(result.files.map((file) => file.path)).toEqual(["pages/A.md", "pages/B.md"]);
   });
 

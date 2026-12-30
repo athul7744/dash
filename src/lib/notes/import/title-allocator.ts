@@ -11,6 +11,8 @@
 import { normalizeNotePageTitle } from "@/lib/notes/notes-content";
 import { normalizeTitleKey } from "@/lib/links/tokens";
 
+import { titleFromProperties } from "./page-properties";
+
 /**
  * A vault filename → the page title it means.
  *
@@ -78,4 +80,25 @@ export function createTitleAllocator(existingTitles: Iterable<string>): TitleAll
 
 function randomSuffix(): string {
   return Math.random().toString(16).slice(2, 8);
+}
+
+export interface PlannedTitle {
+  title: string;
+  /** The name it asked for, when it couldn't have it. */
+  renamedFrom?: string;
+}
+
+/** The title each note will get, in the order they are written. */
+export function planTitles(
+  files: ReadonlyArray<{ path: string; title: string; properties: ReadonlyArray<{ key: string; value: string }> }>,
+  existingTitles: Iterable<string>,
+): Map<string, PlannedTitle> {
+  const allocator = createTitleAllocator(existingTitles);
+  return new Map(
+    files.map((file) => {
+      const wanted = normalizeNotePageTitle(titleFromProperties(file.properties) || file.title) || "Untitled";
+      const title = allocator.allocate(wanted);
+      return [file.path, title === wanted ? { title } : { title, renamedFrom: wanted }];
+    }),
+  );
 }

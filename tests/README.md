@@ -45,6 +45,9 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 - `tests/notes/block-context-menu-options.test.ts`
   The block menu's four moves keep their places, and the ones that can't be made are greyed.
 
+- `tests/notes/icon-picker.test.ts`
+  What the icon picker finds: names first, a gesture once, flags, a typed emoji; and every icon has its file.
+
 - `tests/shell/focus-rings.dom.test.tsx`
   Focus rings show for the Tab key alone. A press leaves the mark that a phone's keyboard is up, so the add button stays hidden.
 

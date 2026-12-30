@@ -453,7 +453,7 @@ Additional notes editor behavior:
 - **Hover grip** — a drag/menu handle appears in the left margin on hover; clicking it opens the block menu.
 - **Links** — a link doesn't open when pressed. `LinkMenuLayer` puts a bar by it on hover or tap: open, copy, edit, unlink. A link card opens when pressed and has a menu for the rest. Both edit in `LinkForm`.
 - **Cards and the keyboard** — a press on a query, link card or task card never focuses the note, so only a field in it brings up the keyboard (`handleDOMEvents.mousedown` in `useSingleBlockEditor.ts`).
-- **Emoji icons** — pages and property definitions use a Fluent Emoji Flat picker for visual identity.
+- **Emoji icons** — pages, properties and highlights take a Fluent Emoji by name, or any emoji character, drawn by the device. Each Fluent one is its own small file in `public/icons/emoji` (`bun run generate:icons`), so a page loads only the ones it shows; the service worker keeps those. `findIcons` (`IconPickerPanel.tsx`) searches names first, then related words, adds country flags, leaves skin tones out until asked for ("waving hand dark"), and takes a typed or pasted emoji as it is.
 
 Conventions:
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { format, isValid, parseISO } from "date-fns";
 
@@ -17,16 +17,17 @@ import { cn } from "@/lib/shared/utils";
 import { getTagColorClasses, getTagDotClass } from "@/lib/tasks/colors";
 import { TagSelector } from "@/components/tags/TagSelector";
 import type { PropertyDefinitionRow } from "@/hooks/use-property-definitions";
+import type { PropertyDefinitionConfig } from "@/components/notes/page/types";
 import type { Tag as TagRecord } from "@/lib/powersync/AppSchema";
 import { updateNotePageCustomValue } from "@/lib/notes/notes";
 import type { JsonValue } from "@/lib/notes/notes";
 import { setEntityTags } from "@/lib/tags/entity-tags";
 import { updatePropertyDefinitionConfig } from "@/lib/notes/properties";
+import { getOptionBadgeStyle, parseDefinitionConfig } from "@/lib/notes/property-helpers";
 import { useOptimisticValue } from "@/hooks/use-optimistic-value";
 import { EDITOR_MENU_ACTION } from "@/components/notes/editor/menu-position";
 import { QueryMenu } from "@/components/notes/QueryBlockMenu";
 import { getPropertyType } from "./query-block-sql";
-import { getOptionBadgeStyle, getPropertyOptions } from "./query-block-helpers";
 
 /** A cell's value fills the cell, so all of it can be pressed. */
 const CELL = "flex min-h-11 w-full min-w-0 cursor-pointer items-center rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-10";
@@ -46,11 +47,6 @@ function InlineTagsCell({
 }) {
   const [tagIds, setOptimisticTagIds] = useOptimisticValue<string[]>(upstreamTagIds);
 
-  const handleChange = (nextTagIds: string[]) => {
-    setOptimisticTagIds(nextTagIds);
-    void setEntityTags(pageId, "note", nextTagIds);
-  };
-
   const resolvedTags = tagIds
     .map((id) => allTags.find((t) => t.id === id))
     .filter(Boolean) as (TagRecord & { id: string })[];
@@ -58,7 +54,10 @@ function InlineTagsCell({
   return (
     <TagSelector
       selectedTagIds={tagIds}
-      onSelectedTagIdsChange={handleChange}
+      onSelectedTagIdsChange={(next) => {
+        setOptimisticTagIds(next);
+        void setEntityTags(pageId, "note", next);
+      }}
       density="compact"
       triggerLabel="—"
       triggerClassName="h-auto min-h-11 w-full justify-start sm:min-h-10 border-none bg-transparent px-0 py-0 text-muted-foreground hover:bg-transparent"
@@ -112,23 +111,16 @@ function InlineCheckbox({ value, onChange }: { value: unknown; onChange: (v: unk
 
 function InlineSelect({
   value,
-  options,
-  onChange,
+  config,
   definitionId,
-  definitions,
+  onChange,
 }: {
   value: string;
-  options: string[];
-  onChange: (v: unknown) => void;
+  config: PropertyDefinitionConfig;
   definitionId: string;
-  definitions: PropertyDefinitionRow[];
+  onChange: (v: unknown) => void;
 }) {
-  const createOption = async (option: string) => {
-    const def = definitions.find((d) => d.id === definitionId);
-    const config = def?.config ? JSON.parse(def.config) : {};
-    await updatePropertyDefinitionConfig(definitionId, { ...config, options: [...(config.options ?? []), option] });
-    onChange(option);
-  };
+  const options = config.options ?? [];
 
   return (
     <QueryMenu
@@ -146,7 +138,7 @@ function InlineSelect({
             type="button"
             className={EDITOR_MENU_ACTION}
             onClick={() => {
-              void createOption(search);
+              void updatePropertyDefinitionConfig(definitionId, { ...config, options: [...options, search] }).then(() => onChange(search));
               close();
             }}
           >
@@ -163,24 +155,22 @@ function InlineSelect({
 
 function InlineDate({ value, onChange }: { value: string; onChange: (v: unknown) => void }) {
   const [open, setOpen] = useState(false);
-  const dateVal = value ? (() => { try { return parseISO(value); } catch { return undefined; } })() : undefined;
+  const parsed = value ? parseISO(value) : undefined;
+  // Text that is no date is shown as it is: `format` throws on it, and that would take the whole table down.
+  const date = parsed && isValid(parsed) ? parsed : undefined;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger className={CELL}>
-        {dateVal ? (
-          <span>{format(dateVal, "MMM d, yyyy")}</span>
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        )}
+        {value ? <span className="truncate">{date ? format(date, "MMM d, yyyy") : value}</span> : <span className="text-muted-foreground">—</span>}
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
         <Calendar
           mode="single"
-          selected={dateVal}
+          selected={date}
           clearable
-          onSelect={(date) => {
-            onChange(date ? format(date, "yyyy-MM-dd") : null);
+          onSelect={(next) => {
+            onChange(next ? format(next, "yyyy-MM-dd") : null);
             setOpen(false);
           }}
         />
@@ -189,49 +179,39 @@ function InlineDate({ value, onChange }: { value: string; onChange: (v: unknown)
   );
 }
 
-function InlineNumber({ value, onChange }: { value: unknown; onChange: (v: unknown) => void }) {
+/** Text or a number: read as a line, typed in the same place, saved on leaving it. */
+function InlineTyped({ value, isNumber, onChange }: { value: unknown; isNumber: boolean; onChange: (v: unknown) => void }) {
   const [editing, setEditing] = useState(false);
-  // The note's own properties only take a real number.
-  const save = (text: string) => (text === "" ? null : Number(text));
-  const display = value != null && value !== "" ? String(value) : null;
+  const saved = value != null && value !== "" ? String(value) : "";
+  // What is typed and not saved yet.
+  const typed = useRef<string | null>(null);
+  const save = () => {
+    const text = typed.current;
+    typed.current = null;
+    // Only a change is saved: an empty cell that is pressed and left must not put the property on the note.
+    // The note's own properties only take a real number.
+    if (text !== null && text !== saved) onChange(text === "" ? null : isNumber ? Number(text) : text);
+  };
+  // A field taken away while it is typed in gets no blur.
+  const saveOnLeaving = useEffectEvent(save);
+  useEffect(() => () => saveOnLeaving(), []);
 
   if (editing) {
     return (
       <Input
-        type="number"
+        type={isNumber ? "number" : "text"}
         className="h-9 w-full px-2.5 text-base sm:h-8 sm:text-[13px]"
-        defaultValue={display ?? ""}
+        defaultValue={saved}
         autoFocus
-        onBlur={(e) => { onChange(save(e.target.value)); setEditing(false); }}
+        onChange={(e) => { typed.current = e.target.value; }}
+        onBlur={() => { save(); setEditing(false); }}
         onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
       />
     );
   }
   return (
-    <button type="button" className={cn(CELL, "tabular-nums")} onClick={() => setEditing(true)}>
-      {display ?? <span className="text-muted-foreground">—</span>}
-    </button>
-  );
-}
-
-function InlineText({ value, onChange }: { value: string; onChange: (v: unknown) => void }) {
-  const [editing, setEditing] = useState(false);
-
-  if (editing) {
-    return (
-      <Input
-        type="text"
-        className="h-9 w-full px-2.5 text-base sm:h-8 sm:text-[13px]"
-        defaultValue={value ?? ""}
-        autoFocus
-        onBlur={(e) => { onChange(e.target.value || null); setEditing(false); }}
-        onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
-      />
-    );
-  }
-  return (
-    <button type="button" className={CELL} onClick={() => setEditing(true)}>
-      {value ? <span className="truncate">{value}</span> : <span className="text-muted-foreground">—</span>}
+    <button type="button" className={cn(CELL, isNumber && "tabular-nums")} onClick={() => setEditing(true)}>
+      {saved ? <span className="truncate">{saved}</span> : <span className="text-muted-foreground">—</span>}
     </button>
   );
 }
@@ -280,14 +260,12 @@ export function InlineCellValue({
     return <InlineCheckbox value={effectiveValue} onChange={updateValue} />;
   }
   if (propType === "select") {
-    return <InlineSelect value={effectiveValue as string} options={getPropertyOptions(propertyId, definitions)} onChange={updateValue} definitionId={propertyId} definitions={definitions} />;
+    const config = parseDefinitionConfig(definitions.find((d) => d.id === propertyId)?.config);
+    return <InlineSelect value={effectiveValue as string} config={config} definitionId={propertyId} onChange={updateValue} />;
   }
   if (propType === "date") {
     return <InlineDate value={effectiveValue as string} onChange={updateValue} />;
   }
-  if (propType === "number") {
-    return <InlineNumber value={effectiveValue} onChange={updateValue} />;
-  }
-  // text, url, title
-  return <InlineText value={effectiveValue as string} onChange={updateValue} />;
+  // text, url, number
+  return <InlineTyped value={effectiveValue} isNumber={propType === "number"} onChange={updateValue} />;
 }

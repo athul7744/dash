@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronRight, ExternalLink, Plus, X } from "lucide-react";
-import { format, parseISO } from "date-fns";
+import { format, isValid, parseISO } from "date-fns";
 
 import { DrawnCheck } from "@/components/motion/DrawnCheck";
 import { FoldingRow, FoldingRows } from "@/components/motion/LeavingItems";
@@ -53,10 +53,14 @@ function OptionValue({ property, value, onChange }: { property: ResolvedPageProp
   const shown = options.filter((option) => option.toLowerCase().includes(typed.toLowerCase()));
   const canCreate = typed !== "" && !options.some((option) => option.toLowerCase() === typed.toLowerCase());
 
+  // What was searched for goes with the menu, however it closes.
+  const setShown = (next: boolean) => {
+    setOpen(next);
+    if (!next) setSearch("");
+  };
   const choose = (next: string | null) => {
     onChange(next);
-    setOpen(false);
-    setSearch("");
+    setShown(false);
   };
   const create = async () => {
     await updatePropertyDefinitionConfig(property.definitionId, { ...property.config, options: [...options, typed] });
@@ -64,7 +68,7 @@ function OptionValue({ property, value, onChange }: { property: ResolvedPageProp
   };
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={setShown}>
       <PopoverTrigger aria-label={`${property.name}: ${value ?? "empty"}`} className={cn(VALUE, "flex h-12 items-center text-[15px] sm:h-10 sm:text-sm", !value && "text-muted-foreground")}>
         {value ? <span className={cn(OPTION, getOptionBadgeStyle(value))}>{value}</span> : "Empty"}
       </PopoverTrigger>
@@ -110,10 +114,12 @@ function OptionValue({ property, value, onChange }: { property: ResolvedPageProp
 
 function DateValue({ property, value, onChange }: { property: ResolvedPageProperty; value: string | null; onChange: (value: string | null) => void }) {
   const [open, setOpen] = useState(false);
-  const selected = value ? parseISO(value) : undefined;
+  const parsed = value ? parseISO(value) : undefined;
+  // Text that is no date (an import can leave some) is shown as it is: `format` throws on it.
+  const selected = parsed && isValid(parsed) ? parsed : undefined;
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger className={cn(VALUE, LINE, !selected && "text-muted-foreground")}>{selected ? format(selected, "d MMM yyyy") : "Empty"}</PopoverTrigger>
+      <PopoverTrigger className={cn(VALUE, LINE, !value && "text-muted-foreground")}>{selected ? format(selected, "d MMM yyyy") : (value ?? "Empty")}</PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start" aria-label={property.name}>
         <Calendar
           mode="single"

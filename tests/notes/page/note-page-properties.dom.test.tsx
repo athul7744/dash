@@ -59,6 +59,12 @@ describe("NotePageProperties", () => {
     expect(screen.getByRole("link", { name: "Open Website" }).getAttribute("href")).toBe("https://www.example.com/trip/");
   });
 
+  it("shows a date that can't be read as it was saved, and the rest of the list with it", () => {
+    open({ pageProperties: { custom: { ...custom, when: "next spring" } } });
+    expect(screen.getByText("next spring")).toBeTruthy();
+    expect(screen.getByText("By the old crane")).toBeTruthy();
+  });
+
   it("types in place, saving as it goes, and is done on Enter", () => {
     open();
     fireEvent.click(screen.getByText("By the old crane"));

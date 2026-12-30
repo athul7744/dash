@@ -3,11 +3,11 @@
 /**
  * Shared table controls for the single-document editor. When the selection is
  * inside a table, a floating "Table options" button appears pinned to the
- * current row; its menu adds/deletes columns and rows or deletes the table.
+ * current row; its menu adds a row or column on either side,
+ * or deletes one, or the table.
  *
  * One instance for the whole editor (like BlockMenuLayer), positioned within
- * the editor surface container passed via `containerRef`. The helpers are
- * copied from the legacy per-block editor and go away with it at cutover.
+ * the editor surface container passed via `containerRef`.
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -15,39 +15,28 @@ import type { RefObject } from "react";
 import type { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import { CellSelection, findCellPos } from "prosemirror-tables";
-import { Minus, Plus, Rows3, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns3, Rows3, Table2, Trash2 } from "lucide-react";
 
-type ToolbarState = {
-  visible: boolean;
-  canAddColumn: boolean;
-  canDeleteColumn: boolean;
-  canAddRow: boolean;
-  canDeleteRow: boolean;
-  canDeleteTable: boolean;
-};
+import { AnchoredMenu, EDITOR_MENU_ACTION, EDITOR_MENU_DELETE, EDITOR_MENU_HEADING, EDITOR_MENU_LINE, type MenuAnchor } from "./menu-position";
+
+type ToolbarState = { visible: boolean; canAddRowAbove: boolean; canDeleteColumn: boolean; canDeleteRow: boolean };
+
+const MENU_WIDTH = 288;
 
 type ToolbarPosition = { top: number; right: number };
 
-const HIDDEN: ToolbarState = {
-  visible: false,
-  canAddColumn: false,
-  canDeleteColumn: false,
-  canAddRow: false,
-  canDeleteRow: false,
-  canDeleteTable: false,
-};
+const HIDDEN: ToolbarState = { visible: false, canAddRowAbove: false, canDeleteColumn: false, canDeleteRow: false };
 
 function getToolbarState(editor: Editor): ToolbarState {
-  if (!editor.isActive("table")) return HIDDEN;
+  if (!editor.isEditable || !editor.isActive("table")) return HIDDEN;
   const canDeleteColumn = editor.can().deleteColumn();
   const canDeleteRow = editor.can().deleteRow();
   return {
     visible: editor.isFocused,
-    canAddColumn: true,
+    // Nothing goes over the header row.
+    canAddRowAbove: !editor.isActive("tableHeader"),
     canDeleteColumn,
-    canAddRow: true,
     canDeleteRow,
-    canDeleteTable: true,
   };
 }
 
@@ -65,7 +54,8 @@ function getToolbarPosition(editor: Editor, container: HTMLElement | null): Tool
   const rowRect = rowElement.getBoundingClientRect();
   return {
     top: rowRect.top - containerRect.top + rowRect.height / 2,
-    right: Math.max(containerRect.right - rowRect.right + 8, 8),
+    // Inside the border, in the room the last column keeps for it (globals.css).
+    right: Math.max(containerRect.right - rowRect.right, 0) + 4,
   };
 }
 
@@ -94,9 +84,6 @@ function runAtFocusedCell(editor: Editor, cellPos: number | null, action: () => 
   return action();
 }
 
-const MENU_ITEM_CLASS =
-  "group/dropdown-menu-item relative flex w-full cursor-default items-center min-h-11 gap-2.5 rounded-xl px-2.5 text-left text-[15px] outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 disabled:pointer-events-none disabled:opacity-50 hover:bg-accent sm:min-h-8 sm:text-sm [&_svg]:pointer-events-none [&_svg]:shrink-0";
-
 export function TableToolbarLayer({
   editor,
   containerRef,
@@ -106,7 +93,8 @@ export function TableToolbarLayer({
 }) {
   const [state, setState] = useState<ToolbarState>(HIDDEN);
   const [position, setPosition] = useState<ToolbarPosition | null>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
+  const menuOpen = anchor !== null;
 
   const menuOpenRef = useRef(false);
   useEffect(() => {
@@ -144,12 +132,12 @@ export function TableToolbarLayer({
       const target = event.target;
       if (!(target instanceof Node)) return;
       if (triggerRef.current?.contains(target) || panelRef.current?.contains(target)) return;
-      setMenuOpen(false);
+      setAnchor(null);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        setMenuOpen(false);
+        setAnchor(null);
       }
     };
     window.addEventListener("pointerdown", onPointerDown);
@@ -164,10 +152,18 @@ export function TableToolbarLayer({
 
   const act = (action: () => boolean) => {
     runAtFocusedCell(editor, focusedCellPosRef.current, action);
-    setMenuOpen(false);
+    setAnchor(null);
   };
 
+  const item = (Icon: typeof ArrowUp, label: string, action: () => boolean, disabled = false) => (
+    <button type="button" role="menuitem" disabled={disabled} className={EDITOR_MENU_ACTION} onClick={() => act(action)}>
+      <Icon className="text-muted-foreground" aria-hidden />
+      {label}
+    </button>
+  );
+
   return (
+    <>
     <div
       className={`absolute z-10 -translate-y-1/2 transition-opacity duration-150 ${
         menuOpen
@@ -182,7 +178,8 @@ export function TableToolbarLayer({
           type="button"
           title="Table options"
           aria-label="Table options"
-          className="relative inline-flex size-8 items-center justify-center rounded-full border border-border bg-popover text-muted-foreground shadow-sm transition-colors max-sm:after:absolute max-sm:after:-inset-1.5 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          aria-expanded={menuOpen}
+          className="relative inline-flex size-7 items-center justify-center rounded-full bg-muted text-muted-foreground transition-colors max-sm:after:absolute max-sm:after:-inset-2 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           onMouseDown={(event) => {
             focusedCellPosRef.current = getFocusedCellPos(editor);
             event.preventDefault();
@@ -191,51 +188,47 @@ export function TableToolbarLayer({
           onClick={(event) => {
             event.preventDefault();
             event.stopPropagation();
-            setMenuOpen((open) => !open);
+            const { right, top, bottom } = event.currentTarget.getBoundingClientRect();
+            setAnchor(menuOpen ? null : { left: right - MENU_WIDTH, top, bottom });
           }}
         >
-          <Rows3 className="h-3.5 w-3.5" />
+          <Table2 className="size-4" aria-hidden />
         </button>
-        {menuOpen ? (
-          <div
-            ref={panelRef}
-            data-slot="dropdown-menu-content"
-            className="absolute top-[calc(100%+0.375rem)] right-0 z-20 w-44 min-w-32 overflow-hidden rounded-[18px] border border-border bg-popover p-1.5 text-popover-foreground shadow-lg"
-            onMouseDown={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-            }}
-          >
-            <button type="button" disabled={!state.canAddColumn} className={MENU_ITEM_CLASS} onClick={() => act(() => editor.commands.addColumnAfter())}>
-              <Plus className="h-3.5 w-3.5" />
-              Add column
-            </button>
-            <button type="button" disabled={!state.canDeleteColumn} className={MENU_ITEM_CLASS} onClick={() => act(() => editor.commands.deleteColumn())}>
-              <Minus className="h-3.5 w-3.5" />
-              Delete column
-            </button>
-            <div className="my-1 h-px bg-border/70" />
-            <button type="button" disabled={!state.canAddRow} className={MENU_ITEM_CLASS} onClick={() => act(() => editor.commands.addRowAfter())}>
-              <Plus className="h-3.5 w-3.5" />
-              Add row
-            </button>
-            <button type="button" disabled={!state.canDeleteRow} className={MENU_ITEM_CLASS} onClick={() => act(() => editor.commands.deleteRow())}>
-              <Minus className="h-3.5 w-3.5" />
-              Delete row
-            </button>
-            <div className="my-1 h-px bg-border/70" />
-            <button
-              type="button"
-              disabled={!state.canDeleteTable}
-              className={`${MENU_ITEM_CLASS} text-red-700 dark:text-red-300`}
-              onClick={() => act(() => editor.commands.deleteTable())}
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              Delete table
-            </button>
-          </div>
-        ) : null}
       </div>
     </div>
+    {anchor ? (
+      <AnchoredMenu
+        anchor={anchor}
+        innerRef={panelRef}
+        mayCover
+        role="menu"
+        aria-label="Table"
+        className="z-50"
+        style={{ width: MENU_WIDTH }}
+        onMouseDown={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+        }}
+      >
+        <p className={EDITOR_MENU_HEADING}>Add</p>
+        <div className="grid grid-cols-2">
+          {item(ArrowUp, "Row above", () => editor.commands.addRowBefore(), !state.canAddRowAbove)}
+          {item(ArrowDown, "Row below", () => editor.commands.addRowAfter())}
+          {item(ArrowLeft, "Column left", () => editor.commands.addColumnBefore())}
+          {item(ArrowRight, "Column right", () => editor.commands.addColumnAfter())}
+        </div>
+        <div className={EDITOR_MENU_LINE} />
+        <p className={EDITOR_MENU_HEADING}>Delete</p>
+        <div className="grid grid-cols-2">
+          {item(Rows3, "This row", () => editor.commands.deleteRow(), !state.canDeleteRow)}
+          {item(Columns3, "This column", () => editor.commands.deleteColumn(), !state.canDeleteColumn)}
+        </div>
+        <button type="button" role="menuitem" className={EDITOR_MENU_DELETE} onClick={() => act(() => editor.commands.deleteTable())}>
+          <Trash2 aria-hidden />
+          Whole table
+        </button>
+      </AnchoredMenu>
+    ) : null}
+    </>
   );
 }

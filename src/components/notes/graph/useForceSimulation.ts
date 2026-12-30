@@ -39,12 +39,16 @@ const LABELED_HEIGHT = 48;
 /** Moves nodes apart until no name lies over another node or its name. */
 export function forceLabels() {
   let nodes: SimNode[] = [];
+  let widths: number[] = [];
+  // Runs on every tick, so it makes nothing and measures no name twice.
   const force = () => {
-    for (const [i, a] of nodes.entries()) {
-      for (const b of nodes.slice(i + 1)) {
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        const a = nodes[i];
+        const b = nodes[j];
         const dx = b.x! - a.x!;
         const dy = b.y! - a.y!;
-        const overX = (labelWidth(a) + labelWidth(b)) / 2 - Math.abs(dx);
+        const overX = (widths[i] + widths[j]) / 2 - Math.abs(dx);
         const overY = LABELED_HEIGHT - Math.abs(dy);
         if (overX <= 0 || overY <= 0) continue;
         // Whichever way is shorter. Up or down for names side by side, as a rule.
@@ -57,6 +61,7 @@ export function forceLabels() {
   };
   force.initialize = (given: SimNode[]) => {
     nodes = given;
+    widths = given.map(labelWidth);
   };
   return force;
 }

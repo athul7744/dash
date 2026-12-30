@@ -27,38 +27,6 @@ type ToolbarPosition = { top: number; right: number };
 
 const HIDDEN: ToolbarState = { visible: false, canAddRowAbove: false, canDeleteColumn: false, canDeleteRow: false };
 
-function getToolbarState(editor: Editor): ToolbarState {
-  if (!editor.isEditable || !editor.isActive("table")) return HIDDEN;
-  const canDeleteColumn = editor.can().deleteColumn();
-  const canDeleteRow = editor.can().deleteRow();
-  return {
-    visible: editor.isFocused,
-    // Nothing goes over the header row.
-    canAddRowAbove: !editor.isActive("tableHeader"),
-    canDeleteColumn,
-    canDeleteRow,
-  };
-}
-
-function getToolbarPosition(editor: Editor, container: HTMLElement | null): ToolbarPosition | null {
-  if (!container || !editor.isActive("table")) return null;
-
-  // domAtPos resolves ANY position (including an in-text cursor) to a DOM node;
-  // nodeDOM only works at node boundaries, so it returns null for a cell cursor.
-  const { node } = editor.view.domAtPos(editor.state.selection.from);
-  const element = node instanceof HTMLElement ? node : node.parentElement;
-  const rowElement = element?.closest("tr");
-  if (!(rowElement instanceof HTMLElement)) return null;
-
-  const containerRect = container.getBoundingClientRect();
-  const rowRect = rowElement.getBoundingClientRect();
-  return {
-    top: rowRect.top - containerRect.top + rowRect.height / 2,
-    // Inside the border, in the room the last column keeps for it (globals.css).
-    right: Math.max(containerRect.right - rowRect.right, 0) + 4,
-  };
-}
-
 function getFocusedCellPos(editor: Editor): number | null {
   if (!editor.isActive("table")) return null;
   const { doc, selection } = editor.state;
@@ -68,20 +36,6 @@ function getFocusedCellPos(editor: Editor): number | null {
   } catch {
     return null;
   }
-}
-
-function runAtFocusedCell(editor: Editor, cellPos: number | null, action: () => boolean) {
-  const pos = cellPos ?? getFocusedCellPos(editor);
-  if (pos !== null) {
-    // Put a text cursor in the target cell so prosemirror-tables commands
-    // operate on the right column/row.
-    const $cell = editor.state.doc.resolve(pos);
-    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.near($cell)));
-    editor.view.focus();
-  } else {
-    editor.commands.focus();
-  }
-  return action();
 }
 
 export function TableToolbarLayer({
@@ -107,14 +61,35 @@ export function TableToolbarLayer({
   useEffect(() => {
     if (!editor) return;
     const update = () => {
-      if (editor.isFocused && editor.isActive("table")) {
-        focusedCellPosRef.current = getFocusedCellPos(editor);
+      const container = containerRef.current;
+      if (!editor.isEditable || !editor.isActive("table")) {
+        // The one object, so a note with no table in use draws nothing again.
+        setState(HIDDEN);
+        return;
       }
-      setState(getToolbarState(editor));
+      if (editor.isFocused) focusedCellPosRef.current = getFocusedCellPos(editor);
+      setState({
+        visible: editor.isFocused,
+        // Nothing goes over the header row.
+        canAddRowAbove: !editor.isActive("tableHeader"),
+        canDeleteColumn: editor.can().deleteColumn(),
+        canDeleteRow: editor.can().deleteRow(),
+      });
       // Keep the toolbar pinned to the trigger row while its menu is open.
-      if (menuOpenRef.current) return;
-      const next = getToolbarPosition(editor, containerRef.current);
-      if (next) setPosition(next);
+      if (menuOpenRef.current || !container) return;
+
+      // domAtPos resolves ANY position (including an in-text cursor) to a DOM node;
+      // nodeDOM only works at node boundaries, so it returns null for a cell cursor.
+      const { node } = editor.view.domAtPos(editor.state.selection.from);
+      const rowElement = (node instanceof HTMLElement ? node : node.parentElement)?.closest("tr");
+      if (!(rowElement instanceof HTMLElement)) return;
+      const containerRect = container.getBoundingClientRect();
+      const rowRect = rowElement.getBoundingClientRect();
+      setPosition({
+        top: rowRect.top - containerRect.top + rowRect.height / 2,
+        // Inside the border, in the room the last column keeps for it (globals.css).
+        right: Math.max(containerRect.right - rowRect.right, 0) + 4,
+      });
     };
     editor.on("transaction", update);
     editor.on("focus", update);
@@ -151,7 +126,16 @@ export function TableToolbarLayer({
   if (!editor || position === null || (!state.visible && !menuOpen)) return null;
 
   const act = (action: () => boolean) => {
-    runAtFocusedCell(editor, focusedCellPosRef.current, action);
+    const pos = focusedCellPosRef.current ?? getFocusedCellPos(editor);
+    if (pos !== null) {
+      // Put a text cursor in the target cell so prosemirror-tables commands
+      // operate on the right column/row.
+      editor.view.dispatch(editor.state.tr.setSelection(TextSelection.near(editor.state.doc.resolve(pos))));
+      editor.view.focus();
+    } else {
+      editor.commands.focus();
+    }
+    action();
     setAnchor(null);
   };
 

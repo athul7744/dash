@@ -27,7 +27,7 @@ export function NoteSectionBar({ scrollRef }: { scrollRef: RefObject<HTMLElement
       frame = 0;
       const bar = barRef.current;
       if (!bar) return;
-      const top = scroller.getBoundingClientRect().top;
+      const { top, left } = scroller.getBoundingClientRect();
       let passed: HTMLElement | null = null;
       let next = Infinity;
       for (const heading of scroller.querySelectorAll<HTMLElement>(HEADINGS)) {
@@ -41,18 +41,17 @@ export function NoteSectionBar({ scrollRef }: { scrollRef: RefObject<HTMLElement
         }
       }
       // Past the note itself, over its links and files, it would name the wrong thing.
-      const end = scroller.querySelector(".note-sheet .ProseMirror")?.getBoundingClientRect();
-      if (end) next = Math.min(next, end.bottom - top);
+      const sheet = scroller.querySelector(".note-sheet .ProseMirror")?.getBoundingClientRect();
+      if (sheet) next = Math.min(next, sheet.bottom - top);
 
       const shown = passed && next > 0;
       headingRef.current = shown ? passed : null;
       bar.style.visibility = shown ? "visible" : "hidden";
       bar.style.transform = `translateY(${Math.min(0, next - SECTION_BAR_PX)}px)`;
-      if (!shown) return;
+      if (!shown || !sheet) return;
       setText(passed!.textContent!.trim());
       // Over the text's own edge, wherever the outline beside it has put that.
-      const sheet = scroller.querySelector(".note-sheet .ProseMirror")!.getBoundingClientRect();
-      bar.style.paddingInline = `${Math.max(0, sheet.left - scroller.getBoundingClientRect().left)}px`;
+      bar.style.paddingInline = `${Math.max(0, sheet.left - left)}px`;
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(measure);

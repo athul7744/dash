@@ -48,7 +48,8 @@ export const BlockNormalize = Extension.create({
           const blockType = newState.schema.nodes[BLOCK_NODE_TYPE];
           const franken: number[] = [];
           newState.doc.descendants((node, pos) => {
-            if (node.type.name !== BLOCK_NODE_TYPE) return true;
+            // Blocks nest only in blocks: no need to walk the text of each line.
+            if (node.type.name !== BLOCK_NODE_TYPE) return false;
             if (contentAndChildBlocks(node).content.length > 1) franken.push(pos);
             return true;
           });

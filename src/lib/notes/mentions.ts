@@ -27,25 +27,22 @@ export function mentionProbe(title: string): string {
   return longest.length >= 2 || !title.trim() ? longest : (title.trim().split(/["\\\s]+/).find(Boolean) ?? "");
 }
 
-/** Where the title stands in the text as whole words, in any case and with any spacing. */
-function titleIn(text: string, title: string): { at: number; end: number } | null {
+/** Finds the title in a text as whole words, in any case and with any spacing. */
+function titlePattern(title: string): RegExp {
   const name = title.trim().split(/\s+/).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+");
-  const match = new RegExp(`(?<![\\p{L}\\p{N}_])${name}(?![\\p{L}\\p{N}_])`, "iu").exec(text);
-  return match && { at: match.index, end: match.index + match[0].length };
+  return new RegExp(`(?<![\\p{L}\\p{N}_])${name}(?![\\p{L}\\p{N}_])`, "iu");
 }
 
-/** Text that is already something else: a web link, or code. */
-const isTaken = (node: JSONContent) => (node.marks ?? []).some((mark) => mark.type === "link" || mark.type === "code");
-
 /** The first plain mention under `nodes`, swapped by `swap`. Null when there is none. */
-function swapFirst(nodes: JSONContent[], title: string, swap: (node: JSONContent, at: number, end: number) => JSONContent[]): JSONContent[] | null {
+function swapFirst(nodes: JSONContent[], pattern: RegExp, swap: (node: JSONContent, at: number, end: number) => JSONContent[]): JSONContent[] | null {
   for (const [i, node] of nodes.entries()) {
     let swapped: JSONContent[] | null = null;
     if (typeof node.text === "string") {
-      const found = isTaken(node) ? null : titleIn(node.text, title);
-      if (found) swapped = swap(node, found.at, found.end);
+      // A web link or code is already something else.
+      const found = node.marks?.some((mark) => mark.type === "link" || mark.type === "code") ? null : pattern.exec(node.text);
+      if (found) swapped = swap(node, found.index, found.index + found[0].length);
     } else if (node.content && node.type !== "codeBlock") {
-      const content = swapFirst(node.content, title, swap);
+      const content = swapFirst(node.content, pattern, swap);
       if (content) swapped = [{ ...node, content }];
     }
     if (swapped) return [...nodes.slice(0, i), ...swapped, ...nodes.slice(i + 1)];
@@ -56,12 +53,12 @@ function swapFirst(nodes: JSONContent[], title: string, swap: (node: JSONContent
 const linesOf = (content: string | null | undefined) => pourInk((normalizeNoteDocument(content) as JSONContent).content ?? []);
 
 export function hasMention(content: string | null | undefined, title: string): boolean {
-  return canBeMentioned(title) && swapFirst(linesOf(content), title, (node) => [node]) !== null;
+  return canBeMentioned(title) && swapFirst(linesOf(content), titlePattern(title), (node) => [node]) !== null;
 }
 
 /** The block's content with its first mention made a link, or null when it has none. */
 export function linkMentionIn(content: string | null | undefined, page: { id: string; title: string }): string | null {
-  const nodes = swapFirst(linesOf(content), page.title, (node, at, end) => {
+  const nodes = swapFirst(linesOf(content), titlePattern(page.title), (node, at, end) => {
     const text = node.text!;
     return [
       ...(at > 0 ? [{ ...node, text: text.slice(0, at) }] : []),

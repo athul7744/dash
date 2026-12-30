@@ -62,7 +62,8 @@ export const BlockIdPlugin = Extension.create({
           const fixes: { pos: number; id: string }[] = [];
 
           newState.doc.descendants((node, pos) => {
-            if (node.type.name !== BLOCK_NODE_TYPE) return;
+            // Blocks nest only in blocks: no need to walk the text of each line.
+            if (node.type.name !== BLOCK_NODE_TYPE) return false;
             const current = node.attrs.blockId as string | null;
             const resolved = resolveBlockId(current, seen);
             if (resolved !== current) fixes.push({ pos, id: resolved });

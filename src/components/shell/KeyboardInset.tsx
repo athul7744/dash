@@ -69,13 +69,16 @@ export function KeyboardInset() {
 
     const reveal = () => {
       const field = open ? typingIn() : null;
-      const scroller = field && scrollerOf(field);
-      if (!field || !scroller) return;
+      if (!field) return;
       const at = typedAt(field);
       const tools = document.querySelector('[data-slot="app-bar"]:not([data-keyboard-away])')?.getBoundingClientRect();
-      const top = Math.max(viewport.offsetTop, scroller.getBoundingClientRect().top) + GAP_PX;
       // Hidden on a wide screen, where it has no height.
       const bottom = (tools?.height ? tools.top : viewport.offsetTop + viewport.height) - GAP_PX;
+      // This runs on every move of the caret, and most stay in view: look further only for one that doesn't.
+      if (at.bottom <= bottom) return;
+      const scroller = scrollerOf(field);
+      if (!scroller) return;
+      const top = Math.max(viewport.offsetTop, scroller.getBoundingClientRect().top) + GAP_PX;
       // Up to clear the keyboard, but never so far that the top of the field is lost.
       const by = Math.min(at.bottom - bottom, at.top - top);
       if (by <= 0) return;

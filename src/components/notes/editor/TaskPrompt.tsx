@@ -20,10 +20,12 @@ export function TaskPrompt({ busy, onCreate, onPick }: { busy: boolean; onCreate
   );
 
   const title = text.trim();
+  const wanted = title.toLocaleLowerCase();
   const found = open
-    .map((task) => ({ id: task.id, title: stripRefs(task.title ?? "") || "Untitled task", due: getDueDateInfo(task.due_date ? new Date(task.due_date) : undefined) }))
-    .filter((task) => task.title.toLocaleLowerCase().includes(title.toLocaleLowerCase()))
-    .slice(0, MOST_SHOWN);
+    .map((task) => ({ ...task, title: stripRefs(task.title ?? "") || "Untitled task" }))
+    .filter((task) => task.title.toLocaleLowerCase().includes(wanted))
+    .slice(0, MOST_SHOWN)
+    .map((task) => ({ id: task.id, title: task.title, due: getDueDateInfo(task.due_date ? new Date(task.due_date) : undefined) }));
   const choices = [...(title ? [() => onCreate(title)] : []), ...found.map((task) => () => onPick(task))];
   const chosen = Math.min(index, choices.length - 1);
   const first = title ? 1 : 0;

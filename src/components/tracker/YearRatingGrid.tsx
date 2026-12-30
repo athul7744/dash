@@ -88,7 +88,7 @@ export function YearRatingGrid({ year, onDayClick, headerLeft, moods, optimistic
   const range = moodRange(moods);
   const cellBgClass = (score: number | null | undefined): string | null => {
     const mood = moodByValue(moods, score);
-    return mood ? itemColor(mood.color).day : null;
+    return mood ? itemColor(mood.color).dot : null;
   };
   const [activeFilter, setActiveFilter] = useState<number | null>(null);
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);

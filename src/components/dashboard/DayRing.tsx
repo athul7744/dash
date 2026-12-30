@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { arcPath, describeRing, hourRuns, nowPoint, RING } from "@/lib/dashboard/day-ring";
-import { itemFill } from "@/lib/shared/item-colors";
+import { itemColor } from "@/lib/shared/item-colors";
 
 const MARKS = [
   { x: 170, y: 55, text: "noon" },
@@ -48,7 +48,7 @@ export function DayRing({
               data-activity={run.activity ?? ""}
               d={arcPath(run)}
               fillRule="evenodd"
-              fill={run.activity ? itemFill(colorMap[run.activity]) : "var(--muted)"}
+              fill={run.activity ? itemColor(colorMap[run.activity]).hex : "var(--muted)"}
               stroke={run.activity ? undefined : "var(--border)"}
             />
           ))

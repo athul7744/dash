@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { COLOR_HEX } from "@/components/tracker/widgets/types";
-import { ITEM_COLORS, ITEM_COLOR_PALETTE, itemColor, itemFill } from "@/lib/shared/item-colors";
+import { ITEM_COLORS, ITEM_COLOR_PALETTE, itemColor } from "@/lib/shared/item-colors";
 import { getTagColorClasses, getTagDotClass, tagColors, TAG_COLORS } from "@/lib/tasks/colors";
 import { ACTIVITY_CELL_CLASSES, ACTIVITY_COLORS, getActivityDotClass } from "@/lib/tracker/activities";
 import { MOOD_COLORS } from "@/lib/tracker/moods";
@@ -43,24 +43,25 @@ describe("assignable item colors", () => {
     expect(tagColors(["t2", "t3"], tags, 1)).toEqual(["rose"]);
   });
 
-  it("draws a year's moods lighter than a labelled cell", () => {
-    expect(itemColor("yellow").day).toBe("bg-yellow-300/80 dark:bg-yellow-700/70");
+  it("paints dots and cells the very colour the charts and widgets use", () => {
     for (const color of ITEM_COLORS) {
-      expect(itemColor(color).day).toMatch(/^bg-/);
-      expect(itemColor(color).day).not.toBe(itemColor(color).cell.split(" ")[0]);
+      const { hex, dot, cell } = itemColor(color);
+      expect(dot).toBe(`bg-[${hex}]`);
+      // Opaque: joined hours sit edge to edge, so a translucent fill would show seams.
+      expect(cell.split(" ")[0]).toBe(`bg-[${hex}]`);
     }
   });
 
-  it("fills every cell with one opaque shade under white text, the same in both themes", () => {
+  it("labels every cell in black or white, whichever reads at 4.5:1", () => {
+    const light = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
     for (const color of ITEM_COLORS) {
-      // Joined hours sit edge to edge, so a translucent fill would show seams.
-      expect(itemColor(color).cell).toMatch(/^bg-(?:[a-z]+-[678]00|\[#[0-9a-f]{6}\]) text-white$/);
+      const { hex, cell } = itemColor(color);
+      const ink = cell.endsWith(" text-white") ? "#ffffff" : cell.match(/ text-\[(#[0-9a-f]{6})\]$/)![1];
+      const [low, high] = [light(hex), light(ink)].sort((a, b) => a - b);
+      expect((high + 0.05) / (low + 0.05), color).toBeGreaterThanOrEqual(4.5);
     }
-  });
-
-  it("gives a shape the same fill its cell has", () => {
-    expect(itemFill("amber")).toBe("var(--color-amber-700)");
-    expect(itemFill("blush")).toBe("#9d4661");
-    expect(itemFill(undefined)).toBe(itemFill("slate"));
   });
 });

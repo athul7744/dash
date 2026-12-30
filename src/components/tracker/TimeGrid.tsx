@@ -201,7 +201,7 @@ export function TimeGrid({ days, data, colorMap, brush, onPaint, onStroke, ratin
                     {...hourProps(dayKey, day, slot)}
                     className={cn(
                       "relative flex h-9 w-full cursor-[inherit] items-center gap-1.5 border-t pr-3 pl-1.5 text-left text-[15px] leading-none font-semibold sm:h-8",
-                      slot.startsRun ? "rounded-t-[9px] border-transparent bg-clip-padding" : slot.activity ? "border-foreground/7" : "border-transparent",
+                      slot.startsRun ? "rounded-t-[9px] border-transparent bg-clip-padding" : slot.activity ? "border-black/15" : "border-transparent",
                       slot.endsRun && "rounded-b-[9px]",
                       fillOf(slot.activity),
                       brush && "hover:brightness-110",
@@ -270,7 +270,7 @@ export function TimeGrid({ days, data, colorMap, brush, onPaint, onStroke, ratin
                       key={slot.hour}
                       className={cn(
                         "h-[21px] border-t",
-                        slot.startsRun ? "rounded-t-[7px] border-transparent bg-clip-padding" : slot.activity ? "border-foreground/7" : "border-transparent",
+                        slot.startsRun ? "rounded-t-[7px] border-transparent bg-clip-padding" : slot.activity ? "border-black/15" : "border-transparent",
                         slot.endsRun && "rounded-b-[7px]",
                         fillOf(slot.activity),
                       )}
@@ -317,7 +317,7 @@ export function TimeGrid({ days, data, colorMap, brush, onPaint, onStroke, ratin
                     {...hourProps(dayKey, day, slot)}
                     className={cn(
                       "relative flex h-[21px] w-full scroll-mt-[calc(var(--week-sticky-top,0px)+88px)] items-center gap-1.5 border-t px-[9px] text-left text-[13px] leading-none font-semibold",
-                      slot.startsRun ? "rounded-t-[7px] border-transparent bg-clip-padding" : slot.activity ? "border-foreground/7" : "border-transparent",
+                      slot.startsRun ? "rounded-t-[7px] border-transparent bg-clip-padding" : slot.activity ? "border-black/15" : "border-transparent",
                       slot.endsRun && "rounded-b-[7px]",
                       fillOf(slot.activity),
                       focusRing,
@@ -379,7 +379,7 @@ export function TimeGrid({ days, data, colorMap, brush, onPaint, onStroke, ratin
                   {...hourProps(dayKey, day, slot)}
                   className={cn(
                     "group/hour relative h-[42px] min-w-0 flex-1 cursor-[inherit] border-l text-[13px] leading-none font-semibold",
-                    slot.startsRun ? "z-[1] rounded-l-[7px] border-transparent bg-clip-padding" : slot.activity ? "border-black/20" : "border-transparent",
+                    slot.startsRun ? "z-[1] rounded-l-[7px] border-transparent bg-clip-padding" : slot.activity ? "border-black/15" : "border-transparent",
                     slot.endsRun && "rounded-r-[7px]",
                     fillOf(slot.activity),
                     brush && "hover:brightness-110",

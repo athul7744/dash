@@ -27,7 +27,7 @@ export function FilterPill({ label, dotClass, fillClass, active, onClick }: Filt
         active ? fillClass : "bg-muted text-foreground/85 hover:bg-accent hover:text-foreground",
       )}
     >
-      <span className={cn("size-3 shrink-0 rounded-full", active ? "bg-white" : dotClass)} />
+      <span className={cn("size-3 shrink-0 rounded-full", active ? "bg-current" : dotClass)} />
       {label}
     </button>
   );

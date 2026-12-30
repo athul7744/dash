@@ -191,6 +191,20 @@ describe("NotePageShell (single-editor)", () => {
     await act(async () => { root.unmount(); });
   });
 
+  it("takes up a title changed elsewhere, but not over one being typed", async () => {
+    mockPageData = { page: page("page-1"), isLoading: false, blocks: [] };
+    const { root, getHandle, redraw } = await renderShell();
+    expect(getHandle()!.title).toBe("Project");
+    mockPageData = { ...mockPageData, page: { ...page("page-1"), title: "Renamed" } };
+    await redraw();
+    expect(getHandle()!.title).toBe("Renamed");
+    await act(async () => typeTitle("Renamed here"));
+    mockPageData = { ...mockPageData, page: { ...page("page-1"), title: "Renamed again" } };
+    await redraw();
+    expect(getHandle()!.title).toBe("Renamed here");
+    await act(async () => { root.unmount(); });
+  });
+
   it("opens find with Ctrl+F, and Escape puts it away", async () => {
     const blocks = [block("b1", { type: "paragraph", content: [{ type: "text", text: "tea and more tea" }] })];
     mockPageData = { page: page("page-1"), isLoading: false, blocks };

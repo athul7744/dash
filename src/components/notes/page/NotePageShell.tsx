@@ -113,15 +113,17 @@ export function NotePageShell({
   // when membership lands); the setter drives optimistic edits.
   const [selectedTagIdsDraft, setSelectedTagIdsDraft] = useOptimisticTagIds(pageTagIds);
 
-  // ─── Hydration on page data arrival ────────────────────────────────────────
-  // During render, so the note never shows a frame without its title.
-  const [hydratedPageId, setHydratedPageId] = useState<string | null>(null);
-  if (page && page.id === pageId && hydratedPageId !== pageId) {
-    setHydratedPageId(pageId);
-    setPageTitleDraft(page.title ?? "");
-    setPageTitleError(null);
-    setPageEmojiDraft(undefined);
-    setSummaryDraft(pageSummary ?? "");
+  // ─── Drafts follow the saved page ──────────────────────────────────────────
+  // During render, so the note never shows a frame without its title. A title or
+  // summary changed elsewhere is taken up too, unless it is being typed here: an
+  // old draft would be saved over the new one when its field closes.
+  const [saved, setSaved] = useState<{ title: string; summary: string } | null>(null);
+  const savedTitle = page?.title ?? "";
+  const savedSummary = pageSummary ?? "";
+  if (page && page.id === pageId && (saved?.title !== savedTitle || saved.summary !== savedSummary)) {
+    setSaved({ title: savedTitle, summary: savedSummary });
+    if (!saved || pageTitleDraft === saved.title) setPageTitleDraft(savedTitle);
+    if (!saved || summaryDraft === saved.summary) setSummaryDraft(savedSummary);
   }
 
   // Both drafts stand in until the page has them, then give way.

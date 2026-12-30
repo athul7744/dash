@@ -181,7 +181,7 @@ function TypedValue({ property, value, onChange }: { property: ResolvedPagePrope
         // One line of text, however many it wraps to.
         onChange={(event) => type(event.target.value.replace(/\n/g, " "))}
         onFocus={(event) => event.currentTarget.setSelectionRange(draft.length, draft.length)}
-        className={cn(FIELD, "field-sizing-content resize-none overflow-hidden [overflow-wrap:anywhere]")}
+        className={cn(FIELD, "field-sizing-content resize-none overflow-hidden")}
       />
     );
   }

@@ -334,6 +334,8 @@ body[data-display-font="bricolage"] {
     overflow-x: clip;
     touch-action: pan-x pan-y;
   }
+  /* Without this, a long link in a `field-sizing-content` field makes its form wider than the screen. */
+  textarea { overflow-wrap: anywhere; }
 }
 
 /* ── Smooth Transitions ── */

@@ -239,6 +239,7 @@ Important convention:
 - `src/lib/shared/item-colors.ts` — the 23 assignable color names shared by tags, tracker activities, and moods, with swatch, tag badge, grid cell, and chart/graph colors; stored names stay stable across all three. All of them are the one `hex`: `cell` is that fill under dark text, or white on the few deep colors. They are written as values because Tailwind 4's own colors of the same names are harsher
 - Year-grid labels and other informational metadata use the full `text-muted-foreground` rather than reduced-opacity variants. `EntityPopup` puts the Task, Bookmark, Quote, and Event cards on a solid `bg-background` backing.
 - `--background` in `src/app/globals.css` is `#fafafa` in light mode and `#050506` in dark. `--field-surface` (`bg-field`) sets search and form fields apart from the page and the cards; inline card editors, document titles, and the rich-text editor have no fill of their own.
+- Every `textarea` breaks long words (`overflow-wrap: anywhere` in the base layer), so a long link in a `field-sizing-content` field wraps and its form keeps its width.
 - `src/lib/dashboard/hero-action.ts` — pure rule+weighted-score picker (`chooseHeroAction`) for the hero's contextual nudge
 - `src/lib/dashboard/day-ring.ts` — pure geometry of the dashboard's ring: `hourRuns`, `arcPath`, `nowPoint`, and `describeRing` for its spoken label
 - `src/lib/tasks/due-groups.ts` — the due-date groups' query and paging (see [Tasks App Structure](#tasks-app-structure))

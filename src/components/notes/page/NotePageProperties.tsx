@@ -79,7 +79,6 @@ function OptionValue({ property, value, onChange }: { property: ResolvedPageProp
           placeholder={options.length > 0 ? "Find or add an option" : "Add an option"}
           aria-label="Find or add an option"
           className="max-sm:h-11 max-sm:px-4 sm:h-9 sm:text-sm"
-          autoFocus
           onKeyDown={(event) => {
             if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
             event.preventDefault();

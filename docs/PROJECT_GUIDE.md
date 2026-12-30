@@ -451,6 +451,7 @@ Additional notes editor behavior:
 - **Markdown shortcuts** — every block type can be created by typing its markdown (`#`, `>`, ` ``` `, `---`, `[]`, `![]()`, `!color`, …); `[[` autocompletes page links and `{date}` renders a date token. The full list is under "Shortcuts" in the page menu.
 - **Date tokens** — typing `{May 2, 2025}` or the date slash commands (`/today`, `/tomorrow`, `/date`) inserts an inline date chip, styled as a link-underline in tracker teal (dates read as time, matching the reference-chip link treatment). Date chips, reference chips and inline math are `selectable: false`: the caret steps over them, since a selected one would be replaced by the next letter typed.
 - **Hover grip** — a drag/menu handle appears in the left margin on hover; clicking it opens the block menu.
+- **Cards and the keyboard** — a press on a query, link card or task card never focuses the note, so only a field in it brings up the keyboard (`handleDOMEvents.mousedown` in `useSingleBlockEditor.ts`).
 - **Emoji icons** — pages and property definitions use a Fluent Emoji Flat picker for visual identity.
 
 Conventions:

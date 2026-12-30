@@ -228,6 +228,17 @@ export function useSingleBlockEditor({
       handleDOMEvents: {
         mousedown(view, event) {
           const target = event.target;
+          if (!(target instanceof Element)) return false;
+          const card = target.closest(".note-query-block, .note-link-embed, .note-task-embed");
+          if (card) {
+            // ProseMirror would select the card and focus the note, which brings up the keyboard.
+            // A control in it has its own press, and a finger on the rest of it types nothing.
+            const control = target.closest('button, a, input, textarea, label, [role="button"], [contenteditable="true"]');
+            if (control && card.contains(control)) return true;
+            if (!window.matchMedia("(pointer: coarse)").matches) return false;
+            event.preventDefault();
+            return true;
+          }
           if (!(target instanceof HTMLElement)) return false;
           // Suppress caret placement inside a live [[ref]] so the click opens it.
           if (resolveRef(view, target)) event.preventDefault();

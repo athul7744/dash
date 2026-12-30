@@ -11,6 +11,7 @@ import {
   Plus,
 } from "lucide-react";
 
+import { dispatchOpenEntity } from "@/components/links/EntityRefNode";
 import { QueryMenu } from "@/components/notes/QueryBlockMenu";
 import { PropertyIcon } from "@/components/notes/PropertyIcon";
 import { SpriteIcon } from "@/components/notes/SpriteIcon";
@@ -79,11 +80,9 @@ function SortableHeader({
 export function QueryBlockView({
   content,
   onUpdateContent,
-  onOpenPageReference,
 }: {
   content: string | null | undefined;
   onUpdateContent: (content: unknown) => void;
-  onOpenPageReference?: (title: string) => void;
 }) {
   const config = useMemo(() => decodeQueryConfig(content), [content]);
   const { definitions } = usePropertyDefinitions();
@@ -91,7 +90,7 @@ export function QueryBlockView({
   const { tags: allTags } = useAllTags();
 
   const { sql, params } = useMemo(() => buildQuerySQL(config, definitions), [config, definitions]);
-  const { data: results = [] } = useQuery<QueryResultRow>(sql, params);
+  const { data: results = [], isLoading } = useQuery<QueryResultRow>(sql, params);
   // Tags for the result pages, batched from entity_tags for the tags column.
   const rowTags = useEntityTags(useMemo(() => results.map((r) => r.id), [results]));
 
@@ -176,7 +175,7 @@ export function QueryBlockView({
       {/* Results */}
       <div className="py-0.5">
         {results.length === 0 ? (
-          <div className="py-5 text-center text-sm text-muted-foreground">No matching notes</div>
+          <div className="py-5 text-center text-sm text-muted-foreground">{isLoading ? "Loading…" : "No matching notes"}</div>
         ) : (
           <div className="overflow-x-auto">
             <div style={{ minWidth: `max(100%, ${TITLE_COL_MIN_PX + columns.length * DATA_COL_PX}px)` }}>
@@ -231,7 +230,7 @@ export function QueryBlockView({
                       <button
                         type="button"
                         className="min-h-11 min-w-0 truncate text-left text-[15px] font-medium outline-none hover:underline focus-visible:underline sm:min-h-10 sm:text-sm"
-                        onClick={() => onOpenPageReference?.(row.title)}
+                        onClick={() => dispatchOpenEntity("note", row.id)}
                       >
                         {row.title}
                       </button>

@@ -82,6 +82,33 @@ it("says which day a step was on, and takes steps made elsewhere", () => {
   expect(onShow).toHaveBeenCalledWith(KEY);
 });
 
+it("lets a slow step finish before the next, and goes on after one that fails", async () => {
+  const { history } = setup();
+  const order: string[] = [];
+  let finish = () => {};
+  const slow = {
+    undo: () => new Promise<void>((resolve) => {
+      finish = () => {
+        order.push("undone");
+        resolve();
+      };
+    }),
+    redo: async () => {
+      order.push("redone");
+      throw new Error("full");
+    },
+  };
+  act(() => history().record(slow));
+  act(() => history().undo());
+  act(() => history().redo());
+  expect(order).toEqual([]);
+  await act(async () => finish());
+  expect(order).toEqual(["undone", "redone"]);
+  act(() => history().undo());
+  await act(async () => finish());
+  expect(order).toEqual(["undone", "redone", "undone"]);
+});
+
 it("answers the keys, but not in a text field", () => {
   const undo = vi.fn();
   const redo = vi.fn();

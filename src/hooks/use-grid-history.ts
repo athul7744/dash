@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { GridCell } from "@/components/tracker/TimeGrid";
 import type { TimeGridModel } from "@/hooks/use-time-grid";
+import { logger } from "@/lib/shared/logger";
 import { localDateKey, localDayFromKey } from "@/lib/tracker/day-keys";
 
 /** One thing to take back or do again: a whole stroke, a mood, or a filled year. */
@@ -44,6 +45,8 @@ export function useGridHistory(grid: Pick<TimeGridModel, "setCell" | "rateDay" |
   const done = useRef<GridStep[]>([]);
   const undone = useRef<GridStep[]>([]);
   const stroke = useRef<HourChange[] | null>(null);
+  // A step that takes a while (a filled year), until it is done.
+  const running = useRef<Promise<void> | null>(null);
   const [counts, setCounts] = useState({ done: 0, undone: 0 });
   // A step runs long after the render it was made in, and needs the grid of now.
   const latest = useRef({ grid, onShow });
@@ -100,7 +103,16 @@ export function useGridHistory(grid: Pick<TimeGridModel, "setCell" | "rateDay" |
     stroke.current = null;
     update();
     if (next.dateKey) latest.current.onShow?.(next.dateKey);
-    void (back ? next.undo() : next.redo());
+    // After the step before it: redoing a year reads what its undo is still taking out.
+    const run = () => (back ? next.undo() : next.redo());
+    const result = running.current ? running.current.then(run) : run();
+    if (!result) return;
+    const settled = result
+      .catch((error) => logger.error(back ? "Undo failed:" : "Redo failed:", error))
+      .then(() => {
+        if (running.current === settled) running.current = null;
+      });
+    running.current = settled;
   }, [update]);
   const undo = useCallback(() => step(true), [step]);
   const redo = useCallback(() => step(false), [step]);

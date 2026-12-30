@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { addDays, format, isAfter, isSameDay, isSameMonth, startOfDay } from "date-fns";
 import { NotebookPen } from "lucide-react";
@@ -20,16 +20,6 @@ import { systemPageId } from "@/lib/notes/system-pages";
 import { nearScreen } from "@/lib/shared/near-screen";
 import { cn } from "@/lib/shared/utils";
 
-/** Runs once the page has a moment to spare, or half a second on if it never does. */
-function whenQuiet(run: () => void) {
-  if (typeof requestIdleCallback === "undefined") {
-    const timer = setTimeout(run, 50);
-    return () => clearTimeout(timer);
-  }
-  const id = requestIdleCallback(run, { timeout: 500 });
-  return () => cancelIdleCallback(id);
-}
-
 /**
  * The tracker's week journal: the days that have already happened, each a large
  * date threaded on a line, beside its own inline editor. A yellow dot on the line
@@ -38,8 +28,10 @@ function whenQuiet(run: () => void) {
  *
  * A day that is a highlight says so under its date, in the event's tag colours
  * (the same squircle the year views draw), so the week reads at a glance.
+ *
+ * Memoised: the tracker around it draws again on every painted hour.
  */
-export function WeekJournalDiary({ weekStart }: { weekStart: Date }) {
+export const WeekJournalDiary = memo(function WeekJournalDiary({ weekStart }: { weekStart: Date }) {
   const [today] = useState(() => new Date());
   const todayStart = useMemo(() => startOfDay(today), [today]);
 
@@ -70,13 +62,19 @@ export function WeekJournalDiary({ weekStart }: { weekStart: Date }) {
   }, [nearby]);
 
   // An editor takes long enough to build that seven at once hold up the scroll, so
-  // each waits for a quiet moment of its own.
+  // each waits for a quiet moment of its own, or half a second if none comes.
   const weekKey = journalDayKey(weekStart);
   const [built, setBuilt] = useState({ weekKey, days: 0 });
   if (built.weekKey !== weekKey) setBuilt({ weekKey, days: 0 });
   useEffect(() => {
     if (!nearby || built.days >= days.length) return;
-    return whenQuiet(() => setBuilt((now) => ({ ...now, days: now.days + 1 })));
+    const build = () => setBuilt((now) => ({ ...now, days: now.days + 1 }));
+    if (typeof requestIdleCallback === "undefined") {
+      const timer = setTimeout(build, 50);
+      return () => clearTimeout(timer);
+    }
+    const id = requestIdleCallback(build, { timeout: 500 });
+    return () => cancelIdleCallback(id);
   }, [nearby, built, days.length]);
 
   const activeDays = nearby ? days : [];
@@ -167,4 +165,4 @@ export function WeekJournalDiary({ weekStart }: { weekStart: Date }) {
       )}
     </div>
   );
-}
+});

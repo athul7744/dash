@@ -78,7 +78,8 @@ export interface TimeGridModel {
 
 /** A copy of the map with one entry set, or removed with null. */
 function withEntry<T>(prev: Map<string, T>, key: string, entry: T | null): Map<string, T> {
-  if (entry === null && !prev.has(key)) return prev;
+  // The same again is no change, and a new map would draw the whole grid once more.
+  if (entry === null ? !prev.has(key) : prev.get(key) === entry) return prev;
   const next = new Map(prev);
   if (entry === null) next.delete(key);
   else next.set(key, entry);

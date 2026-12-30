@@ -282,7 +282,8 @@ export function TrackerWorkspace() {
                 active={view === "activity"}
                 year={selectedYear}
                 onDayClick={handleDayClick}
-                optimisticTimeLogs={grid.optimisticTimeLogs}
+                // Only while it shows: each painted hour would otherwise draw the hidden year again.
+                optimisticTimeLogs={view === "activity" ? grid.optimisticTimeLogs : undefined}
                 headerLeft={
                   <YearSelect years={years} value={selectedYear} onChange={setSelectedYear} />
                 }
@@ -298,8 +299,8 @@ export function TrackerWorkspace() {
                 year={selectedYear}
                 onDayClick={handleDayClick}
                 moods={moods}
-                optimisticRatings={grid.optimisticRatings}
-                optimisticTimeLogs={grid.optimisticTimeLogs}
+                optimisticRatings={view === "mood" ? grid.optimisticRatings : undefined}
+                optimisticTimeLogs={view === "mood" ? grid.optimisticTimeLogs : undefined}
                 headerLeft={
                   <YearSelect years={years} value={selectedYear} onChange={setSelectedYear} />
                 }

@@ -120,7 +120,9 @@ interface YearActivityGridProps {
   active?: boolean;
 }
 
-export function YearActivityGrid({ year, onDayClick, headerLeft, optimisticTimeLogs, active = true }: YearActivityGridProps) {
+export function YearActivityGrid({ year, onDayClick, headerLeft, optimisticTimeLogs: unsaved, active = true }: YearActivityGridProps) {
+  // None given and none there are the same, so showing the view again draws nothing anew.
+  const optimisticTimeLogs = unsaved?.size ? unsaved : undefined;
   const [activeFilter, setActiveFilter] = useState<string | null>(null);
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
   const [popoverPos, setPopoverPos] = useState<{ x: number; y: number } | null>(null);

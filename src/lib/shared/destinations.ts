@@ -1,5 +1,6 @@
-import { CalendarDays, Flag, LayoutDashboard, Network, Tags, Trash2 } from "lucide-react";
+import { CalendarDays, Flag, Network, Tags, Trash2 } from "lucide-react";
 
+import { DashIcon } from "@/components/shell/DashIcon";
 import { type AppConfig } from "@/lib/shared/apps";
 
 /**
@@ -21,7 +22,7 @@ export const homeApp: AppConfig = {
   name: "Dash",
   description: "Today at a glance: your hours, tasks, journal and one thing to revisit",
   href: "/",
-  icon: LayoutDashboard,
+  icon: DashIcon,
 };
 
 export const dayApp: AppConfig = {

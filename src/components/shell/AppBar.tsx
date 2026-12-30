@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { Logs, MoreHorizontal, MoreVertical, Search, Settings } from "lucide-react";
 
 import { LogViewerDialog } from "@/components/LogViewerDialog";
+import { DashIcon } from "@/components/shell/DashIcon";
 import { SharedPart } from "@/components/motion/ScreenTransition";
 import { useCommandPalette } from "@/components/command/CommandPaletteProvider";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -19,29 +20,16 @@ import { cn } from "@/lib/shared/utils";
 /** Everywhere the app bar has no room for: reached from the More menu. */
 const PLACES = [yearApp, graphApp, tagsApp, trashApp];
 
-function DashMark({ word }: { word?: boolean }) {
-  return (
-    <span className="font-heading text-[21px] leading-none font-bold tracking-tight text-foreground" data-app="home">
-      {word ? "Dash" : "D"}
-      <span className="text-app">.</span>
-    </span>
-  );
-}
-
 /**
  * The six apps and Dash, with the current one named. One set of links in two
  * places: along the bottom of a phone, and inside the header on a desktop.
  */
 export function AppLinks({ current, placement }: { current?: string; placement: "bar" | "header" }) {
   const bar = placement === "bar";
-  const items = [
-    { ...homeApp, Icon: null },
-    ...APPS.map((app) => ({ ...app, Icon: app.icon })),
-  ];
 
   return (
     <nav aria-label="Apps" className={cn("flex items-center", bar ? "w-full" : "gap-0.5")}>
-      {items.map(({ id, name, href, Icon }) => {
+      {[homeApp, ...APPS].map(({ id, name, href, icon: Icon }) => {
         const active = id === current;
         const link = (
           <Link
@@ -58,11 +46,11 @@ export function AppLinks({ current, placement }: { current?: string; placement: 
               // On a phone the named app takes the slack; with none named (Day,
               // Year, Trash…) the icons share the width evenly.
               bar && (active ? "flex-[1_0_auto] px-3" : current ? "flex-[0_1_41px]" : "flex-1"),
-              !bar && active && (id === "home" ? "px-4" : "md:px-4"),
+              !bar && active && "md:px-4",
             )}
           >
-            {Icon ? <Icon className="size-[21px] shrink-0" aria-hidden /> : <DashMark word={active} />}
-            {active && Icon ? (
+            <Icon className="size-[21px] shrink-0" aria-hidden />
+            {active ? (
               <span className="font-heading text-base leading-none font-bold tracking-tight text-foreground max-sm:data-[long=true]:text-[15px] sm:max-md:hidden" data-long={name.length > 7}>
                 {name}
                 <span className="text-app">.</span>
@@ -108,8 +96,8 @@ export function PhoneAppBar({ current, tools }: { current?: string; tools?: Reac
       >
         {tools ? (
           <>
-            <Link href="/" aria-label="Dash" className={cn(shell, "size-14 shrink-0 justify-center")}>
-              <DashMark />
+            <Link href="/" aria-label="Dash" data-app="home" className={cn(shell, "size-14 shrink-0 justify-center text-app")}>
+              <DashIcon className="size-[23px]" aria-hidden />
             </Link>
             <div role="toolbar" aria-label="Page tools" className={cn(shell, "min-w-0 flex-1 justify-between")}>{tools}</div>
           </>

@@ -1,7 +1,8 @@
 import type { Editor, JSONContent } from "@tiptap/core";
-import { Calendar, CalendarDays, CalendarPlus, Code2, Database, Heading1, Heading2, Heading3, Heading4, Heading5, ImageIcon, Link2, ListTodo, Minus, Paintbrush, Quote, Sigma, SquareArrowOutUpRight, Table2, TextCursorInput, Type, type LucideIcon } from "lucide-react";
+import { Calendar, CalendarDays, CalendarPlus, Code2, Database, Heading1, Heading2, Heading3, Heading4, Heading5, ImageIcon, Info, Lightbulb, Link2, ListTodo, Minus, OctagonAlert, Paintbrush, Quote, Sigma, SquareArrowOutUpRight, Table2, TextCursorInput, TriangleAlert, Type, type LucideIcon } from "lucide-react";
 
 import { DATE_TOKEN_NODE_TYPE, formatDateLabel, getRelativeDate } from "@/lib/notes/date-tokens";
+import { CALLOUTS, CALLOUT_KINDS, type CalloutKind } from "@/lib/notes/editor/callout";
 import { encodeQueryConfig } from "@/lib/notes/query-block-content";
 import { filterSlashCommands, groupSlashCommands, type SlashCommandSection } from "@/lib/notes/slash-command-filter";
 export type { SlashCommandSection } from "@/lib/notes/slash-command-filter";
@@ -22,6 +23,8 @@ export type SlashCommand = {
    *  instead of inserting `createContent` directly. */
   custom?: "date-picker" | "image-picker" | "link-embed" | "link";
 };
+
+export const CALLOUT_ICONS: Record<CalloutKind, LucideIcon> = { note: Info, tip: Lightbulb, important: OctagonAlert, warning: TriangleAlert };
 
 function createParagraphNode(text: string): JSONContent {
   return {
@@ -108,6 +111,7 @@ function emptyMathBlockDocument(): JSONContent {
 
 export const slashCommandSections: Array<{ id: SlashCommandSection; title: string; icon: LucideIcon }> = [
   { id: "basic", title: "Basic", icon: TextCursorInput },
+  { id: "callouts", title: "Callouts", icon: Info },
   { id: "structure", title: "Structure", icon: Table2 },
   { id: "media", title: "Media", icon: ImageIcon },
   { id: "dates", title: "Dates", icon: Calendar },
@@ -183,9 +187,19 @@ export const slashCommands: SlashCommand[] = [
     description: "Start a block quote.",
     shortcut: "/quote",
     icon: Quote,
-    keywords: ["blockquote", "quote", "callout"],
+    keywords: ["blockquote", "quote"],
     createContent: () => emptyBlockquoteDocument(),
   },
+  ...CALLOUT_KINDS.map((kind): SlashCommand => ({
+    id: `callout-${kind}`,
+    section: "callouts",
+    title: CALLOUTS[kind].label,
+    description: CALLOUTS[kind].description,
+    shortcut: `/${kind}`,
+    icon: CALLOUT_ICONS[kind],
+    keywords: ["callout", "box", "admonition", kind],
+    createContent: () => ({ type: "doc", content: [{ type: "blockquote", attrs: { callout: kind }, content: [{ type: "paragraph" }] }] }),
+  })),
   {
     id: "task-list",
     section: "structure",

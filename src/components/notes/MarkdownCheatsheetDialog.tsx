@@ -16,6 +16,7 @@ const GROUPS: Group[] = [
     items: [
       { keys: "#  …  #####", label: "Heading 1 – 5" },
       { keys: ">", label: "Quote" },
+      { keys: "/note   /tip", label: "Callout (also /important, /warning)" },
       { keys: "[]   [x]", label: "To-do, empty or done" },
       { keys: "```", label: "Code block" },
       { keys: "---", label: "Divider" },

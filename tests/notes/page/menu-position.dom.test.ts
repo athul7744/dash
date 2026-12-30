@@ -25,6 +25,14 @@ describe("placeMenu", () => {
     expect(placed.maxHeight).toBe(194);
   });
 
+  it("moves over its line, whole, when it may and neither side has the room", () => {
+    const placed = placeMenu({ width: 200, height: 250 }, at(300), bounds, "above", true);
+    expect(placed.top).toBeGreaterThanOrEqual(100);
+    expect(placed.top + 250).toBeLessThanOrEqual(400);
+    expect(placed.maxHeight).toBeGreaterThanOrEqual(250);
+    expect(placeMenu({ width: 200, height: 100 }, at(300), bounds, "above", true).top).toBe(194);
+  });
+
   it("keeps both edges on the screen", () => {
     expect(placeMenu({ width: 200, height: 50 }, at(150, 360), bounds).left).toBe(182);
     expect(placeMenu({ width: 370, height: 50 }, at(150, -5), bounds).left).toBe(8);

@@ -79,7 +79,7 @@ export function applySlashCommand(editor: Editor, command: SlashCommand, ctx: Sl
     tr.setNodeAttribute(blockPos, "blockType", blockType);
     tr.setSelection(TextSelection.create(tr.doc, linePos + 1 + text.length));
   } else if (node.type.name === "blockquote") {
-    tr.replaceWith(linePos, linePos + line.nodeSize, node.type.create(null, schema.nodes.paragraph.create(null, line.content)));
+    tr.replaceWith(linePos, linePos + line.nodeSize, node.type.create(node.attrs, schema.nodes.paragraph.create(null, line.content)));
     tr.setNodeAttribute(blockPos, "blockType", blockType);
     tr.setSelection(TextSelection.create(tr.doc, ctx.from + 1));
   } else {

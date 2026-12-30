@@ -17,6 +17,7 @@ import { Selection, TextSelection } from "@tiptap/pm/state";
 
 import { getPageReferenceQuery } from "@/lib/notes/editor-document-helpers";
 import { BLOCK_NODE_TYPE } from "@/lib/notes/editor/block-document";
+import { INK_MARKS, isInkColor, type InkColor, type InkKind } from "@/lib/notes/editor/ink";
 
 /** Lines that can become a checkbox, and back. */
 const CHECKLIST_LINES = new Set(["paragraph", "heading", "taskLine"]);
@@ -145,4 +146,20 @@ export function toggleChecklist(editor: Editor, atCaret: boolean): void {
     }
   }
   finish(editor, tr);
+}
+
+/** The colours at the caret, or at the start of the selection. */
+export function inkAt(editor: Editor): Record<InkKind, InkColor | null> {
+  const of = (kind: InkKind) => {
+    const color: unknown = editor.getAttributes(INK_MARKS[kind]).color;
+    return isInkColor(color) ? color : null;
+  };
+  return { text: of("text"), highlight: of("highlight") };
+}
+
+/** Colour the selected words, or with none selected, what is typed next. Null takes the colour off. */
+export function setInk(editor: Editor, atCaret: boolean, kind: InkKind, color: InkColor | null): void {
+  const chain = editor.chain().focus(atCaret ? null : "end");
+  if (color) chain.setMark(INK_MARKS[kind], { color }).run();
+  else chain.unsetMark(INK_MARKS[kind]).run();
 }

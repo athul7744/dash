@@ -20,7 +20,9 @@ import { LINKED_FROM_ID, NoteOutlineMargin, NoteOutlineSheet, type OutlineTarget
 import { NotesEditorContent } from "./NotesEditorContent";
 import { EmptyState } from "@/components/shell/EmptyState";
 import { NotesEditorMainSkeleton } from "@/components/notes/NotesPageSkeleton";
-import { openInsertMenu, startLink, toggleChecklist } from "@/lib/notes/editor/note-tools";
+import type { InkAtCaret } from "@/components/notes/page/TextColorButton";
+import type { InkColor, InkKind } from "@/lib/notes/editor/ink";
+import { inkAt, openInsertMenu, setInk, startLink, toggleChecklist } from "@/lib/notes/editor/note-tools";
 import { buildNoteBlockTree, flattenNoteBlockTree } from "@/lib/notes/notes-tree";
 import { useNotePageActions, type CopyFormat } from "./useNotePageActions";
 import { buildOutlineEntries, formatTimestampLabel, normalizePageEmoji, parseProperties, resolveNoteTags } from "./utils";
@@ -321,6 +323,8 @@ export function NotePageShell({
     insertBlock: () => runTool(openInsertMenu),
     startLink: () => runTool(startLink),
     toggleChecklist: () => runTool(toggleChecklist),
+    getInk: () => (singleEditorRef.current ? inkAt(singleEditorRef.current) : { text: null, highlight: null }),
+    setInk: (kind: InkKind, color: InkColor | null) => runTool((editor, atCaret) => setInk(editor, atCaret, kind, color)),
     undo: runUndo,
     redo: runRedo,
   }), [runTool, runUndo, runRedo]);
@@ -457,6 +461,8 @@ export type NotePageShellHandle = {
   insertBlock: () => void;
   startLink: () => void;
   toggleChecklist: () => void;
+  getInk: () => InkAtCaret;
+  setInk: (kind: InkKind, color: InkColor | null) => void;
   undo: () => void;
   redo: () => void;
 };

@@ -1,4 +1,4 @@
-export type SlashCommandSection = "basic" | "structure" | "media" | "dates" | "color" | "advanced";
+export type SlashCommandSection = "basic" | "callouts" | "structure" | "media" | "dates" | "color" | "advanced";
 
 export interface SlashCommandSearchable {
   id: string;

@@ -21,6 +21,8 @@ vi.mock("@/components/tags/TagSelector", () => ({
 
 afterEach(cleanup);
 
+const noInk = () => ({ text: null, highlight: null });
+
 function barProps(over: Partial<NoteBarProps> = {}): NoteBarProps {
   return {
     pageId: "p1",
@@ -35,6 +37,8 @@ function barProps(over: Partial<NoteBarProps> = {}): NoteBarProps {
     onToggleFavorite: vi.fn(),
     onCopyDocument: vi.fn(),
     getText: () => "Coast walk",
+    getInk: () => ({ text: null, highlight: null }),
+    onInk: vi.fn(),
     onDelete: vi.fn(),
     onUndo: vi.fn(),
     onRedo: vi.fn(),
@@ -114,7 +118,7 @@ describe("the phone's tools", () => {
   it("runs the matching command, without taking the caret out of the text", () => {
     const run = { onInsert: vi.fn(), onLink: vi.fn(), onChecklist: vi.fn(), onUndo: vi.fn(), onRedo: vi.fn() };
     const onTagIdsChange = vi.fn();
-    render(<NoteTools isReady canUndo canRedo tagIds={["t1"]} onTagIdsChange={onTagIdsChange} {...run} />);
+    render(<NoteTools isReady canUndo canRedo tagIds={["t1"]} onTagIdsChange={onTagIdsChange} getInk={noInk} onInk={() => {}} {...run} />);
     Object.values(run).forEach((action, index) => {
       const button = screen.getByRole("button", { name: LABELS[index] });
       const press = createEvent.pointerDown(button);
@@ -127,8 +131,21 @@ describe("the phone's tools", () => {
     expect(onTagIdsChange).toHaveBeenCalledWith(["t1", "new"]);
   });
 
+  it("colours words and what is behind them, and shows what is there now", async () => {
+    const onInk = vi.fn();
+    render(<NoteTools isReady canUndo canRedo tagIds={[]} onTagIdsChange={() => {}} getInk={() => ({ text: "red", highlight: null })} onInk={onInk} onInsert={() => {}} onLink={() => {}} onChecklist={() => {}} onUndo={() => {}} onRedo={() => {}} />);
+    const open = () => act(async () => { fireEvent.click(screen.getByRole("button", { name: "Text color" })); });
+    await open();
+    expect(screen.getByRole("button", { name: "Text red" }).getAttribute("aria-pressed")).toBe("true");
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Highlight blue" })); });
+    expect(onInk).toHaveBeenLastCalledWith("highlight", "blue");
+    await open();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "No text color" })); });
+    expect(onInk).toHaveBeenLastCalledWith("text", null);
+  });
+
   it("waits for the note, and for something to undo", () => {
-    render(<NoteTools isReady={false} canUndo={false} canRedo={false} tagIds={[]} onTagIdsChange={() => {}} onInsert={() => {}} onLink={() => {}} onChecklist={() => {}} onUndo={() => {}} onRedo={() => {}} />);
+    render(<NoteTools isReady={false} canUndo={false} canRedo={false} tagIds={[]} onTagIdsChange={() => {}} getInk={noInk} onInk={() => {}} onInsert={() => {}} onLink={() => {}} onChecklist={() => {}} onUndo={() => {}} onRedo={() => {}} />);
     for (const label of LABELS) expect(screen.getByRole<HTMLButtonElement>("button", { name: label }).disabled).toBe(true);
   });
 });

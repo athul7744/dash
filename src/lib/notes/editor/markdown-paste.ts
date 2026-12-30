@@ -18,6 +18,7 @@
  * insert and `BlockNormalize` guarantees the one-content-node-per-block shape.
  */
 
+import { readCalloutMarker, type CalloutKind } from "@/lib/notes/editor/callout";
 import { getText, getTextSerializersFromSchema, type JSONContent } from "@tiptap/core";
 import { Fragment, Slice } from "@tiptap/pm/model";
 import { Selection, TextSelection } from "@tiptap/pm/state";
@@ -231,8 +232,15 @@ function blockquoteBlock(node: Blockquote): JSONContent {
   // Blockquote content is `blockContent+` (not blocks), so its children flatten
   // to content nodes — multiple paragraphs stay inside the one blockquote.
   const inner: JSONContent[] = [];
-  for (const child of node.children as RootContent[]) {
-    if (child.type === "paragraph") inner.push({ type: "paragraph", content: inlineFrom(child.children) });
+  let callout: CalloutKind | null = null;
+  for (const [index, child] of (node.children as RootContent[]).entries()) {
+    const lead = index === 0 && child.type === "paragraph" ? child.children[0] : null;
+    const marker = lead?.type === "text" ? readCalloutMarker(lead.value) : null;
+    if (marker && lead?.type === "text" && child.type === "paragraph") {
+      callout = marker.kind;
+      const rest = [...(marker.rest ? [{ ...lead, value: marker.rest }] : []), ...child.children.slice(1)];
+      if (rest.length > 0) inner.push({ type: "paragraph", content: inlineFrom(rest) });
+    } else if (child.type === "paragraph") inner.push({ type: "paragraph", content: inlineFrom(child.children) });
     else if (child.type === "heading") inner.push({ type: "heading", attrs: { level: Math.min(Math.max(child.depth, 1), MAX_HEADING_LEVEL) }, content: inlineFrom(child.children) });
     else {
       const text = mdastText(child).trim();
@@ -240,7 +248,7 @@ function blockquoteBlock(node: Blockquote): JSONContent {
     }
   }
   if (inner.length === 0) inner.push({ type: "paragraph" });
-  return makeBlock({ type: "blockquote", content: inner });
+  return makeBlock({ type: "blockquote", ...(callout ? { attrs: { callout } } : {}), content: inner });
 }
 
 function codeBlock(node: Code): JSONContent {

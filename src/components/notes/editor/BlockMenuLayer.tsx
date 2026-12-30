@@ -11,20 +11,22 @@ import { useEffect, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 
-import { BlockContextMenuContent } from "@/components/notes/BlockContextMenu";
+import { BlockContextMenuContent, BlockStyleMenu } from "@/components/notes/BlockContextMenu";
 import {
-  getBlockContextMenuOptions,
+  getMoveOptions,
   type BlockContextMenuActionId,
   type BlockContextMenuTextStyle,
 } from "@/components/notes/block-context-menu-options";
-import type { BlockColorKey } from "@/components/notes/NoteBlockEditorColor";
 
 import {
   moveBlockUp,
   moveBlockDown,
   indentBlock,
   outdentBlock,
+  blockStyle,
+  setBlockStyle,
   type BlockCommand,
+  type BlockStyle,
 } from "@/lib/notes/editor/block-commands";
 import { BLOCK_MENU_EVENT, type BlockMenuEventDetail } from "./blockNodeViewDom";
 import { AnchoredMenu, type MenuAnchor } from "./menu-position";
@@ -35,7 +37,7 @@ function textStyleOf(typeName: string | undefined, level: unknown): BlockContext
   return null;
 }
 
-type MenuState = { pos: number; anchor: MenuAnchor } | null;
+type MenuState = { pos: number; anchor: MenuAnchor; styling?: boolean } | null;
 
 export function BlockMenuLayer({ editor }: { editor: Editor | null }) {
   const [menu, setMenu] = useState<MenuState>(null);
@@ -113,18 +115,13 @@ export function BlockMenuLayer({ editor }: { editor: Editor | null }) {
   };
 
   const handleAction = (actionId: BlockContextMenuActionId) => {
+    if (actionId === "style") return setMenu({ ...menu, styling: true });
     setMenu(null);
     switch (actionId) {
       case "move-up": return runOnBlock(moveBlockUp);
       case "move-down": return runOnBlock(moveBlockDown);
       case "indent": return runOnBlock(indentBlock);
       case "outdent": return runOnBlock(outdentBlock);
-      case "convert-paragraph": return setContentNode("paragraph");
-      case "convert-heading-1": return setContentNode("heading", 1);
-      case "convert-heading-2": return setContentNode("heading", 2);
-      case "convert-heading-3": return setContentNode("heading", 3);
-      case "convert-heading-4": return setContentNode("heading", 4);
-      case "convert-heading-5": return setContentNode("heading", 5);
       case "delete":
         editor.commands.deleteRange({ from: pos, to: pos + node.nodeSize });
         return;
@@ -133,29 +130,31 @@ export function BlockMenuLayer({ editor }: { editor: Editor | null }) {
     }
   };
 
-  const handleColorSelect = (color: BlockColorKey | null) => {
+  const handleStyle = (style: BlockStyle | null) => {
     setMenu(null);
-    const contentPos = pos + 1;
-    editor.commands.command(({ state, tr, dispatch }) => {
-      const contentNode = state.doc.nodeAt(contentPos);
-      if (!contentNode) return false;
-      if (dispatch) dispatch(tr.setNodeMarkup(contentPos, undefined, { ...contentNode.attrs, color }));
-      return true;
-    });
+    editor.commands.command(({ state, dispatch }) => setBlockStyle(style, pos)(state, dispatch));
   };
 
-  const options = getBlockContextMenuOptions({
-    blockType: node.attrs.blockType || "text",
-    textStyle,
-    canMoveUp,
-    canMoveDown,
-    canIndent: canMoveUp,
-    canOutdent,
-  });
+  const handleTextStyle = (next: BlockContextMenuTextStyle) => {
+    setMenu(null);
+    if (next === textStyle) return;
+    if (next === "paragraph") return setContentNode("paragraph");
+    setContentNode("heading", Number(next.slice(-1)) as 1 | 2 | 3 | 4 | 5);
+  };
 
   return (
-    <AnchoredMenu anchor={menu.anchor} prefer="above" data-block-context-menu="true" className="z-50 w-max p-1">
-      <BlockContextMenuContent options={options} onAction={handleAction} onColorSelect={handleColorSelect} />
+    <AnchoredMenu anchor={menu.anchor} prefer="above" mayCover data-block-context-menu="true" className="z-50 w-max">
+      {menu.styling ? (
+        <BlockStyleMenu current={blockStyle(node)} canCallout={textStyle !== null || first?.type.name === "blockquote"} onSelect={handleStyle} />
+      ) : (
+        <BlockContextMenuContent
+          textStyle={textStyle}
+          style={blockStyle(node)}
+          moves={getMoveOptions({ canMoveUp, canMoveDown, canIndent: canMoveUp, canOutdent })}
+          onTextStyle={handleTextStyle}
+          onAction={handleAction}
+        />
+      )}
     </AnchoredMenu>
   );
 }

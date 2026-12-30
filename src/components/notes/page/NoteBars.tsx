@@ -10,6 +10,8 @@ import { MoreMenu } from "@/components/shell/AppBar";
 import { TagSelector } from "@/components/tags/TagSelector";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ShareItem } from "@/components/shell/ShareItem";
+import type { InkColor, InkKind } from "@/lib/notes/editor/ink";
+import { TextColorButton, type InkAtCaret } from "./TextColorButton";
 import type { CopyFormat } from "./useNotePageActions";
 import { starred } from "@/lib/shared/flourish";
 import { cn } from "@/lib/shared/utils";
@@ -48,6 +50,8 @@ export type NoteBarProps = {
   onDelete: () => void;
   onUndo: () => void;
   onRedo: () => void;
+  getInk: () => InkAtCaret;
+  onInk: (kind: InkKind, color: InkColor | null) => void;
   canUndo: boolean;
   canRedo: boolean;
   /** The path to this page. */
@@ -123,6 +127,7 @@ export function NoteDesktopBar(props: NoteBarProps) {
       </BarButton>
       <div className="min-w-0 flex-1 px-1.5">{props.path}</div>
       <EditedTime {...props} className="mr-1.5 h-9 shrink-0" />
+      <TextColorButton disabled={!props.isReady} side="bottom" className={BAR_BUTTON} iconClassName="size-[18px]" getInk={props.getInk} onInk={props.onInk} />
       <BarButton label="Undo" disabled={!props.canUndo} onClick={props.onUndo}>
         <Undo2 className="size-[18px]" aria-hidden />
       </BarButton>
@@ -215,6 +220,8 @@ function NotePageMenu({
 
 type NoteToolsProps = {
   isReady: boolean;
+  getInk: () => InkAtCaret;
+  onInk: (kind: InkKind, color: InkColor | null) => void;
   canUndo: boolean;
   canRedo: boolean;
   tagIds: string[];
@@ -230,7 +237,7 @@ type NoteToolsProps = {
  * The tools in the phone's app bar. Pressing one must not take the focus: that
  * would drop the keyboard and the caret the tool is about to work at.
  */
-export function NoteTools({ isReady, canUndo, canRedo, tagIds, onInsert, onLink, onChecklist, onTagIdsChange, onUndo, onRedo }: NoteToolsProps) {
+export function NoteTools({ isReady, getInk, onInk, canUndo, canRedo, tagIds, onInsert, onLink, onChecklist, onTagIdsChange, onUndo, onRedo }: NoteToolsProps) {
   const keepFocus = {
     onPointerDown: (event: React.PointerEvent) => event.preventDefault(),
     onMouseDown: (event: React.MouseEvent) => event.preventDefault(),
@@ -247,6 +254,7 @@ export function NoteTools({ isReady, canUndo, canRedo, tagIds, onInsert, onLink,
       <BarButton label="Checklist" disabled={!isReady} onClick={onChecklist} {...keepFocus}>
         <ListChecks className="size-5" aria-hidden />
       </BarButton>
+      <TextColorButton disabled={!isReady} side="top" className={BAR_BUTTON} iconClassName="size-5" getInk={getInk} onInk={onInk} />
       <TagSelector
         selectedTagIds={tagIds}
         onSelectedTagIdsChange={onTagIdsChange}

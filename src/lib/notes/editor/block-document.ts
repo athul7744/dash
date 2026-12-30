@@ -22,6 +22,7 @@ import type { JSONContent } from "@tiptap/core";
 import { v4 as uuidv4 } from "uuid";
 
 import { normalizeNoteDocument, serializeNoteDocument } from "@/lib/notes/notes-content";
+import { pourInk, stowInk } from "@/lib/notes/editor/ink";
 import { parseRank } from "@/lib/shared/ranked-order";
 
 export const BLOCK_NODE_TYPE = "block";
@@ -59,7 +60,7 @@ function contentNodesOf(row: BlockDocumentRow): JSONContent[] {
   const doc = normalizeNoteDocument(row.content) as JSONContent;
   const nodes = Array.isArray(doc.content) ? doc.content : [];
   // Every block must hold at least one content node so the schema stays valid.
-  return nodes.length > 0 ? nodes : [{ type: "paragraph" }];
+  return nodes.length > 0 ? pourInk(nodes) : [{ type: "paragraph" }];
 }
 
 /**
@@ -185,7 +186,7 @@ export function decomposeDoc(doc: JSONContent): DecomposedBlock[] {
       blockId,
       parentId,
       type,
-      content: serializeNoteDocument({ type: "doc", content: contentNodes }),
+      content: serializeNoteDocument({ type: "doc", content: stowInk(contentNodes) }),
       order,
     });
 

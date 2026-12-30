@@ -1,4 +1,5 @@
 import { formatRefTokenFromAttrs, ENTITY_REF_NODE_TYPE } from "@/lib/links/tokens";
+import { calloutKind } from "@/lib/notes/editor/callout";
 import { DATE_TOKEN_NODE_TYPE, dateLabelToToken } from "@/lib/notes/date-tokens";
 import { LINK_EMBED_NODE_TYPE, linkEmbedMarkdown, linkEmbedSearchText, parseLinkEmbedAttrs } from "@/lib/notes/link-embed";
 
@@ -352,11 +353,12 @@ function serializeMarkdownBlock(node: unknown): string {
   }
 
   if (node.type === "blockquote") {
-    return getNodeContent(node)
+    const lines = getNodeContent(node)
       .map((child) => serializeMarkdownBlock(child))
       .filter((line) => line.length > 0)
-      .map((line) => line.split("\n").map((segment) => `> ${segment}`).join("\n"))
-      .join("\n");
+      .map((line) => line.split("\n").map((segment) => `> ${segment}`).join("\n"));
+    const kind = calloutKind(getNodeAttrs(node)?.callout);
+    return [...(kind ? [`> [!${kind.toUpperCase()}]`] : []), ...lines].join("\n");
   }
 
   if (node.type === "codeBlock") {

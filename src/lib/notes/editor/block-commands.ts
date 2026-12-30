@@ -15,6 +15,8 @@
  * original block keeps its id/edges and the new one gets a fresh id.
  */
 
+import type { BlockColorKey } from "@/components/notes/NoteBlockEditorColor";
+import type { CalloutKind } from "@/lib/notes/editor/callout";
 import type { EditorState, Transaction } from "@tiptap/pm/state";
 import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
 import { canSplit } from "@tiptap/pm/transform";
@@ -618,4 +620,38 @@ export function typeBelowBlock(state: EditorState, dispatch: Dispatch, text: str
   const { selection } = state;
   if (!(selection instanceof NodeSelection) || !selection.node.isBlock || !selection.node.isAtom) return false;
   return splitBlock(state, (tr) => dispatch(tr.insertText(text)));
+}
+
+/** A block is coloured or is a callout, never both. */
+export type BlockStyle = { color: BlockColorKey; callout?: undefined } | { callout: CalloutKind; color?: undefined };
+
+export function blockStyle(block: PMNode): BlockStyle | null {
+  const { callout, color } = block.firstChild?.attrs ?? {};
+  return callout ? { callout } : color ? { color } : null;
+}
+
+/** Colour the block at `pos`, make it a callout, or with null make it plain. Each takes the place of the other. */
+export function setBlockStyle(style: BlockStyle | null, pos: number): BlockCommand {
+  return (state, dispatch) => {
+    const { blockquote, paragraph } = state.schema.nodes;
+    const at = pos + 1;
+    const line = state.doc.nodeAt(pos)?.firstChild;
+    if (!line) return false;
+    const color = style?.color ?? null;
+    const colored = (node: PMNode) => ("color" in node.attrs ? node.type.create({ ...node.attrs, color }, node.content, node.marks) : node);
+
+    let next: PMNode | PMNode[];
+    if (style?.callout) {
+      if (line.type === blockquote) next = blockquote.create({ ...line.attrs, color: null, callout: style.callout }, line.content);
+      else if (line.type.name === "paragraph" || line.type.name === "heading") next = blockquote.create({ callout: style.callout }, paragraph.create(null, line.content));
+      else return false;
+    } else if (line.attrs.callout) {
+      // Out of its box: the lines it held.
+      next = line.children.map(colored);
+    } else {
+      next = colored(line);
+    }
+    if (dispatch) dispatch(state.tr.replaceWith(at, at + line.nodeSize, next));
+    return true;
+  };
 }

@@ -6,6 +6,7 @@ import type { Editor } from "@tiptap/core";
 import { SingleBlockEditor } from "@/components/notes/editor/SingleBlockEditor";
 import { NOTE_EDITOR_EXTENSIONS } from "@/lib/notes/editor/extensions";
 import { readPageBanner } from "@/lib/notes/banner";
+import type { NoteText } from "@/lib/notes/note-text";
 import type { NoteAttachmentRow, NoteBlockRow } from "@/hooks/use-notes";
 
 import { NoteHead, type NoteHeadProps } from "./NoteHead";
@@ -25,6 +26,7 @@ export function NotesEditorContent({
   onSingleEditorChange,
   foot,
   isLocked,
+  text,
   ...head
 }: Omit<NoteHeadProps, "hasBanner" | "bannerSlot"> & {
   pageId: string;
@@ -32,6 +34,7 @@ export function NotesEditorContent({
   /** Every file on the page: the banner reads its image and its picker from these. */
   attachments: NoteAttachmentRow[];
   pageProperties: Record<string, unknown>;
+  text: NoteText;
   notePageTitles: string[];
   notePageEmojiByTitle: Record<string, string | null>;
   onOpenPageReference: (title: string) => void;
@@ -45,7 +48,7 @@ export function NotesEditorContent({
   const hasBanner = Boolean(bannerId && attachments.some((attachment) => attachment.id === bannerId));
 
   return (
-    <article className="note-sheet note-arrive min-w-0">
+    <article className="note-sheet note-arrive min-w-0" data-font={text.font ?? undefined} data-text-size={text.textSize ?? undefined}>
       <div className="max-sm:px-3.5">
         <NotePageBanner {...banner} isLocked={isLocked} />
       </div>

@@ -963,6 +963,7 @@ Display-font switching:
 - `--font-heading` is defined on `body` (not `:root`) and overridden by `body[data-display-font="…"]` rules. It must be on `body` because custom properties resolve `var()` against the declaring element, and the per-font vars live on `<body>`.
 - `src/hooks/use-display-font.ts` (`useSyncExternalStore` + `localStorage`) writes the choice; a pre-paint inline script in the layout applies it before first paint to avoid a flash. Default (Fraunces) uses no attribute.
 - Config and the `isDisplayFont` guard live in `src/lib/shared/display-font.ts`; the picker UI is the Display font section of `SettingsDialog`.
+- One note can have its own font and text size (`src/lib/notes/note-text.ts`, `NoteTextDialog`), kept as `font` and `textSize` in its page properties. `.note-sheet` gets `data-font`, which sets both type variables under it, and `data-text-size`, which sets `--note-scale`. A text size in the note multiplies by that scale, and so does `--note-first-line`, which places the grips.
 
 ## PowerSync
 

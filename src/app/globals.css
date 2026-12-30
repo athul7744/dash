@@ -1097,10 +1097,25 @@ html:not([data-tabbing]) [data-slot="input-group"] {
 .note-sheet .ProseMirror {
   padding-left: 0;
 }
+/* A note's own font and size (`lib/notes/note-text.ts`). A font covers the title and
+   headings too; code stays mono. */
+.note-sheet { --note-scale: 1; }
+.note-sheet[data-text-size="small"] { --note-scale: 0.89; }
+.note-sheet[data-text-size="large"] { --note-scale: 1.15; }
+.note-sheet[data-text-size="larger"] { --note-scale: 1.33; }
+.note-sheet[data-font="inter"] { --note-font: var(--font-sans); }
+.note-sheet[data-font="hanken"] { --note-font: var(--font-hanken); }
+.note-sheet[data-font="fraunces"] { --note-font: var(--font-fraunces); }
+.note-sheet[data-font="bricolage"] { --note-font: var(--font-bricolage); }
+.note-sheet[data-font="mono"] { --note-font: var(--font-geist-mono); }
+.note-sheet[data-font] {
+  --font-serif: var(--note-font);
+  --font-heading: var(--note-font);
+}
 .note-sheet .ProseMirror p,
 .note-sheet .ProseMirror .note-task-text,
 .note-sheet .ProseMirror li {
-  font-size: 1.125rem;
+  font-size: calc(1.125rem * var(--note-scale));
   line-height: 1.6;
 }
 /* Room for the table's button, which sits in the row being edited. */
@@ -1114,18 +1129,18 @@ html:not([data-tabbing]) [data-slot="input-group"] {
   color: inherit;
   text-decoration: inherit;
 }
-.note-sheet .note-block { --note-first-line: 1.8rem; }
-.note-sheet .note-block:has(> .note-block-content > h1) { --note-first-line: 2.1rem; margin-top: 1.25rem; }
-.note-sheet .note-block:has(> .note-block-content > h2) { --note-first-line: 1.95rem; margin-top: 1.125rem; }
-.note-sheet .note-block:has(> .note-block-content > h3) { --note-first-line: 1.65rem; margin-top: 0.875rem; }
-.note-sheet .note-block:has(> .note-block-content > h4) { --note-first-line: 1.45rem; margin-top: 0.625rem; }
-.note-sheet .note-block:has(> .note-block-content > h5) { --note-first-line: 1.3rem; margin-top: 0.5rem; }
+.note-sheet .note-block { --note-first-line: calc(1.8rem * var(--note-scale)); }
+.note-sheet .note-block:has(> .note-block-content > h1) { --note-first-line: calc(2.1rem * var(--note-scale)); margin-top: 1.25rem; }
+.note-sheet .note-block:has(> .note-block-content > h2) { --note-first-line: calc(1.95rem * var(--note-scale)); margin-top: 1.125rem; }
+.note-sheet .note-block:has(> .note-block-content > h3) { --note-first-line: calc(1.65rem * var(--note-scale)); margin-top: 0.875rem; }
+.note-sheet .note-block:has(> .note-block-content > h4) { --note-first-line: calc(1.45rem * var(--note-scale)); margin-top: 0.625rem; }
+.note-sheet .note-block:has(> .note-block-content > h5) { --note-first-line: calc(1.3rem * var(--note-scale)); margin-top: 0.5rem; }
 .note-sheet .ProseMirror > .note-block:first-child { margin-top: 0; }
-.note-sheet .ProseMirror h1 { font-size: 1.75rem; }
-.note-sheet .ProseMirror h2 { font-size: 1.5625rem; }
-.note-sheet .ProseMirror h3 { font-size: 1.3125rem; }
-.note-sheet .ProseMirror h4 { font-size: 1.125rem; }
-.note-sheet .ProseMirror h5 { font-size: 1rem; }
+.note-sheet .ProseMirror h1 { font-size: calc(1.75rem * var(--note-scale)); }
+.note-sheet .ProseMirror h2 { font-size: calc(1.5625rem * var(--note-scale)); }
+.note-sheet .ProseMirror h3 { font-size: calc(1.3125rem * var(--note-scale)); }
+.note-sheet .ProseMirror h4 { font-size: calc(1.125rem * var(--note-scale)); }
+.note-sheet .ProseMirror h5 { font-size: calc(1rem * var(--note-scale)); }
 .note-sheet .ProseMirror :is(h1, h2, h3, h4, h5) {
   --note-heading-bottom-space: 0.375rem;
 }
@@ -1133,12 +1148,13 @@ html:not([data-tabbing]) [data-slot="input-group"] {
   display: none;
 }
 .note-sheet .note-task-checkbox {
-  margin-top: 0.3rem;
+  /* In the middle of the first line. */
+  margin-top: calc((1.8rem * var(--note-scale) - 1.2rem) / 2);
   height: 1.2rem;
   width: 1.2rem;
 }
 .note-sheet .note-block:has(> .note-block-content > .note-task-line) > .note-block-grip {
-  top: 0.275rem;
+  top: calc((var(--note-first-line) - 1.25rem) / 2);
 }
 .note-sheet .note-banner {
   margin-bottom: 0;

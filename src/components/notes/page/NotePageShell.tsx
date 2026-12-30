@@ -26,6 +26,7 @@ import type { InkAtCaret } from "@/components/notes/page/TextColorButton";
 import { foldingIn, reveal, setAllFolded } from "@/lib/notes/editor/folding";
 import type { InkColor, InkKind } from "@/lib/notes/editor/ink";
 import { inkAt, openInsertMenu, setInk, startLink, toggleChecklist } from "@/lib/notes/editor/note-tools";
+import { readNoteText, type NoteText } from "@/lib/notes/note-text";
 import { updateNotePageProperties } from "@/lib/notes/notes";
 import { buildNoteBlockTree, flattenNoteBlockTree } from "@/lib/notes/notes-tree";
 import { useNotePageActions, type CopyFormat } from "./useNotePageActions";
@@ -132,6 +133,10 @@ export function NotePageShell({
   const isLockSaved = pageProperties.locked === true;
   if (page && lockDraft === isLockSaved) setLockDraft(undefined);
   const isLocked = lockDraft ?? isLockSaved;
+  const savedText = useMemo(() => readNoteText(pageProperties), [pageProperties]);
+  const [textDraft, setTextDraft] = useState<NoteText | null>(null);
+  if (page && textDraft && textDraft.font === savedText.font && textDraft.textSize === savedText.textSize) setTextDraft(null);
+  const text = textDraft ?? savedText;
 
   // Counts the times find was asked for; 0 is closed.
   const [findAsked, setFindAsked] = useState(0);
@@ -337,6 +342,12 @@ export function NotePageShell({
     updateNotePageProperties(pageId, { locked: isLocked ? undefined : true });
   };
 
+  const handleTextChange = (change: Partial<NoteText>) => {
+    setTextDraft({ ...text, ...change });
+    // The default isn't kept: a page without either is in the usual type.
+    updateNotePageProperties(pageId, Object.fromEntries(Object.entries(change).map(([key, value]) => [key, value ?? undefined])));
+  };
+
   const handleSelectedTagIdsChange = (nextTagIds: string[]) => {
     setSelectedTagIdsDraft(nextTagIds);
     handleTagIdsChange(nextTagIds);
@@ -346,9 +357,9 @@ export function NotePageShell({
   // The parent draws the bars from this handle, held in its state. The actions
   // are new functions on every render, so they go through a ref: passed straight
   // in, they would give the handle a new identity each time and loop.
-  const latestActionsRef = useRef({ handleToggleFavorite, handleCopyDocument, noteAs, handleDeletePage, handleSelectedTagIdsChange, handleToggleLock });
+  const latestActionsRef = useRef({ handleToggleFavorite, handleCopyDocument, noteAs, handleDeletePage, handleSelectedTagIdsChange, handleToggleLock, handleTextChange });
   useEffect(() => {
-    latestActionsRef.current = { handleToggleFavorite, handleCopyDocument, noteAs, handleDeletePage, handleSelectedTagIdsChange, handleToggleLock };
+    latestActionsRef.current = { handleToggleFavorite, handleCopyDocument, noteAs, handleDeletePage, handleSelectedTagIdsChange, handleToggleLock, handleTextChange };
   });
 
   const actions = useMemo(() => ({
@@ -358,6 +369,7 @@ export function NotePageShell({
     deletePage: () => latestActionsRef.current.handleDeletePage(),
     setTagIds: (tagIds: string[]) => latestActionsRef.current.handleSelectedTagIdsChange(tagIds),
     toggleLock: () => latestActionsRef.current.handleToggleLock(),
+    setText: (change: Partial<NoteText>) => latestActionsRef.current.handleTextChange(change),
     find: openFind,
     getFolding: () => (singleEditorRef.current ? foldingIn(singleEditorRef.current.state) : { any: false, folded: false }),
     foldAll: (folded: boolean) => {
@@ -378,11 +390,12 @@ export function NotePageShell({
     isReady,
     isFavorite,
     isLocked,
+    text,
     title: pageTitleDraft,
     tagIds: selectedTagIdsDraft,
     updatedTimestamp: stableUpdatedTimestamp,
     ...actions,
-  }), [pageId, isReady, isFavorite, isLocked, pageTitleDraft, selectedTagIdsDraft, stableUpdatedTimestamp, actions]);
+  }), [pageId, isReady, isFavorite, isLocked, text, pageTitleDraft, selectedTagIdsDraft, stableUpdatedTimestamp, actions]);
 
   useEffect(() => {
     onStateChange?.(shellHandle);
@@ -429,6 +442,7 @@ export function NotePageShell({
           attachments={attachments}
           pageProperties={pageProperties}
           isLocked={isLocked}
+          text={text}
           selectedTagIdsDraft={selectedTagIdsDraft}
           titleDraft={pageTitleDraft}
           titleError={pageTitleError}
@@ -501,11 +515,14 @@ export type NotePageShellHandle = {
   isReady: boolean;
   isFavorite: boolean;
   isLocked: boolean;
+  /** Its own font and text size. */
+  text: NoteText;
   title: string;
   tagIds: string[];
   updatedTimestamp: { relative: string; absolute: string } | null;
   toggleFavorite: () => void;
   toggleLock: () => void;
+  setText: (change: Partial<NoteText>) => void;
   find: () => void;
   getFolding: () => { any: boolean; folded: boolean };
   foldAll: (folded: boolean) => void;

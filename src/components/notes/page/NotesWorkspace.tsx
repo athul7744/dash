@@ -312,6 +312,8 @@ export function NotesWorkspace() {
     isFavorite: note?.isFavorite === true,
     isLocked: note?.isLocked === true,
     onToggleLock: () => note?.toggleLock(),
+    text: note?.text ?? { font: null, textSize: null },
+    onTextChange: (change) => note?.setText(change),
     onFind: () => note?.find(),
     getFolding: () => note?.getFolding() ?? { any: false, folded: false },
     onFoldAll: (folded) => note?.foldAll(folded),

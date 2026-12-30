@@ -32,6 +32,8 @@ function barProps(over: Partial<NoteBarProps> = {}): NoteBarProps {
     isFavorite: false,
     isLocked: false,
     onToggleLock: vi.fn(),
+    text: { font: null, textSize: null },
+    onTextChange: vi.fn(),
     onFind: vi.fn(),
     getFolding: () => ({ any: true, folded: false }),
     onFoldAll: vi.fn(),
@@ -101,7 +103,7 @@ describe("the bars", () => {
       };
       await open();
       const items = screen.getAllByRole("menuitem").map((item) => item.textContent);
-      expect(items.slice(0, 7)).toEqual(["Find in note", "Fold all", "Lock note", "Log an event", "Copy as text", "Copy as Markdown", "Copy as image"]);
+      expect(items.slice(0, 8)).toEqual(["Find in note", "Fold all", "Font and size", "Lock note", "Log an event", "Copy as text", "Copy as Markdown", "Copy as image"]);
       // Only the phone's holds the rest of the app: a desktop's header has it.
       expect(items.includes("Settings")).toBe(label === "More");
       await act(async () => { fireEvent.click(screen.getByRole("menuitem", { name: "Copy as image" })); });
@@ -109,6 +111,12 @@ describe("the bars", () => {
       await open();
       await act(async () => { fireEvent.click(screen.getByRole("menuitem", { name: "Delete note" })); });
       expect(props.onDelete).toHaveBeenCalledOnce();
+      await open();
+      await act(async () => { fireEvent.click(screen.getByRole("menuitem", { name: "Font and size" })); });
+      fireEvent.click(screen.getByRole("button", { name: "Mono" }));
+      fireEvent.click(screen.getByRole("button", { name: "Large" }));
+      expect(vi.mocked(props.onTextChange).mock.calls).toEqual([[{ font: "mono" }], [{ textSize: "large" }]]);
+      await act(async () => { fireEvent.click(screen.getAllByRole("button", { name: "Close" }).at(-1)!); });
       await open();
       await act(async () => { fireEvent.click(screen.getByRole("menuitem", { name: "Log an event" })); });
       expect(screen.getByText("log for p1")).toBeTruthy();

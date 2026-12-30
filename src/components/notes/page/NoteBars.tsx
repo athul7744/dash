@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ChevronsDownUp, ChevronsUpDown, Copy, Ellipsis, FileCode, Image as ImageIcon, Keyboard, Link2, ListChecks, List, Lock, LockOpen, PanelLeft, Plus, Redo2, Search, Star, Tag, Timer, Trash2, Undo2 } from "lucide-react";
+import { ALargeSmall, ChevronsDownUp, ChevronsUpDown, Copy, Ellipsis, FileCode, Image as ImageIcon, Keyboard, Link2, ListChecks, List, Lock, LockOpen, PanelLeft, Plus, Redo2, Search, Star, Tag, Timer, Trash2, Undo2 } from "lucide-react";
 
 import { SyncIndicator } from "@/components/SyncIndicator";
 import { EventComposeDialog } from "@/components/events/EventLogNow";
@@ -11,6 +11,8 @@ import { TagSelector } from "@/components/tags/TagSelector";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ShareItem } from "@/components/shell/ShareItem";
 import type { InkColor, InkKind } from "@/lib/notes/editor/ink";
+import type { NoteText } from "@/lib/notes/note-text";
+import { NoteTextDialog } from "./NoteTextDialog";
 import { keepFocus, TextColorButton, type InkAtCaret } from "./TextColorButton";
 import type { CopyFormat } from "./useNotePageActions";
 import { starred } from "@/lib/shared/flourish";
@@ -41,6 +43,8 @@ export type NoteBarProps = {
   /** Read only until it is unlocked. */
   isLocked: boolean;
   onToggleLock: () => void;
+  text: NoteText;
+  onTextChange: (change: Partial<NoteText>) => void;
   onFind: () => void;
   /** Whether the note has anything to fold, and whether any of it is folded. */
   getFolding: () => { any: boolean; folded: boolean };
@@ -174,13 +178,16 @@ function NotePageMenu({
   onDelete,
   isLocked,
   onToggleLock,
+  text,
+  onTextChange,
   onFind,
   getFolding,
   onFoldAll,
   placement,
-}: Pick<NoteBarProps, "pageId" | "isReady" | "onCopyDocument" | "getText" | "onDelete" | "isLocked" | "onToggleLock" | "onFind" | "getFolding" | "onFoldAll"> & { placement: "phone" | "desktop" }) {
+}: Pick<NoteBarProps, "pageId" | "isReady" | "onCopyDocument" | "getText" | "onDelete" | "isLocked" | "onToggleLock" | "text" | "onTextChange" | "onFind" | "getFolding" | "onFoldAll"> & { placement: "phone" | "desktop" }) {
   const [isCheatsheetOpen, setIsCheatsheetOpen] = useState(false);
   const [isLogOpen, setIsLogOpen] = useState(false);
+  const [isTextOpen, setIsTextOpen] = useState(false);
 
   // A dialog hides everything behind it from assistive tech, so nothing back
   // there may still hold the focus when one opens.
@@ -196,6 +203,10 @@ function NotePageMenu({
         Find in note
       </DropdownMenuItem>
       <FoldItem getFolding={getFolding} onFoldAll={onFoldAll} />
+      <DropdownMenuItem disabled={!isReady} onClick={fromMenu(() => setIsTextOpen(true))}>
+        <ALargeSmall aria-hidden />
+        Font and size
+      </DropdownMenuItem>
       <DropdownMenuItem disabled={!isReady} onClick={onToggleLock}>
         {isLocked ? <LockOpen aria-hidden /> : <Lock aria-hidden />}
         {isLocked ? "Unlock note" : "Lock note"}
@@ -244,6 +255,7 @@ function NotePageMenu({
           </DropdownMenuContent>
         </DropdownMenu>
       )}
+      <NoteTextDialog text={text} onChange={onTextChange} open={isTextOpen} onOpenChange={setIsTextOpen} />
       <MarkdownCheatsheetDialog open={isCheatsheetOpen} onOpenChange={setIsCheatsheetOpen} />
       <EventComposeDialog subjectId={pageId} subjectKind="note" open={isLogOpen} onOpenChange={setIsLogOpen} />
     </>

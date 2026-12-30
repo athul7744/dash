@@ -58,7 +58,7 @@ This folder holds the project's Vitest suites and lightweight test helpers.
   The block menu names its actions and turns a line into another kind; a query's filter holds several options and can be removed.
 
 - `tests/notes/note-page-shell.dom.test.tsx`
-  Runs jsdom-backed integration coverage for the (store-free) NotePageShell: with mocked data hooks it mounts the editor with the outline beside it and the foot under it, counts each thing that links here once, holds the foot back until the text is there, waits for the files a banner comes from, shows the skeleton only while loading, says when the page isn't on this device, and runs the phone's tools at the note's end until the caret has been in the text.
+  Runs jsdom-backed integration coverage for the (store-free) NotePageShell: with mocked data hooks it mounts the editor with the outline beside it and the foot under it, counts each thing that links here once, holds the foot back until the text is there, waits for the files a banner comes from, shows the skeleton only while loading, says when the page isn't on this device, and runs the phone's tools at the note's end until the caret has been in the text. A change of font or size shows at once and is saved.
 
 - `tests/notes/slash-commands.test.ts`
   Covers slash command filtering, grouping, and query matching (a word that starts with the query first) used by the editor's slash-command palette.

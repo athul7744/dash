@@ -14,6 +14,7 @@ import type { NotePageShellHandle } from "@/components/notes/page/NotePageShell"
 import type { NoteBlockRow, NotePageRow } from "@/hooks/use-notes";
 import { assembleDoc } from "@/lib/notes/editor/block-document";
 import { buildNoteEditorExtensions } from "@/lib/notes/editor/extensions";
+import type { NoteText } from "@/lib/notes/note-text";
 import { serializeNoteDocument } from "@/lib/notes/notes-content";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -47,10 +48,10 @@ vi.mock("@/components/toast/ToastProvider", () => ({ useToast: () => ({ toast: v
 let liveEditor: Editor | null = null;
 let typeTitle: (value: string) => void = () => undefined;
 vi.mock("@/components/notes/page/NotesEditorContent", () => ({
-  NotesEditorContent: ({ foot, isLocked, onSingleEditorChange, onTitleChange }: { foot: React.ReactNode; isLocked: boolean; onSingleEditorChange: (editor: Editor | null) => void; onTitleChange: (value: string) => void }) => {
+  NotesEditorContent: ({ foot, isLocked, text, onSingleEditorChange, onTitleChange }: { foot: React.ReactNode; isLocked: boolean; text: NoteText; onSingleEditorChange: (editor: Editor | null) => void; onTitleChange: (value: string) => void }) => {
     React.useEffect(() => onSingleEditorChange(liveEditor), [onSingleEditorChange]);
     typeTitle = onTitleChange;
-    return React.createElement("div", { "data-testid": "editor-content", "data-locked": isLocked }, foot);
+    return React.createElement("div", { "data-testid": "editor-content", "data-locked": isLocked, "data-text": `${text.font} ${text.textSize}` }, foot);
   },
 }));
 // A note that links here is among the references already, so it isn't counted twice.
@@ -171,6 +172,20 @@ describe("NotePageShell (single-editor)", () => {
     await act(async () => getHandle()!.toggleLock());
     expect(locked()).toBe("false");
     expect(mockUpdateProperties).toHaveBeenLastCalledWith("page-1", { locked: undefined });
+    await act(async () => { root.unmount(); });
+  });
+
+  it("changes the note's font and size at once, and takes the default off the page", async () => {
+    mockPageData = { page: { ...page("page-1"), properties: JSON.stringify({ font: "inter", textSize: "huge" }) }, isLoading: false, blocks: [] };
+    const { container, root, getHandle } = await renderShell();
+    const shown = () => container.querySelector("[data-testid=editor-content]")!.getAttribute("data-text");
+    expect(shown()).toBe("inter null");
+    await act(async () => getHandle()!.setText({ textSize: "large" }));
+    expect([shown(), getHandle()!.text.textSize]).toEqual(["inter large", "large"]);
+    expect(mockUpdateProperties).toHaveBeenLastCalledWith("page-1", { textSize: "large" });
+    await act(async () => getHandle()!.setText({ font: null }));
+    expect(shown()).toBe("null large");
+    expect(mockUpdateProperties).toHaveBeenLastCalledWith("page-1", { font: undefined });
     await act(async () => { root.unmount(); });
   });
 

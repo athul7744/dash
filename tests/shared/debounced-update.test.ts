@@ -75,3 +75,30 @@ describe("debouncedUpdate comparators", () => {
     expect(params).toEqual([nextProperties, "page-1"]);
   });
 });
+
+describe("when the app is told to stop", () => {
+  it("writes what waits, and what joins a moment later, without its usual wait", async () => {
+    vi.resetModules();
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+    debouncedGetOptionalMock.mockResolvedValue({ title: "Old", summary: "Old" });
+    const { debouncedUpdate, flushForPause } = await import("@/lib/shared/debounced-update");
+    const written = () => debouncedExecuteMock.mock.calls.length;
+
+    debouncedUpdate("t1", "title", "Waiting");
+    await flushForPause();
+    expect(written()).toBe(1);
+
+    debouncedUpdate("t2", "title", "Looked up first");
+    await vi.advanceTimersByTimeAsync(5);
+    expect(written()).toBe(2);
+
+    await vi.advanceTimersByTimeAsync(2000);
+    debouncedUpdate("t3", "title", "Back again");
+    await vi.advanceTimersByTimeAsync(5);
+    expect(written()).toBe(2);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(written()).toBe(3);
+    vi.useRealTimers();
+  });
+});

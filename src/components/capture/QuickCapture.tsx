@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { FORM_SUBMIT, FORM_TITLE } from "@/components/ui/form-rows";
 import { getApp } from "@/lib/shared/apps";
+import { readDraft, writeDraft } from "@/lib/shared/draft";
 import { getCurrentUserId } from "@/lib/shared/auth";
 import { canSaveCapture, captureFields, classifyShare, fitCaptureFields, type CaptureTarget } from "@/lib/shared/capture";
 import { buildCaptureInput, saveCapture, type CaptureResult } from "@/lib/shared/capture-actions";
@@ -31,6 +32,11 @@ export function QuickCapture({ open, onOpenChange }: { open: boolean; onOpenChan
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<CaptureResult | null>(null);
 
+  const type = (text: string) => {
+    setSeed(text);
+    writeDraft("capture", text);
+  };
+
   const reset = () => {
     setSeed("");
     setPicked(null);
@@ -44,21 +50,19 @@ export function QuickCapture({ open, onOpenChange }: { open: boolean; onOpenChan
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) reset();
+    else writeDraft("capture", "");
   }
 
-  // Best-effort clipboard prefill on open (async callback — falls back to manual paste).
+  // Closing it clears the draft, so one that is still there was cut short. Without one,
+  // what was copied, if the browser lets us read it. Neither goes over what is typed
+  // meanwhile.
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
-    void navigator.clipboard
-      ?.readText()
-      .then((text) => {
-        // Never over something already typed while the read was pending.
-        if (!cancelled && text?.trim()) setSeed((typed) => typed || text.trim());
-      })
-      .catch(() => {
-        /* clipboard blocked */
-      });
+    void (async () => {
+      const text = (await readDraft("capture")) || (await navigator.clipboard?.readText().catch(() => ""))?.trim();
+      if (!cancelled && text) setSeed((typed) => typed || text);
+    })();
     return () => {
       cancelled = true;
     };
@@ -76,6 +80,7 @@ export function QuickCapture({ open, onOpenChange }: { open: boolean; onOpenChan
     try {
       if (!(await getCurrentUserId())) return; // not signed in — bail (proxy normally prevents this)
       setSaved(await saveCapture(buildCaptureInput(target, fields)));
+      writeDraft("capture", "");
     } catch {
       toast({ message: "Couldn't save that", kind: "failed" });
     } finally {
@@ -95,7 +100,7 @@ export function QuickCapture({ open, onOpenChange }: { open: boolean; onOpenChan
         {saved ? (
           <>
             {heading}
-            <CaptureSaved result={saved} onOpen={close} onAnother={reset} onDone={close} />
+            <CaptureSaved result={saved} onOpen={close} onAnother={() => reset()} onDone={close} />
           </>
         ) : detailed ? (
           <CaptureTriage payload={payload} mode="modal" initialTarget={target} heading={heading} onClose={close} />
@@ -107,7 +112,7 @@ export function QuickCapture({ open, onOpenChange }: { open: boolean; onOpenChan
                 autoFocus
                 aria-label="Text or link"
                 value={seed}
-                onChange={(e) => setSeed(e.target.value)}
+                onChange={(e) => type(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
                     e.preventDefault();

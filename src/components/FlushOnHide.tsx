@@ -28,7 +28,7 @@
 import { useEffect } from "react";
 
 import { flushAllBlockDocumentPersisters, hasUnsavedBlockEdits } from "@/lib/notes/editor/block-persister";
-import { flushAllUpdates, hasPendingWrites } from "@/lib/shared/debounced-update";
+import { flushForPause, hasPendingWrites } from "@/lib/shared/debounced-update";
 
 export function FlushOnHide() {
   useEffect(() => {
@@ -36,11 +36,16 @@ export function FlushOnHide() {
       // The editors' own persisters are separate from the field-level queue, and
       // a note's body lives in the first — so both, always.
       void flushAllBlockDocumentPersisters();
-      if (hasPendingWrites()) void flushAllUpdates();
+      void flushForPause();
     };
 
     const onVisibility = () => {
-      if (document.visibilityState === "hidden") flush();
+      if (document.visibilityState !== "hidden") return;
+      // Titles and other single fields save when they lose the focus, so take it. Only on
+      // a phone: on a desktop this is a switch of tabs, and coming back should find the caret.
+      const field = document.activeElement;
+      if (window.matchMedia?.("(pointer: coarse)").matches && field instanceof HTMLElement && (field.matches("input, textarea") || field.closest(".ref-field"))) field.blur();
+      flush();
     };
 
     const onBeforeUnload = (event: BeforeUnloadEvent) => {

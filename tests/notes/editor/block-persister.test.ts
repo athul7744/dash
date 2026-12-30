@@ -68,6 +68,31 @@ beforeEach(() => {
 });
 
 describe("BlockDocumentPersister save path", () => {
+  it("saves two seconds after the last key, and every ten while the typing goes on", async () => {
+    vi.useFakeTimers();
+    try {
+      let text = "";
+      const persister = new BlockDocumentPersister("page-1", { getDoc: () => assembleDoc([row("b1", { content: docContent(text) })]) });
+      persister.hydrate([row("b1")]);
+      const type = async () => {
+        text += "x";
+        persister.markChanged();
+        await vi.advanceTimersByTimeAsync(1000);
+      };
+      await type();
+      expect(sqlOf("UPDATE")).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(sqlOf("UPDATE")).toHaveLength(1);
+      for (let second = 0; second < 9; second += 1) await type();
+      expect(sqlOf("UPDATE")).toHaveLength(1);
+      await type();
+      expect(sqlOf("UPDATE")).toHaveLength(2);
+      persister.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("writes nothing when the document is unchanged", async () => {
     const { persister, onPersisted } = makePersister([row("b1"), row("b2", { sort_rank: RANK_1 })]);
     await persister.flush();

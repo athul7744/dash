@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const save = vi.hoisted(() => vi.fn(async (input: { target: string }) => ({ appId: `${input.target}s`, itemId: "x1" })));
@@ -16,6 +16,7 @@ vi.mock("@/components/tags/TagSelector", () => ({ TagSelector: () => null }));
 vi.mock("@/components/tasks/TaskMetadataEditor", () => ({ TaskMetadataEditor: () => <div>due date</div> }));
 
 import { QuickCapture } from "@/components/capture/QuickCapture";
+import { readDraft, writeDraft } from "@/lib/shared/draft";
 import { ToastProvider } from "@/components/toast/ToastProvider";
 
 const onOpenChange = vi.fn();
@@ -26,6 +27,7 @@ const pressed = () => screen.getAllByRole("button").filter((b) => b.getAttribute
 const click = async (name: string) => { await act(async () => { fireEvent.click(button(name)); }); };
 
 beforeEach(() => {
+  writeDraft("capture", "");
   vi.clearAllMocks();
   render(<ToastProvider><QuickCapture open onOpenChange={onOpenChange} /></ToastProvider>);
 });
@@ -105,5 +107,30 @@ describe("QuickCapture", () => {
     expect(button("Save").disabled).toBe(false);
     await click("Add details");
     expect((screen.getByRole("textbox", { name: "Link" }) as HTMLInputElement).value).toBe("https://example.com/a");
+  });
+});
+
+describe("what was typed and not saved", () => {
+  const opened = async (open: boolean, rerender?: ReturnType<typeof render>["rerender"]) => {
+    const tree = <ToastProvider><QuickCapture open={open} onOpenChange={onOpenChange} /></ToastProvider>;
+    if (rerender) return void (await act(async () => rerender(tree)));
+    cleanup();
+    return render(tree).rerender;
+  };
+
+  it("is there again after the app was ended, and gone once saved or closed", async () => {
+    type("Half a thought");
+    // Ended: nothing gets to close the form.
+    const rerender = (await opened(false))!;
+    await opened(true, rerender);
+    expect((field() as HTMLTextAreaElement).value).toBe("Half a thought");
+
+    await opened(false, rerender);
+    await opened(true, rerender);
+    expect((field() as HTMLTextAreaElement).value).toBe("");
+
+    type("Buy bread");
+    await click("Save");
+    expect(await readDraft("capture")).toBe("");
   });
 });

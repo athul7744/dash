@@ -28,6 +28,11 @@ import { extractNoteText, normalizeNoteDocument, serializeNoteDocument } from "@
 import { assembleDoc, decomposeDoc, type BlockDocumentRow } from "./block-document";
 import { diffBlocks, type PersistedBlock } from "./block-diff";
 
+/** A pause this long saves the note. */
+const DEBOUNCE_MS = 2_000;
+/** Writing on without a pause still saves this often: a crash gives no time to save. */
+const MAX_WAIT_MS = 10_000;
+
 export interface BlockPersisterConfig {
   getDoc: () => JSONContent;
   debounceMs?: number;
@@ -98,6 +103,8 @@ export class BlockDocumentPersister {
   /** Last state we believe is in the DB. Source of truth for the diff. */
   private snapshot = new Map<string, PersistedBlock>();
   private timer: ReturnType<typeof setTimeout> | null = null;
+  /** When the oldest change still in memory was made. */
+  private changedAt: number | null = null;
   /** Serializes writes: each persist waits for the previous one to finish. */
   private queue: Promise<void> = Promise.resolve();
   /**
@@ -112,7 +119,7 @@ export class BlockDocumentPersister {
   constructor(pageId: string, config: BlockPersisterConfig) {
     this.pageId = pageId;
     this.getDoc = config.getDoc;
-    this.debounceMs = config.debounceMs ?? 10_000;
+    this.debounceMs = config.debounceMs ?? DEBOUNCE_MS;
     this.onPersisted = config.onPersisted;
     this.ensurePage = config.ensurePage;
     this.deleteWhenEmpty = config.deleteWhenEmpty ?? false;
@@ -202,7 +209,9 @@ export class BlockDocumentPersister {
   /** Schedule a debounced flush (call on every editor update). */
   markChanged() {
     if (this.timer !== null) clearTimeout(this.timer);
-    this.timer = setTimeout(() => void this.persist(), this.debounceMs);
+    this.changedAt ??= Date.now();
+    const left = this.changedAt + MAX_WAIT_MS - Date.now();
+    this.timer = setTimeout(() => void this.persist(), Math.max(0, Math.min(this.debounceMs, left)));
   }
 
   /** Flush immediately (e.g. on page leave). */
@@ -216,6 +225,7 @@ export class BlockDocumentPersister {
 
   private persist(): Promise<void> {
     this.timer = null;
+    this.changedAt = null;
     // Serialize: wait for any in-flight write (success OR failure) to settle,
     // then run. This means a debounce fire or flush() that lands mid-write is
     // never dropped — it re-reads the current doc and writes what's left.

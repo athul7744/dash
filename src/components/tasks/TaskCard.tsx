@@ -15,6 +15,7 @@ import { v4 as uuidv4 } from "uuid";
 import { getCurrentUserId } from "@/lib/shared/auth";
 import { useDerivedState } from "@/hooks/use-derived-state";
 import { debouncedUpdate, debouncedExecute, flushUpdate, cancelExecute } from "@/lib/shared/debounced-update";
+import { readDraft, writeDraft } from "@/lib/shared/draft";
 import { cn } from "@/lib/shared/utils";
 import { cancelTaskStateWrite, setTaskState, PRIORITY_COLORS, PRIORITY_LEVELS } from "@/lib/tasks/tasks";
 import { haptic } from "@/lib/shared/haptics";
@@ -115,6 +116,10 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNe
   // changes (adjust-during-render, so no setState-in-effect). Local edits win
   // until the saved value changes.
   const [title, setTitle] = useDerivedState(task.title, (t) => t || "");
+  // A new task cut short by the app being ended. Not over what is typed meanwhile.
+  React.useEffect(() => {
+    if (isNew) void readDraft("task").then((draft) => draft && setTitle((typed) => typed || draft));
+  }, [isNew, setTitle]);
   const [priority, setPriority] = useDerivedState(task.priority, asTaskPriority);
   const [link, setLink] = useDerivedState(task.link, (l) => l || "");
   const [dueDate, setDueDate] = useDerivedState(task.due_date, (d) => (d ? new Date(d) : undefined));
@@ -205,9 +210,14 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNe
     setTaskState(record.id, nextState);
   }, []);
 
+  const cancelNew = () => {
+    writeDraft("task", "");
+    onNewCancel?.();
+  };
+
   const handleSaveNew = async () => {
     const trimmedTitle = title.trim();
-    if (!trimmedTitle) { onNewCancel?.(); return; }
+    if (!trimmedTitle) { cancelNew(); return; }
     setIsSaving(true);
     setSaveError(null);
     try {
@@ -222,6 +232,7 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNe
         dueDate: dueDate ?? null,
         tags: selectedTagIds,
       });
+      writeDraft("task", "");
       onNewSaved?.();
     } catch (error) {
       // Keep the draft on screen so the typed text survives, and put the button
@@ -427,6 +438,7 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNe
               onChange={(v) => {
                 if (isTrashed) return;
                 setTitle(v);
+                if (isNew) writeDraft("task", v);
                 if (saveError) setSaveError(null);
               }}
               onBlur={() => { if (!isNew && !isTrashed) handleUpdate("title", title); }}
@@ -633,7 +645,7 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNe
       {isNew && (
         <div className="flex items-center justify-end gap-2 border-t border-app/20 p-2.5">
           {saveError ? <p role="alert" className="mr-auto pl-1.5 text-sm text-destructive">{saveError}</p> : null}
-          <Button variant="ghost" onClick={onNewCancel} disabled={isSaving}>Cancel</Button>
+          <Button variant="ghost" onClick={cancelNew} disabled={isSaving}>Cancel</Button>
           <Button onClick={handleSaveNew} disabled={!title.trim() || isSaving} className="font-heading font-bold">
             {isSaving ? "Saving…" : "Save task"}
           </Button>

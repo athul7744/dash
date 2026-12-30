@@ -127,8 +127,21 @@ export function debouncedUpdate(
   queueUpdate(id, table, optionsOrDebounceMs).fields[field] = value;
 }
 
+/** Until then an update is written at once. */
+let hurryUntil = 0;
+
+/**
+ * Writes what waits, and for a moment anything that joins late: a note's title is looked
+ * up before it is queued, so it isn't there yet when the app is told to stop.
+ */
+export function flushForPause(): Promise<void> {
+  hurryUntil = Date.now() + 1500;
+  return flushAllUpdates();
+}
+
 function queueUpdate(id: string, table: string, optionsOrDebounceMs: DebouncedUpdateOptions | number): PendingUpdate {
-  const { afterFlush, debounceMs } = normalizeDebouncedUpdateOptions(optionsOrDebounceMs);
+  const { afterFlush, debounceMs: wait } = normalizeDebouncedUpdateOptions(optionsOrDebounceMs);
+  const debounceMs = Date.now() < hurryUntil ? 0 : wait;
   const pendingKey = getPendingUpdateKey(table, id);
   const timer = setTimeout(() => flushUpdate(id, table), debounceMs);
   const existing = pendingUpdates.get(pendingKey);

@@ -22,7 +22,7 @@ import { getApp } from "@/lib/shared/apps";
 import { useNewItemParam } from "@/hooks/use-new-item-param";
 import { useEntityTags } from "@/hooks/use-entity-tags";
 import { buildTaskOrderBy, isTaskSort, type TaskSort } from "@/lib/tasks/tasks";
-import { buildDueGroupQuery, dueGroupLimits, groupTasksByDue, type DueGroupId, type DueGroupRow } from "@/lib/tasks/due-groups";
+import { buildTaskGroupQuery, GROUP_PAGE_SIZE, groupTasks, type TaskGroupId, type TaskGroupRow } from "@/lib/tasks/task-groups";
 import { TaskFilterBar } from "@/components/tasks/TaskFilterBar";
 import { useAllTags } from '@/hooks/use-tags';
 
@@ -32,8 +32,6 @@ const tasksApp = getApp("tasks");
 const EAGER_CARD_COUNT = 6;
 /** How many top-level tasks the flat list loads at a time. */
 const PAGE_SIZE = 20;
-/** The same for each due-date section; four of them can be on screen at once. */
-const GROUP_PAGE_SIZE = 12;
 
 export default function Home() {
 
@@ -42,25 +40,28 @@ export default function Home() {
   const [filterTags, setFilterTags] = useState<string[]>([]);
 
   // Infinite scroll: how many top-level tasks are loaded, for the flat list and
-  // for each due-date section. They grow as a sentinel nears the viewport and
+  // for each section. They grow as a sentinel nears the viewport and
   // reset when the filters change.
   const [loadedCount, setLoadedCount] = useState(PAGE_SIZE);
-  const [groupLimits, setGroupLimits] = useState(() => dueGroupLimits(GROUP_PAGE_SIZE));
+  const [groupLimits, setGroupLimits] = useState<Partial<Record<TaskGroupId, number>>>({});
 
   const [newTask, setNewTask] = useState<Task | null>(null);
 
   // Order lives in the URL so it survives a reload, the back button, and opening
-  // a task and returning. `?sort=` is the whole state — an unknown value falls
-  // back to the default rather than reaching SQL.
+  // a task and returning. `?sort=` and `?reverse=1` are the whole state — an
+  // unknown value falls back to the default rather than reaching SQL.
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
   const sortParam = searchParams.get('sort');
   const sort: TaskSort = isTaskSort(sortParam) ? sortParam : 'due';
-  const setSort = useCallback((next: TaskSort) => {
+  const reversed = searchParams.get('reverse') === '1';
+  const setSort = useCallback((next: TaskSort, nextReversed: boolean) => {
     const params = new URLSearchParams(searchParams.toString());
     if (next === 'due') params.delete('sort');
     else params.set('sort', next);
+    if (nextReversed) params.set('reverse', '1');
+    else params.delete('reverse');
     const query = params.toString();
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   }, [pathname, router, searchParams]);
@@ -93,15 +94,16 @@ export default function Home() {
   });
 
   const whereClause = parentConditions.join(' AND ');
-  const orderBy = `ORDER BY ${buildTaskOrderBy(sort)}`;
+  const orderBy = `ORDER BY ${buildTaskOrderBy(sort, reversed)}`;
 
   // Due-date sections only make sense for tasks still to do: a finished or
-  // trashed one is neither overdue nor upcoming.
-  const grouped = sort === 'due' && filterStates.length === 1 && filterStates[0] === 'pending';
+  // trashed one is neither overdue nor upcoming. Titles have no sections.
+  const onlyPending = filterStates.length === 1 && filterStates[0] === 'pending';
+  const groupSort = sort === 'title' || (sort === 'due' && !onlyPending) ? null : sort;
 
   // The DB does the paging — only these rows land in JS.
-  const listQuery = grouped
-    ? buildDueGroupQuery(whereClause, filterArgs, groupLimits, new Date())
+  const listQuery = groupSort
+    ? buildTaskGroupQuery({ sort: groupSort, reversed, where: whereClause, whereArgs: filterArgs, limits: groupLimits, now: new Date() })
     : { sql: `SELECT * FROM tasks WHERE ${whereClause} ${orderBy} LIMIT ?`, params: [...filterArgs, loadedCount] };
   const { data: topLevelTasks, isLoading: loadingTasks } = useCachedQuery<Task>(listQuery.sql, listQuery.params);
 
@@ -126,12 +128,12 @@ export default function Home() {
 
   // Reset the scroll windows whenever the filters change (adjust-during-render, so
   // no setState-in-effect).
-  const filterKey = `${filterStates.join()}|${filterPriorities.join()}|${filterTags.join()}|${sort}`;
+  const filterKey = `${filterStates.join()}|${filterPriorities.join()}|${filterTags.join()}|${sort}|${reversed}`;
   const [prevFilterKey, setPrevFilterKey] = useState(filterKey);
   if (prevFilterKey !== filterKey) {
     setPrevFilterKey(filterKey);
     setLoadedCount(PAGE_SIZE);
-    setGroupLimits(dueGroupLimits(GROUP_PAGE_SIZE));
+    setGroupLimits({});
   }
 
   // The draft gives way as soon as its real row is in the list.
@@ -198,12 +200,13 @@ export default function Home() {
   const taskTags = useEntityTags(topLevelTasks.map((t) => t.id));
 
   const loadMore = () => setLoadedCount((n) => n + PAGE_SIZE);
-  const loadMoreOf = (id: DueGroupId) => setGroupLimits((limits) => ({ ...limits, [id]: limits[id] + GROUP_PAGE_SIZE }));
+  const limitOf = (id: TaskGroupId) => groupLimits[id] ?? GROUP_PAGE_SIZE;
+  const loadMoreOf = (id: TaskGroupId) => setGroupLimits((limits) => ({ ...limits, [id]: limitOf(id) + GROUP_PAGE_SIZE }));
 
   // For one frame after switching views the rows are still the other view's.
-  const groups = grouped ? groupTasksByDue(topLevelTasks as DueGroupRow[]) : [];
-  const allLoaded = grouped
-    ? groups.every((group) => group.total <= groupLimits[group.id])
+  const groups = groupSort ? groupTasks(topLevelTasks as TaskGroupRow[], groupSort, reversed) : [];
+  const allLoaded = groupSort
+    ? groups.every((group) => group.total <= limitOf(group.id))
     : totalTopLevel <= loadedCount;
 
   // content-visibility skips layout/paint for off-screen cards, so DOM cost stays
@@ -254,6 +257,7 @@ export default function Home() {
             onFilterTagsChange={setFilterTags}
             allTags={allTags}
             sort={sort}
+            sortReversed={reversed}
             onSortChange={setSort}
           />
         )}
@@ -289,7 +293,7 @@ export default function Home() {
             )
           ) : (
             <>
-              {grouped ? (
+              {groupSort ? (
                 <>
                   <AnimatePresence>
                     {draft ? <div key={draft.id} className="mb-5 sm:max-w-[400px]">{renderCard(draft, 0, true)}</div> : null}
@@ -305,7 +309,7 @@ export default function Home() {
                             {group.tasks.map((task, index) => renderCard(task, index))}
                           </AnimatePresence>
                         </div>
-                        {group.total > groupLimits[group.id] ? (
+                        {group.total > limitOf(group.id) ? (
                           <LoadMoreSentinel loaded={group.tasks.length} busy={loadingTasks} onLoadMore={() => loadMoreOf(group.id)} />
                         ) : null}
                       </section>
@@ -321,7 +325,7 @@ export default function Home() {
                 </div>
               )}
 
-              {!grouped && !allLoaded ? <LoadMoreSentinel loaded={topLevelTasks.length} busy={loadingTasks} onLoadMore={loadMore} /> : null}
+              {!groupSort && !allLoaded ? <LoadMoreSentinel loaded={topLevelTasks.length} busy={loadingTasks} onLoadMore={loadMore} /> : null}
               {allLoaded && totalTopLevel > PAGE_SIZE ? (
                 <p className="py-8 text-center text-sm text-muted-foreground">All {totalTopLevel} tasks loaded</p>
               ) : null}

@@ -1,25 +1,22 @@
 "use client";
 
-import {
-  ArrowDownAZ,
-  CalendarClock,
-  Clock,
-  Flag,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowDownAZ, ArrowDownWideNarrow, ArrowUpDown, ArrowUpNarrowWide, CalendarClock, Clock, Flag, type LucideIcon } from "lucide-react";
 
 import { cn } from "@/lib/shared/utils";
 import { TOOL_BUTTON_CLASS } from "@/components/ui/tool-button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { TASK_SORT_OPTIONS, type TaskSort } from "@/lib/tasks/tasks";
 
-/** Each order gets a glyph, so the trigger can say which one is active without a label. */
 const SORT_ICONS: Record<TaskSort, LucideIcon> = {
   due: CalendarClock,
   priority: Flag,
@@ -29,45 +26,61 @@ const SORT_ICONS: Record<TaskSort, LucideIcon> = {
 
 interface TaskSortMenuProps {
   sort: TaskSort;
-  onChange: (sort: TaskSort) => void;
-  className?: string;
+  reversed: boolean;
+  onChange: (sort: TaskSort, reversed: boolean) => void;
 }
 
 /**
- * The list's order control: a pinned icon button that shows the *active* order's
- * glyph, plus its name from `sm` up. One glyph per order means the state reads
- * without opening the menu on a phone, where there is no room for the label.
+ * The list's order control. The button names the order at every width, with
+ * arrows that say it is an order and which way it runs. In the menu each order
+ * says what it puts first, and the last row turns the current one around.
  */
-export function TaskSortMenu({ sort, onChange, className }: TaskSortMenuProps) {
-  const activeLabel = TASK_SORT_OPTIONS.find((option) => option.value === sort)?.label ?? "Due date";
-  const ActiveIcon = SORT_ICONS[sort] ?? SORT_ICONS.due;
+export function TaskSortMenu({ sort, reversed, onChange }: TaskSortMenuProps) {
+  const active = TASK_SORT_OPTIONS.find((option) => option.value === sort) ?? TASK_SORT_OPTIONS[0];
+  const first = reversed ? active.reversed : active.natural;
+  const label = `Sort: ${active.label}, ${first.toLowerCase()}`;
+  // Urgent and new things are the high end, so those two run downwards.
+  const isDescending = (sort === "priority" || sort === "created") !== reversed;
+  const DirectionIcon = isDescending ? ArrowDownWideNarrow : ArrowUpNarrowWide;
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label={`Sort: ${activeLabel}`}
-        title={`Sort: ${activeLabel}`}
+        aria-label={label}
+        title={label}
         className={cn(
           TOOL_BUTTON_CLASS,
-          "text-muted-foreground ring-border hover:bg-accent hover:text-foreground",
-          className
+          "relative text-foreground after:absolute after:inset-x-0 after:-inset-y-0.5 hover:bg-accent"
         )}
       >
-        <ActiveIcon className="h-4 w-4" />
-        <span className="hidden whitespace-nowrap sm:inline">{activeLabel}</span>
+        <DirectionIcon className="size-4 text-muted-foreground" />
+        <span className="whitespace-nowrap sm:hidden">{active.short}</span>
+        <span className="hidden whitespace-nowrap sm:inline">{active.label}</span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuRadioGroup value={sort} onValueChange={(value) => onChange(value as TaskSort)}>
-          {TASK_SORT_OPTIONS.map((option) => {
-            const Icon = SORT_ICONS[option.value];
-            return (
-              <DropdownMenuRadioItem key={option.value} value={option.value}>
-                <Icon className="mr-1.5 h-4 w-4 text-muted-foreground" />
-                {option.label}
-              </DropdownMenuRadioItem>
-            );
-          })}
-        </DropdownMenuRadioGroup>
+      <DropdownMenuContent align="end" className="w-[296px]">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Sort by</DropdownMenuLabel>
+          <DropdownMenuRadioGroup value={sort} onValueChange={(value) => onChange(value as TaskSort, false)}>
+            {TASK_SORT_OPTIONS.map((option) => {
+              const Icon = SORT_ICONS[option.value];
+              return (
+                <DropdownMenuRadioItem key={option.value} value={option.value} closeOnClick>
+                  <Icon className="text-muted-foreground" />
+                  {option.label}
+                  <span className="ml-auto text-[13px] text-muted-foreground">
+                    {option.value === sort ? first : option.natural}
+                  </span>
+                </DropdownMenuRadioItem>
+              );
+            })}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem className="pr-9" onClick={() => onChange(sort, !reversed)}>
+          <ArrowUpDown className="text-muted-foreground" />
+          Reverse
+          <span className="ml-auto text-[13px] text-muted-foreground">{reversed ? active.natural : active.reversed}</span>
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

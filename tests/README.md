@@ -528,8 +528,8 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 
 ## Current Tasks Suites
 
-- `tests/tasks/due-groups.test.ts`
-  Covers the due-date groups' query (`src/lib/tasks/due-groups.ts`) on a real SQLite: the local day as the boundary, empty groups left out, each group paged on its own with its full count, and the filters.
+- `tests/tasks/task-groups.test.ts`
+  Covers the grouped list's query (`src/lib/tasks/task-groups.ts`) on a real SQLite, for each order that has headings and turned around: the local day as the boundary, empty groups left out, each group paged on its own with its full count, and the filters.
 
 - `tests/tasks/due-date-info.test.ts`
   Covers `getDueDateInfo`: whole days whatever the hour, `when` for code to compare, and red only for what is late.
@@ -544,7 +544,7 @@ This folder holds the project's Vitest suites and lightweight test helpers.
   Covers the Tasks page and card: complete and Undo from the card, from the dashboard and by swipe, the trash toast, folded subtasks, the due-date groups, and a new task's draft, of which there is only ever one.
 
 - `tests/tasks/task-sort.test.ts`
-  Covers `buildTaskOrderBy` (`src/lib/tasks/tasks.ts`), the ORDER BY behind the list's order control: undated rows last when sorting by date, priority compared as a rank rather than text, newest-first for created, case-insensitive titles, and `id ASC` as the tail of every fragment — the list pages with `LIMIT`, so a non-total order would let "load more" skip or repeat a row. The priority rank is asserted value by value because it is derived from `PRIORITY_LEVELS` (the same list the dots render from), so a new level has to reach the CASE. Also `isTaskSort`, which keeps a stale or hostile `?sort=` value out of the SQL.
+  Covers `buildTaskOrderBy` (`src/lib/tasks/tasks.ts`), the ORDER BY behind the list's order control: undated rows last when sorting by date, priority compared as a rank rather than text, newest-first for created, case-insensitive titles, each order turned around, and `id ASC` as the tail of every fragment — the list pages with `LIMIT`, so a non-total order would let "load more" skip or repeat a row. The priority rank is asserted value by value because it is derived from `PRIORITY_LEVELS` (the same list the dots render from), so a new level has to reach the CASE. Also `isTaskSort`, which keeps a stale or hostile `?sort=` value out of the SQL.
 
 - `tests/tasks/create-task.test.ts`
   Covers `createTask` (`src/lib/tasks/create-task.ts`), the one create path behind the draft card, `/share`, universal capture, and event materialisation: the default row (`medium`, `pending`, NULL link and due date, equal created/updated), a caller-supplied id for idempotent reminders, priority/link/ISO-due-date passthrough, a whitespace link stored as NULL, and tag membership written only when tags were given.

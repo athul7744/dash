@@ -87,19 +87,28 @@ export function extractFirstUrl(text: string): string | null {
  */
 export type TaskSort = "due" | "priority" | "created" | "title";
 
-export const TASK_SORT_OPTIONS: ReadonlyArray<{ value: TaskSort; label: string }> = [
-  { value: "due", label: "Due date" },
-  { value: "priority", label: "Priority" },
-  { value: "created", label: "Recently created" },
-  { value: "title", label: "Title A–Z" },
+export const TASK_SORT_OPTIONS: ReadonlyArray<{
+  value: TaskSort;
+  label: string;
+  /** One word, for a phone's button. */
+  short: string;
+  /** What comes first, and what does when the order is turned around. */
+  natural: string;
+  reversed: string;
+}> = [
+  { value: "due", label: "Due date", short: "Due", natural: "Soonest first", reversed: "Latest first" },
+  { value: "priority", label: "Priority", short: "Priority", natural: "Most urgent first", reversed: "Least urgent first" },
+  { value: "created", label: "Date added", short: "Added", natural: "Newest first", reversed: "Oldest first" },
+  { value: "title", label: "Title", short: "Title", natural: "A to Z", reversed: "Z to A" },
 ];
 
 // Ranked from the same list the priority dots render from, so a new level can't
-// exist in the UI without the order knowing about it.
-const PRIORITY_RANK = `CASE priority ${[...PRIORITY_LEVELS]
+// exist in the UI without the order knowing about it. A row with none ranks as the
+// medium it shows as (`asTaskPriority`).
+export const PRIORITY_RANK = `CASE priority ${[...PRIORITY_LEVELS]
   .reverse()
   .map((level, rank) => `WHEN '${level}' THEN ${rank}`)
-  .join(" ")} ELSE ${PRIORITY_LEVELS.length} END`;
+  .join(" ")} ELSE ${PRIORITY_LEVELS.length - 1 - PRIORITY_LEVELS.indexOf("medium")} END`;
 const UNDATED_LAST = `CASE WHEN due_date IS NULL OR due_date = '' THEN 1 ELSE 0 END`;
 
 /** Narrow an arbitrary `?sort=` value to a known sort, so a stale URL can't reach SQL. */
@@ -107,17 +116,19 @@ export function isTaskSort(value: string | null | undefined): value is TaskSort 
   return TASK_SORT_OPTIONS.some((option) => option.value === value);
 }
 
-export function buildTaskOrderBy(sort: TaskSort): string {
+/** `reversed` turns the order around, but what has no date still comes last. */
+export function buildTaskOrderBy(sort: TaskSort, reversed = false): string {
+  const [up, down] = reversed ? ["DESC", "ASC"] : ["ASC", "DESC"];
   switch (sort) {
     case "priority":
-      return `${PRIORITY_RANK} ASC, ${UNDATED_LAST}, due_date ASC, id ASC`;
+      return `${PRIORITY_RANK} ${up}, ${UNDATED_LAST}, due_date ASC, id ASC`;
     case "created":
-      return `created_at DESC, id ASC`;
+      return `created_at ${down}, id ASC`;
     case "title":
-      return `title COLLATE NOCASE ASC, id ASC`;
+      return `title COLLATE NOCASE ${up}, id ASC`;
     case "due":
     default:
-      return `${UNDATED_LAST}, due_date ASC, ${PRIORITY_RANK} ASC, id ASC`;
+      return `${UNDATED_LAST}, due_date ${up}, ${PRIORITY_RANK} ASC, id ASC`;
   }
 }
 

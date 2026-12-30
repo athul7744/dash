@@ -15,7 +15,7 @@ export function TasksFilterRowSkeleton() {
       </div>
       <div className="flex shrink-0 items-center gap-[7px] py-1.5 max-sm:border-l max-sm:border-border max-sm:pl-[7px] sm:gap-2">
         <Skeleton className="h-10 w-10 rounded-xl sm:h-9 sm:w-20" />
-        <Skeleton className="h-10 w-10 rounded-xl sm:h-9 sm:w-28" />
+        <Skeleton className="h-10 w-[70px] rounded-xl sm:h-9 sm:w-28" />
       </div>
     </div>
   );

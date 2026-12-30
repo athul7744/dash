@@ -383,10 +383,25 @@ describe("the tasks page", () => {
     expect(screen.getByRole("heading", { name: /Today/ }).className).not.toContain("red");
   });
 
-  it("is one flat list under another sort or another state", () => {
+  it("heads the list by what it is sorted by, and turns it around from the address", () => {
+    add("b", { priority: "low" });
+    add("a", { priority: "urgent" });
+    h.search = "sort=priority";
+    const { unmount } = showPage();
+    expect(screen.getByRole("button", { name: "Sort: Priority, most urgent first" })).toBeTruthy();
+    expect(sections().map((el) => [el.getAttribute("aria-label"), titles(el)])).toEqual([["Urgent", ["a"]], ["Low", ["b"]]]);
+    unmount();
+
+    h.search = "sort=priority&reverse=1";
+    showPage();
+    expect(screen.getByRole("button", { name: "Sort: Priority, least urgent first" })).toBeTruthy();
+    expect(sections().map((el) => el.getAttribute("aria-label"))).toEqual(["Low", "Urgent"]);
+  });
+
+  it("is one flat list by title, or by date under another state", () => {
     add("late", { due_date: day(10) });
     add("done", { state: "completed", due_date: day(10) });
-    h.search = "sort=priority";
+    h.search = "sort=title";
     const { unmount } = showPage();
     expect(sections()).toEqual([]);
     expect(titles(document.body)).toEqual(["late"]);

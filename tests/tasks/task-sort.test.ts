@@ -45,13 +45,22 @@ describe("buildTaskOrderBy", () => {
     expect(rank).toContain("WHEN 'high' THEN 1");
     expect(rank).toContain("WHEN 'medium' THEN 2");
     expect(rank).toContain("WHEN 'low' THEN 3");
-    expect(rank).toContain("ELSE 4 END");
+    // One with no priority shows as medium, so it sorts as medium.
+    expect(rank).toContain("ELSE 2 END");
   });
 
   it("always ends in id so paging is stable", () => {
     for (const { value } of TASK_SORT_OPTIONS) {
       expect(buildTaskOrderBy(value).endsWith("id ASC")).toBe(true);
+      expect(buildTaskOrderBy(value, true).endsWith("id ASC")).toBe(true);
     }
+  });
+
+  it("turns each order around, with undated tasks still last", () => {
+    expect(buildTaskOrderBy("due", true)).toMatch(/^CASE WHEN due_date IS NULL .* END, due_date DESC/);
+    expect(buildTaskOrderBy("priority", true)).toContain("END DESC, CASE WHEN due_date IS NULL");
+    expect(buildTaskOrderBy("created", true)).toContain("created_at ASC");
+    expect(buildTaskOrderBy("title", true)).toContain("title COLLATE NOCASE DESC");
   });
 });
 

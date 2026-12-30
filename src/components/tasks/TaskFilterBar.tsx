@@ -39,7 +39,8 @@ interface TaskFilterBarProps {
   onFilterTagsChange: (next: string[]) => void;
   allTags: Tag[];
   sort: TaskSort;
-  onSortChange: (next: TaskSort) => void;
+  sortReversed: boolean;
+  onSortChange: (next: TaskSort, reversed: boolean) => void;
 }
 
 /**
@@ -57,6 +58,7 @@ export function TaskFilterBar({
   onFilterTagsChange,
   allTags,
   sort,
+  sortReversed,
   onSortChange,
 }: TaskFilterBarProps) {
   const toggleState = (state: string) => {
@@ -137,7 +139,7 @@ export function TaskFilterBar({
       <div className="flex shrink-0 items-center gap-[7px] bg-background py-1.5 max-sm:border-l max-sm:border-border max-sm:pl-[7px] sm:gap-2">
         <TagFilterButton selectedTagIds={filterTags} onChange={onFilterTagsChange} summary="count" />
 
-        <TaskSortMenu sort={sort} onChange={onSortChange} />
+        <TaskSortMenu sort={sort} reversed={sortReversed} onChange={onSortChange} />
       </div>
     </div>
   );

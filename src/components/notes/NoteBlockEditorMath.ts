@@ -96,7 +96,7 @@ export const MathInline = Node.create({
       }
 
       function startEditing() {
-        if (isEditing) return;
+        if (isEditing || !editor.isEditable) return;
         isEditing = true;
         inputEl.value = currentLatex;
         renderedSpan.style.display = "none";
@@ -255,7 +255,7 @@ export const MathBlock = Node.create({
       }
 
       function startEditing() {
-        if (isEditing) return;
+        if (isEditing || !editor.isEditable) return;
         isEditing = true;
         textareaEl.value = currentLatex;
         renderedDiv.style.display = "none";

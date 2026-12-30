@@ -20,6 +20,7 @@ import { serializeNoteDocument } from "@/lib/notes/notes-content";
 
 let mockPageData: { page: NotePageRow | null; blocks: NoteBlockRow[]; isLoading: boolean } = { page: null, blocks: [], isLoading: true };
 let mockAttachmentsLoading = false;
+const mockUpdateProperties = vi.hoisted(() => vi.fn());
 const empty = { isLoading: false };
 
 vi.mock("@/hooks/use-notes", () => ({
@@ -35,7 +36,7 @@ vi.mock("@/hooks/use-settled-timestamp", () => ({
 }));
 vi.mock("@/lib/notes/notes", () => ({
   deletePage: vi.fn(async () => undefined),
-  updatePageProperties: vi.fn(),
+  updateNotePageProperties: mockUpdateProperties,
   updatePageTitle: vi.fn(),
   normalizeNotePageTitle: (t: string) => t.trim(),
 }));
@@ -45,9 +46,9 @@ vi.mock("@/components/toast/ToastProvider", () => ({ useToast: () => ({ toast: v
 
 let liveEditor: Editor | null = null;
 vi.mock("@/components/notes/page/NotesEditorContent", () => ({
-  NotesEditorContent: ({ foot, onSingleEditorChange }: { foot: React.ReactNode; onSingleEditorChange: (editor: Editor | null) => void }) => {
+  NotesEditorContent: ({ foot, isLocked, onSingleEditorChange }: { foot: React.ReactNode; isLocked: boolean; onSingleEditorChange: (editor: Editor | null) => void }) => {
     React.useEffect(() => onSingleEditorChange(liveEditor), [onSingleEditorChange]);
-    return React.createElement("div", { "data-testid": "editor-content" }, foot);
+    return React.createElement("div", { "data-testid": "editor-content", "data-locked": isLocked }, foot);
   },
 }));
 // A note that links here is among the references already, so it isn't counted twice.
@@ -151,6 +152,41 @@ describe("NotePageShell (single-editor)", () => {
     mockPageData = { page: null, blocks: [], isLoading: false };
     const { container, root } = await renderShell();
     expect(container.textContent).toContain("This note isn't on this device.");
+    await act(async () => { root.unmount(); });
+  });
+
+  it("locks at once, ahead of the saved page, and unlocks again", async () => {
+    mockPageData = { page: page("page-1"), isLoading: false, blocks: [] };
+    const { container, root, getHandle } = await renderShell();
+    const locked = () => container.querySelector("[data-testid=editor-content]")!.getAttribute("data-locked");
+    expect(locked()).toBe("false");
+    await act(async () => getHandle()!.toggleLock());
+    expect([locked(), getHandle()!.isLocked]).toEqual(["true", true]);
+    expect(mockUpdateProperties).toHaveBeenLastCalledWith("page-1", { locked: true });
+    await act(async () => getHandle()!.toggleLock());
+    expect(locked()).toBe("false");
+    expect(mockUpdateProperties).toHaveBeenLastCalledWith("page-1", { locked: undefined });
+    await act(async () => { root.unmount(); });
+  });
+
+  it("opens find with Ctrl+F, and Escape puts it away", async () => {
+    const blocks = [block("b1", { type: "paragraph", content: [{ type: "text", text: "tea and more tea" }] })];
+    mockPageData = { page: page("page-1"), isLoading: false, blocks };
+    liveEditor = new Editor({ element: document.createElement("div"), extensions: buildNoteEditorExtensions(), content: assembleDoc(blocks as never) as never });
+    const { container, root } = await renderShell();
+    const field = () => container.querySelector<HTMLInputElement>("[role=search] input");
+    expect(field()).toBeNull();
+    const press = new KeyboardEvent("keydown", { key: "f", ctrlKey: true, bubbles: true, cancelable: true });
+    await act(async () => { document.dispatchEvent(press); });
+    expect(press.defaultPrevented).toBe(true);
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field(), "tea");
+      field()!.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(container.querySelector("[role=status]")!.textContent).toBe("1 of 2");
+    await act(async () => { field()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    expect(field()).toBeNull();
+    expect(liveEditor.view.dom.querySelector(".note-find")).toBeNull();
     await act(async () => { root.unmount(); });
   });
 

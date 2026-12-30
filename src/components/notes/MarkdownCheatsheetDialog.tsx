@@ -52,7 +52,17 @@ const GROUPS: Group[] = [
   },
   {
     title: "Menu",
-    items: [{ keys: "/", label: "Command menu: tables, queries, colors, dates" }],
+    items: [
+      { keys: "/", label: "Command menu: callouts, tables, queries, colors, dates" },
+      { keys: "/task", label: "A task that is in Tasks too" },
+    ],
+  },
+  {
+    title: "Getting around",
+    items: [
+      { keys: "Ctrl F", label: "Find in this note" },
+      { keys: "Ctrl .", label: "Fold or unfold this part" },
+    ],
   },
 ];
 

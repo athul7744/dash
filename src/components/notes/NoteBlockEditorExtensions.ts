@@ -237,6 +237,7 @@ class LinkToolbarView {
   private readonly textInput: HTMLInputElement;
   private readonly urlInput: HTMLInputElement;
   private readonly copyBtn: HTMLButtonElement;
+  private readonly editButtons: HTMLButtonElement[];
 
   private currentHref = "";
   private range: { from: number; to: number } | null = null;
@@ -265,12 +266,14 @@ class LinkToolbarView {
     });
     const copyBtn = iconButton(COPY_SVG, "Copy link");
     copyBtn.addEventListener("click", () => this.copy());
+    // Hidden in a locked note.
     const editBtn = iconButton(EDIT_SVG, "Edit link");
     editBtn.addEventListener("click", () => this.setEditing(true));
     const unlinkBtn = iconButton(UNLINK_SVG, "Remove link");
     unlinkBtn.addEventListener("click", () => this.unlink());
     bar.append(openBtn, copyBtn, editBtn, unlinkBtn);
     this.copyBtn = copyBtn;
+    this.editButtons = [editBtn, unlinkBtn];
 
     // Edit form
     const form = document.createElement("div");
@@ -413,6 +416,7 @@ class LinkToolbarView {
   }
 
   private show(anchor: HTMLElement) {
+    for (const button of this.editButtons) button.hidden = !this.view.editable;
     const from = this.view.posAtDOM(anchor, 0);
     const text = anchor.textContent ?? "";
     // The end is inferred from the rendered text, which is a guess — an anchor

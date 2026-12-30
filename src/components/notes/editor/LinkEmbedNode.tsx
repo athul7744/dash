@@ -163,10 +163,10 @@ function LinkEmbedCard({ node, deleteNode, updateAttributes, editor, getPos }: R
         <button type="button" title="Copy link" aria-label="Copy link" onClick={copy}>
           {copied ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
         </button>
-        <button type="button" title="Edit link" aria-label="Edit link" onClick={openEditor}>
+        <button type="button" title="Edit link" aria-label="Edit link" className="note-edit-only" onClick={openEditor}>
           <Pencil className="h-3.5 w-3.5" aria-hidden />
         </button>
-        <button type="button" title="Remove card" aria-label="Remove card" onClick={() => deleteNode()}>
+        <button type="button" title="Remove card" aria-label="Remove card" className="note-edit-only" onClick={() => deleteNode()}>
           <Trash2 className="h-3.5 w-3.5" aria-hidden />
         </button>
       </div>

@@ -277,8 +277,8 @@ export function NotesWorkspace() {
 
   const mainAction = { label: isCreatingPage ? "Creating…" : "New note", onClick: openNewNote, disabled: isCreatingPage };
   const isNoteReady = note?.isReady === true;
-  const canUndo = isNoteReady && undoState.canUndo;
-  const canRedo = isNoteReady && undoState.canRedo;
+  const canUndo = isNoteReady && !note?.isLocked && undoState.canUndo;
+  const canRedo = isNoteReady && !note?.isLocked && undoState.canRedo;
 
   const pagesPanel = (
     <NotesPagesPanel
@@ -312,6 +312,11 @@ export function NotesWorkspace() {
     showAbsoluteTime: absoluteTimeFor !== null && absoluteTimeFor === selectedPageId,
     onToggleTimestamp: () => setAbsoluteTimeFor((current) => (current === selectedPageId ? null : selectedPageId)),
     isFavorite: note?.isFavorite === true,
+    isLocked: note?.isLocked === true,
+    onToggleLock: () => note?.toggleLock(),
+    onFind: () => note?.find(),
+    getFolding: () => note?.getFolding() ?? { any: false, folded: false },
+    onFoldAll: (folded) => note?.foldAll(folded),
     isReady: isNoteReady,
     isPagesOpen,
     onTogglePages,
@@ -407,6 +412,8 @@ export function NotesWorkspace() {
               <NoteTools
                 key={selectedPageId}
                 isReady={isNoteReady}
+                isLocked={note?.isLocked === true}
+                onUnlock={() => note?.toggleLock()}
                 canUndo={canUndo}
                 canRedo={canRedo}
                 tagIds={note?.tagIds ?? []}
@@ -434,7 +441,7 @@ export function NotesWorkspace() {
             ) : null}
             <main className="flex min-w-0 flex-1 flex-col">
               <NoteDesktopBar {...barProps(layout.showDesktopPagesPanel, () => layout.setShowDesktopPagesPanel(!layout.showDesktopPagesPanel))} />
-              <div ref={noteScrollRef} className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-[calc(var(--app-bar-top)+var(--keyboard-inset,0px)+16px)] sm:pb-0">
+              <div ref={noteScrollRef} data-note-scroller className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-[calc(var(--app-bar-top)+var(--keyboard-inset,0px)+16px)] sm:pb-0">
                 {selectedPageId ? (
                   <NotePageShell
                     key={selectedPageId}

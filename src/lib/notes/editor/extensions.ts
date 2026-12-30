@@ -2,7 +2,7 @@
 
 /**
  * The notes editor's extension list: the shared set with a syntax-highlighted code
- * block.
+ * block, folding, find, and the lock.
  *
  * Hoisted to a constant because it is immutable — every editor that built its own
  * list also rebuilt the `lowlight` grammar registry, and a screen can show several
@@ -15,10 +15,13 @@ import { common, createLowlight } from "lowlight";
 import { CodeBlockWithToolbar } from "@/components/notes/NoteBlockEditorCode";
 
 import { buildSharedExtensions } from "./extensions-shared";
+import { FindInNote } from "./find";
+import { Folding } from "./folding";
+import { LockGuard } from "./lock";
 
 function build(): Extensions {
   const lowlight = createLowlight(common);
-  return buildSharedExtensions(CodeBlockWithToolbar.configure({ lowlight }));
+  return [...buildSharedExtensions(CodeBlockWithToolbar.configure({ lowlight })), Folding, FindInNote, LockGuard];
 }
 
 export const NOTE_EDITOR_EXTENSIONS: Extensions = build();

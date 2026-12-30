@@ -57,6 +57,9 @@ function copyOf(sheet: HTMLElement): HTMLElement {
   });
   copy.querySelectorAll(`.${NOT_IN_PICTURE}`).forEach((part) => part.remove());
   copy.querySelectorAll(".ProseMirror-selectednode, .note-image-selected").forEach((part) => part.classList.remove("ProseMirror-selectednode", "note-image-selected"));
+  // Folded parts are in the note all the same.
+  copy.querySelectorAll(".is-folded-away").forEach((part) => part.classList.remove("is-folded-away"));
+  copy.querySelectorAll(".note-find").forEach((part) => part.classList.remove("note-find", "note-find-current"));
   copy.querySelectorAll("[contenteditable]").forEach((part) => part.removeAttribute("contenteditable"));
   // The copy would start its entrance again, from nothing.
   copy.querySelectorAll<HTMLElement>("*").forEach((part) => {

@@ -15,14 +15,18 @@ import { useSettled } from "@/hooks/use-settled";
 import { useSettledTimestamp } from "@/hooks/use-settled-timestamp";
 import { useEntityTagsState, useOptimisticTagIds } from "@/hooks/use-entity-tags";
 
+import { NoteFindBar } from "./NoteFindBar";
 import { NoteFoot } from "./NoteFoot";
 import { LINKED_FROM_ID, NoteOutlineMargin, NoteOutlineSheet, type OutlineTarget } from "./NoteOutline";
 import { NotesEditorContent } from "./NotesEditorContent";
+import { NoteSectionBar } from "./NoteSectionBar";
 import { EmptyState } from "@/components/shell/EmptyState";
 import { NotesEditorMainSkeleton } from "@/components/notes/NotesPageSkeleton";
 import type { InkAtCaret } from "@/components/notes/page/TextColorButton";
+import { foldingIn, reveal, setAllFolded } from "@/lib/notes/editor/folding";
 import type { InkColor, InkKind } from "@/lib/notes/editor/ink";
 import { inkAt, openInsertMenu, setInk, startLink, toggleChecklist } from "@/lib/notes/editor/note-tools";
+import { updateNotePageProperties } from "@/lib/notes/notes";
 import { buildNoteBlockTree, flattenNoteBlockTree } from "@/lib/notes/notes-tree";
 import { useNotePageActions, type CopyFormat } from "./useNotePageActions";
 import { buildOutlineEntries, formatTimestampLabel, normalizePageEmoji, parseProperties, resolveNoteTags } from "./utils";
@@ -120,8 +124,17 @@ export function NotePageShell({
     setSummaryDraft(pageSummary ?? "");
   }
 
-  // The draft stands in until the page has it, then gives way.
+  // Both drafts stand in until the page has them, then give way.
   if (page && pageEmojiDraft !== undefined && pageEmojiDraft === pageEmoji) setPageEmojiDraft(undefined);
+  const [lockDraft, setLockDraft] = useState<boolean | undefined>(undefined);
+  const isLockSaved = pageProperties.locked === true;
+  if (page && lockDraft === isLockSaved) setLockDraft(undefined);
+  const isLocked = lockDraft ?? isLockSaved;
+
+  // Counts the times find was asked for; 0 is closed.
+  const [findAsked, setFindAsked] = useState(0);
+  const openFind = useCallback(() => setFindAsked((times) => times + 1), []);
+  const closeFind = useCallback(() => setFindAsked(0), []);
 
   // ─── Ordered blocks (read-only: outline, block count) ─────────
   // The single editor owns editing + undo; the shell only needs the page's
@@ -215,10 +228,12 @@ export function NotePageShell({
       return true;
     });
     if (pos === null) return;
+    reveal(editor.view, pos + 1);
     // Where there is a keyboard on the desk, the caret goes there too. On a phone
     // that would raise one over the heading just asked for.
     if (window.matchMedia("(min-width: 640px)").matches) {
-      editor.chain().setTextSelection(pos + 2).focus(null, { scrollIntoView: false }).run();
+      const chain = editor.chain().setTextSelection(pos + 2);
+      (editor.isEditable ? chain.focus(null, { scrollIntoView: false }) : chain).run();
     }
     (editor.view.nodeDOM(pos) as HTMLElement | null)?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [scrollRef]);
@@ -300,6 +315,25 @@ export function NotePageShell({
     return () => document.removeEventListener("keydown", handler);
   }, [isReady, runUndo, runRedo]);
 
+  // Ctrl+F finds in the note, whose folded parts the browser's own find can't see.
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      if (!isReady || event.shiftKey || event.altKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "f") return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      event.preventDefault();
+      openFind();
+    };
+    document.addEventListener("keydown", handler);
+    return () => document.removeEventListener("keydown", handler);
+  }, [isReady, openFind]);
+
+  const handleToggleLock = () => {
+    // A title half typed is saved before its field closes.
+    if (!isLocked) void commitPageTitleDraft();
+    setLockDraft(!isLocked);
+    updateNotePageProperties(pageId, { locked: isLocked ? undefined : true });
+  };
+
   const handleSelectedTagIdsChange = (nextTagIds: string[]) => {
     setSelectedTagIdsDraft(nextTagIds);
     handleTagIdsChange(nextTagIds);
@@ -309,9 +343,9 @@ export function NotePageShell({
   // The parent draws the bars from this handle, held in its state. The actions
   // are new functions on every render, so they go through a ref: passed straight
   // in, they would give the handle a new identity each time and loop.
-  const latestActionsRef = useRef({ handleToggleFavorite, handleCopyDocument, noteAs, handleDeletePage, handleSelectedTagIdsChange });
+  const latestActionsRef = useRef({ handleToggleFavorite, handleCopyDocument, noteAs, handleDeletePage, handleSelectedTagIdsChange, handleToggleLock });
   useEffect(() => {
-    latestActionsRef.current = { handleToggleFavorite, handleCopyDocument, noteAs, handleDeletePage, handleSelectedTagIdsChange };
+    latestActionsRef.current = { handleToggleFavorite, handleCopyDocument, noteAs, handleDeletePage, handleSelectedTagIdsChange, handleToggleLock };
   });
 
   const actions = useMemo(() => ({
@@ -320,6 +354,12 @@ export function NotePageShell({
     asText: () => latestActionsRef.current.noteAs("text"),
     deletePage: () => latestActionsRef.current.handleDeletePage(),
     setTagIds: (tagIds: string[]) => latestActionsRef.current.handleSelectedTagIdsChange(tagIds),
+    toggleLock: () => latestActionsRef.current.handleToggleLock(),
+    find: openFind,
+    getFolding: () => (singleEditorRef.current ? foldingIn(singleEditorRef.current.state) : { any: false, folded: false }),
+    foldAll: (folded: boolean) => {
+      if (singleEditorRef.current) setAllFolded(singleEditorRef.current.view, folded);
+    },
     insertBlock: () => runTool(openInsertMenu),
     startLink: () => runTool(startLink),
     toggleChecklist: () => runTool(toggleChecklist),
@@ -327,18 +367,19 @@ export function NotePageShell({
     setInk: (kind: InkKind, color: InkColor | null) => runTool((editor, atCaret) => setInk(editor, atCaret, kind, color)),
     undo: runUndo,
     redo: runRedo,
-  }), [runTool, runUndo, runRedo]);
+  }), [runTool, runUndo, runRedo, openFind]);
 
   const isFavorite = pageProperties.favorite === true;
   const shellHandle = useMemo<NotePageShellHandle>(() => ({
     pageId,
     isReady,
     isFavorite,
+    isLocked,
     title: pageTitleDraft,
     tagIds: selectedTagIdsDraft,
     updatedTimestamp: stableUpdatedTimestamp,
     ...actions,
-  }), [pageId, isReady, isFavorite, pageTitleDraft, selectedTagIdsDraft, stableUpdatedTimestamp, actions]);
+  }), [pageId, isReady, isFavorite, isLocked, pageTitleDraft, selectedTagIdsDraft, stableUpdatedTimestamp, actions]);
 
   useEffect(() => {
     onStateChange?.(shellHandle);
@@ -373,12 +414,18 @@ export function NotePageShell({
 
   return (
     <>
+      {singleEditor && findAsked > 0 ? (
+        <NoteFindBar editor={singleEditor} asked={findAsked} onClose={closeFind} />
+      ) : (
+        <NoteSectionBar scrollRef={scrollRef} />
+      )}
       <div className={NOTE_COLUMN}>
         <NotesEditorContent
           pageId={pageId}
           blocks={selectedBlocks}
           attachments={attachments}
           pageProperties={pageProperties}
+          isLocked={isLocked}
           selectedTagIdsDraft={selectedTagIdsDraft}
           titleDraft={pageTitleDraft}
           titleError={pageTitleError}
@@ -449,10 +496,15 @@ export type NotePageShellHandle = {
   pageId: string;
   isReady: boolean;
   isFavorite: boolean;
+  isLocked: boolean;
   title: string;
   tagIds: string[];
   updatedTimestamp: { relative: string; absolute: string } | null;
   toggleFavorite: () => void;
+  toggleLock: () => void;
+  find: () => void;
+  getFolding: () => { any: boolean; folded: boolean };
+  foldAll: (folded: boolean) => void;
   copyDocument: (format: CopyFormat) => Promise<void>;
   /** The note as plain words, to share. */
   asText: () => string;

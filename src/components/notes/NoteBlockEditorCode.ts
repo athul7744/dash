@@ -59,6 +59,7 @@ export const CodeBlockWithToolbar = CodeBlockLowlight.extend({
           closeDropdown();
           return;
         }
+        if (!editor.isEditable) return;
         isDropdownOpen = true;
 
         dropdown = document.createElement("div");

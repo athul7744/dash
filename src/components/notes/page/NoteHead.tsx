@@ -15,6 +15,8 @@ import { MAX_PAGE_TAGS } from "./NoteBars";
 import { HEAD_CHIP } from "./ui";
 
 export type NoteHeadProps = {
+  /** Shown to be read, with nothing that changes it. */
+  isLocked?: boolean;
   hasBanner: boolean;
   selectedTagIdsDraft: string[];
   titleDraft: string;
@@ -37,6 +39,7 @@ const isComposing = (event: React.KeyboardEvent) => event.nativeEvent.isComposin
 
 /** A note's own heading: icon, title, one-line summary and tags. */
 export function NoteHead({
+  isLocked = false,
   hasBanner,
   selectedTagIdsDraft,
   titleDraft,
@@ -62,7 +65,7 @@ export function NoteHead({
 
   const iconPicker = (trigger: ReactNode, className: string, label: string) => (
     <Popover open={isEmojiPickerOpen} onOpenChange={onEmojiPickerOpenChange}>
-      <PopoverTrigger aria-label={label} title={label} className={className}>
+      <PopoverTrigger aria-label={label} title={label} disabled={isLocked} className={className}>
         {trigger}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto p-2">
@@ -76,6 +79,24 @@ export function NoteHead({
   );
 
   const hasSummary = summaryDraft.trim() !== "";
+
+  const tagPicker = (
+    <TagSelector
+      selectedTagIds={selectedTagIdsDraft}
+      onSelectedTagIdsChange={onSelectedTagIdsChange}
+      showSelectedTags={false}
+      maxSelected={MAX_PAGE_TAGS}
+      popoverWidthClassName="w-[260px]"
+      triggerProps={{ "aria-label": visibleTags.length > 0 ? "Edit tags" : "Add tags" }}
+      triggerClassName={HEAD_CHIP}
+      triggerContent={
+        <>
+          <TagIcon className="size-4" aria-hidden />
+          {visibleTags.length > 0 ? "Edit" : "Add tags"}
+        </>
+      }
+    />
+  );
 
   return (
     <header className={cn(!hasBanner ? "pt-3 sm:pt-5" : !emoji && "pt-4")}>
@@ -103,6 +124,7 @@ export function NoteHead({
         <textarea
           value={titleDraft}
           rows={1}
+          readOnly={isLocked}
           aria-label="Page title"
           aria-invalid={titleError ? true : undefined}
           placeholder="Untitled"
@@ -119,7 +141,7 @@ export function NoteHead({
       </div>
       {titleError ? <p role="alert" className="mt-1 text-sm text-red-700 dark:text-red-300">{titleError}</p> : null}
 
-      {isEditingSummary ? (
+      {isEditingSummary && !isLocked ? (
         <textarea
           autoFocus
           value={summaryDraft}
@@ -141,52 +163,46 @@ export function NoteHead({
       ) : hasSummary ? (
         <button
           type="button"
+          disabled={isLocked}
           onClick={() => setIsEditingSummary(true)}
-          title="Edit summary"
+          title={isLocked ? undefined : "Edit summary"}
           className="mt-2.5 block w-full rounded-md text-left font-serif text-[17px] leading-normal whitespace-pre-wrap text-muted-foreground italic outline-none [overflow-wrap:anywhere] focus-visible:ring-2 focus-visible:ring-ring"
         >
           {summaryDraft}
         </button>
       ) : null}
 
-      {/* Pulled left by a chip's padding, so each line of chips starts at the text's edge. */}
-      <div className={cn("mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1", visibleTags.length === 0 && "-ml-3")}>
-        {visibleTags.map((tag) => (
-          <TagPill key={tag.id} tag={tag} linked size="md" />
-        ))}
-        <TagSelector
-          selectedTagIds={selectedTagIdsDraft}
-          onSelectedTagIdsChange={onSelectedTagIdsChange}
-          showSelectedTags={false}
-          maxSelected={MAX_PAGE_TAGS}
-          popoverWidthClassName="w-[260px]"
-          triggerProps={{ "aria-label": visibleTags.length > 0 ? "Edit tags" : "Add tags" }}
-          triggerClassName={HEAD_CHIP}
-          triggerContent={
-            <>
-              <TagIcon className="size-4" aria-hidden />
-              {visibleTags.length > 0 ? "Edit" : "Add tags"}
-            </>
-          }
-        />
-        {!emoji
-          ? iconPicker(
-              <>
-                <SmilePlus className="size-4" aria-hidden />
-                Add icon
-              </>,
-              HEAD_CHIP,
-              "Add icon",
-            )
-          : null}
-        {bannerSlot}
-        {!hasSummary && !isEditingSummary ? (
-          <button type="button" onClick={() => setIsEditingSummary(true)} className={HEAD_CHIP}>
-            <TextQuote className="size-4" aria-hidden />
-            Add summary
-          </button>
-        ) : null}
-      </div>
+      {visibleTags.length > 0 ? (
+        <div className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+          {visibleTags.map((tag) => (
+            <TagPill key={tag.id} tag={tag} linked size="md" />
+          ))}
+          {isLocked ? null : tagPicker}
+        </div>
+      ) : null}
+      {/* On a line of their own, pulled left by a chip's padding, so each line starts at the text's edge. */}
+      {isLocked ? null : (
+        <div className={cn("-ml-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 empty:hidden", visibleTags.length > 0 ? "mt-1" : "mt-3")}>
+          {visibleTags.length === 0 ? tagPicker : null}
+          {!emoji
+            ? iconPicker(
+                <>
+                  <SmilePlus className="size-4" aria-hidden />
+                  Add icon
+                </>,
+                HEAD_CHIP,
+                "Add icon",
+              )
+            : null}
+          {bannerSlot}
+          {!hasSummary && !isEditingSummary ? (
+            <button type="button" onClick={() => setIsEditingSummary(true)} className={HEAD_CHIP}>
+              <TextQuote className="size-4" aria-hidden />
+              Add summary
+            </button>
+          ) : null}
+        </div>
+      )}
     </header>
   );
 }

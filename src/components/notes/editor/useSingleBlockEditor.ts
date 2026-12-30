@@ -129,6 +129,9 @@ export function useSingleBlockEditor({
     extensions,
     content: initialContent,
     editorProps: {
+      // A note pins the heading of the part being read over its top edge.
+      scrollThreshold: { top: 48, right: 0, bottom: 0, left: 0 },
+      scrollMargin: { top: 56, right: 5, bottom: 5, left: 5 },
       attributes: {
         // pl-7 keeps root-block grips (positioned in the left margin) within the
         // reading column instead of off the viewport edge.

@@ -13,6 +13,9 @@
 
 import type { Node as PMNode } from "@tiptap/pm/model";
 import type { NodeViewRendererProps } from "@tiptap/core";
+import type { Decoration } from "@tiptap/pm/view";
+
+import { toggleFold } from "@/lib/notes/editor/folding";
 
 export const BLOCK_MENU_EVENT = "note-block-menu";
 
@@ -83,24 +86,51 @@ export function createBlockNodeView(props: NodeViewRendererProps) {
     );
   });
 
+  // Shown only where there is something to fold (`folding.ts` marks those blocks).
+  const fold = document.createElement("button");
+  fold.type = "button";
+  fold.className = "note-fold not-in-picture";
+  const mark = document.createElement("span");
+  mark.className = "note-fold-mark";
+  const count = document.createElement("span");
+  count.className = "note-fold-count";
+  fold.append(mark, count);
+  fold.setAttribute("contenteditable", "false");
+  fold.addEventListener("mousedown", (event) => event.preventDefault());
+  fold.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const pos = typeof getPos === "function" ? getPos() : null;
+    if (pos != null) toggleFold(editor.view, pos);
+  });
+  const applyFold = (decorations: readonly Decoration[]) => {
+    const hidden = decorations.reduce((most, { spec }) => Math.max(most, spec.isFolded === true ? Number(spec.count) : 0), 0);
+    const isFolded = hidden > 0;
+    count.textContent = isFolded ? `${hidden} ${hidden === 1 ? "line" : "lines"} hidden` : "";
+    fold.setAttribute("aria-expanded", String(!isFolded));
+    fold.setAttribute("aria-label", isFolded ? "Show what is under this" : "Hide what is under this");
+  };
+
   const contentDOM = document.createElement("div");
   contentDOM.className = "note-block-content";
 
-  dom.append(grip, contentDOM);
+  dom.append(grip, contentDOM, fold);
   applyBlockStyles(dom, node);
+  applyFold(props.decorations);
 
   return {
     dom,
     contentDOM,
-    update(updated: PMNode) {
+    update(updated: PMNode, decorations: readonly Decoration[]) {
       if (updated.type.name !== node.type.name) return false;
       node = updated;
       applyBlockStyles(dom, updated);
+      applyFold(decorations);
       return true;
     },
-    // The grip isn't ProseMirror-managed content.
+    // The buttons aren't ProseMirror-managed content.
     ignoreMutation(mutation: MutationRecord | { type: string; target: Node }) {
-      return grip.contains(mutation.target as Node);
+      return grip.contains(mutation.target as Node) || fold.contains(mutation.target as Node);
     },
   };
 }

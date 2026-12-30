@@ -52,8 +52,8 @@ CREATE TABLE public.tasks (
   completed_at TEXT
 );
 
--- A database created before `completed_at` needs it added, or the first time a
--- task is ticked the upload is rejected (42703) and that batch is discarded:
+-- A database created before `completed_at` needs it added. Without it the server
+-- refuses each ticked task, and Dash sets that change aside (Settings, Data):
 --   ALTER TABLE public.tasks ADD COLUMN completed_at TEXT;
 -- The sync stream selects *, so no PowerSync change goes with it.
 
@@ -522,43 +522,12 @@ bunx tsc --noEmit
 Development notes:
 
 - `bun run dev` and `bun run build` already use the repo's configured Webpack-based Next.js commands.
-- The `/share` route is wired as the PWA web share target (universal capture: shared links/text triage into Bookmarks/Tasks/Notes/Quotes), so mobile share-sheet flows can be exercised locally after sign-in. The same triage is reachable in-app via the dashboard Capture button or ⌘/Ctrl+I.
+- `/share` is the page a shared link or text opens. After signing in you can try it locally, for example `/share?url=https://example.com`.
 - Settings → Logs keeps the latest 200 logger entries of the session and shows them. `NEXT_PUBLIC_ENABLE_LOG_VIEW=true` turns it on for anyone who has not chosen.
 
-### Test layout
+[tests/README.md](tests/README.md) says how to run and add tests, and [docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md) where each part of the code lives.
 
-Vitest is split by environment:
-
-- `bun run test` runs both layers: the node-based suites for pure logic and write-path behavior, then the jsdom-backed integration suites used for React hook and DOM-adjacent editor behavior.
-- `bun run test:node` runs only the node-based suites.
-- `bun run test:dom` runs only the jsdom-backed integration suites.
-
-Both layers are Vitest suites. `bun test` starts Bun's built-in runner, which does not support the `vi.mock` hoisting or the jsdom setup these files rely on; `bunfig.toml` stops it with that message before it reports false failures.
-
-- `tests/notes/` holds notes-specific tests.
-- `tests/tasks/` holds task-specific tests.
-- `tests/tracker/` holds tracker-specific tests.
-- `tests/shared/` holds shared fixtures and assertion helpers used across app groups.
-
-See [tests/README.md](tests/README.md) for the current suite-level breakdown.
-
-Use `bun run test` for a one-shot run of both layers, `bun run test:node` or `bun run test:dom` for one layer, and `bun run test:watch` while developing.
-
-### Feature implementation notes
-
-Keep feature structure aligned with the existing ownership split:
-
-- Tasks logic lives in `src/app/tasks/page.tsx`, `src/components/tasks/`, and `src/lib/tasks/`.
-- Tracker logic lives in `src/app/tracker/layout.tsx`, `src/components/tracker/`, and `src/lib/tracker/`.
-- Notes route-local UI lives in `src/components/notes/page/`, while the single-document editor lives in `src/components/notes/editor/` (React) and `src/lib/notes/editor/` (schema, persistence, commands).
-
-For notes specifically, `src/app/notes/layout.tsx` mounts `src/components/notes/page/NotesWorkspace.tsx`, which holds the screen together; put reusable sections and hooks beside it in `src/components/notes/page/`.
-
-If you change notes editing behavior, clipboard parsing, or block-merge semantics, keep the tests aligned with the intended visible-order editing rules and update the permanent project docs once that behavior is finalized.
-
-If you change route wiring or editor behavior, validate with both `bun run lint` and `bunx tsc --noEmit`.
-
-If you update Tiptap or KaTeX packages, keep versions aligned. The repo pins Tiptap packages together so schema extensions resolve consistently. KaTeX CSS is imported in `globals.css`.
+Keep the Tiptap packages on one version, since their extensions must share a schema.
 
 ## 4. Deploy to Vercel
 
@@ -646,5 +615,5 @@ Expired/unsubscribed endpoints (HTTP `404`/`410` from the push service) are dele
 
 ## Additional Documentation
 
-- [README.md](README.md) — concise product overview and local quick start
-- [docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md) — detailed project structure, app/component map, data flow, and implementation notes for future contributors or coding agents
+- [README.md](README.md): what Dash does
+- [docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md): how the code is built

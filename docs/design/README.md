@@ -52,7 +52,9 @@ A screen with no desktop board follows the phone-to-desktop table in [Parts](scr
 - **Accents** are more saturated than the screens' boards, and Tasks is blue. [Scheme](screens/Scheme.html) has the values in use, from `src/app/globals.css`.
 - **Hours** in Tracker and Day use the item colors as they are, with a black or white label, the same as the ring. The boards use darker fills with white labels.
 - **Tracker** numbers every hour, swipes between weeks, and has undo and redo.
-- **Notes** can fold, be searched, be locked and hold tasks, callouts and colored text; the heading being read stays at the top. No board shows these; see "In a note" in [Parts](screens/Parts.html).
+- **Notes** can fold, be searched, be made read-only, and hold tasks, callouts and colored text; the heading being read stays at the top. See "In a note" in [Parts](screens/Parts.html).
+- **Folders and password-locked notes** have no board.
+- **Graph** has options, a key that hides apps or tags, a card for the picked item, and items with no links gathered by app.
 - **Focus rings** show only while moving with the Tab key, never after a tap or a click (`FocusRings.tsx`).
 - **A note's properties** are a card of rows under a count, and adding one opens the Properties dialog.
 - **Labels** are sentence case, with no letter spacing and no rule beside them.

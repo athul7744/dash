@@ -32,11 +32,6 @@ export function QuickCapture({ open, onOpenChange }: { open: boolean; onOpenChan
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<CaptureResult | null>(null);
 
-  const type = (text: string) => {
-    setSeed(text);
-    writeDraft("capture", text);
-  };
-
   const reset = () => {
     setSeed("");
     setPicked(null);
@@ -103,7 +98,18 @@ export function QuickCapture({ open, onOpenChange }: { open: boolean; onOpenChan
             <CaptureSaved result={saved} onOpen={close} onAnother={() => reset()} onDone={close} />
           </>
         ) : detailed ? (
-          <CaptureTriage payload={payload} mode="modal" initialTarget={target} heading={heading} onClose={close} />
+          <CaptureTriage
+            payload={payload}
+            mode="modal"
+            initialTarget={target}
+            heading={heading}
+            // Saved from the details, the draft has done its work too.
+            onSaved={(result) => {
+              writeDraft("capture", "");
+              setSaved(result);
+            }}
+            onClose={close}
+          />
         ) : (
           <>
             {/* It takes the color of the app the text will go to, as you type. */}
@@ -112,7 +118,10 @@ export function QuickCapture({ open, onOpenChange }: { open: boolean; onOpenChan
                 autoFocus
                 aria-label="Text or link"
                 value={seed}
-                onChange={(e) => type(e.target.value)}
+                onChange={(e) => {
+                  setSeed(e.target.value);
+                  writeDraft("capture", e.target.value);
+                }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
                     e.preventDefault();

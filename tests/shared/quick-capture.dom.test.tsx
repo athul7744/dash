@@ -133,4 +133,15 @@ describe("what was typed and not saved", () => {
     await click("Save");
     expect(await readDraft("capture")).toBe("");
   });
+
+  it("is gone once saved from the details, and another starts empty", async () => {
+    type("Buy bread");
+    fireEvent.click(button("Task"));
+    await click("Add details");
+    await click("Save to Tasks");
+    expect(screen.getByText("Saved to Tasks")).toBeTruthy();
+    expect(await readDraft("capture")).toBe("");
+    await click("Capture another");
+    expect((field() as HTMLTextAreaElement).value).toBe("");
+  });
 });

@@ -193,12 +193,12 @@ export function DaySurface() {
   // and rank — the app's reversible-delete pattern, not a confirm dialog.
   const removeHighlight = (event: Highlight) => {
     void deleteHighlight(event.id).then(() => {
-      const { id, sortRank, ...content } = event;
+      const { id, sortRank, tagIds, ...content } = event;
       toast({
         kind: "gone",
         message: `Removed “${event.title}”`,
         actionLabel: "Undo",
-        onAction: () => void restoreHighlight(id, content, sortRank),
+        onAction: () => void restoreHighlight(id, content, sortRank, tagIds),
       });
     });
   };

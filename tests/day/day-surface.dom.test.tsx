@@ -109,7 +109,7 @@ describe("the day page", () => {
     expect([accent("Journal"), accent("The day"), accent("Hours"), accent("Tasks")]).toEqual(["journal", "day", "tracker", "tasks"]);
   });
 
-  it("puts a highlight across the top, opens it, and removes it with a way back", async () => {
+  it("puts a highlight across the top, opens it, and removes it with a way back, tags included", async () => {
     h.highlights = [HIGHLIGHT];
     show();
     const banner = screen.getByRole("group", { name: "Highlights" });
@@ -122,7 +122,7 @@ describe("the day page", () => {
 
     fireEvent.click(within(banner).getByRole("button", { name: "Remove Moved house" }));
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
-    await waitFor(() => expect(h.restoreHighlight).toHaveBeenCalledWith("h1", expect.objectContaining({ title: "Moved house" }), "a"));
+    await waitFor(() => expect(h.restoreHighlight).toHaveBeenCalledWith("h1", expect.objectContaining({ title: "Moved house" }), "a", ["g1"]));
   });
 
   it("totals the hours and names each activity's share", () => {

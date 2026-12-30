@@ -25,6 +25,7 @@ import type { NoteBlockRow } from "@/hooks/use-notes";
 import { useToast } from "@/components/toast/ToastProvider";
 import { db } from "@/lib/powersync/db";
 import { SQL_UTC_NOW_EXPRESSION } from "@/lib/shared/debounced-update";
+import { logger } from "@/lib/shared/logger";
 
 import { assembleDoc, type BlockDocumentRow } from "@/lib/notes/editor/block-document";
 import { BlockDocumentPersister } from "@/lib/notes/editor/block-persister";
@@ -312,7 +313,7 @@ export function useSingleBlockEditor({
     persisterRef.current = persister;
     hydrate();
     return () => {
-      void persister.flush();
+      persister.flush().catch((error) => logger.error("Failed to save a note on leaving it", error));
       persister.dispose();
       persisterRef.current = null;
     };

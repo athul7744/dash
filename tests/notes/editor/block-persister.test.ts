@@ -93,6 +93,31 @@ describe("BlockDocumentPersister save path", () => {
     }
   });
 
+  it("tries a timed save again when it fails", async () => {
+    vi.useFakeTimers();
+    try {
+      const { persister, setRows } = makePersister([row("b1")]);
+      setRows([row("b1", { content: docContent("edited") })]);
+      failNextTransaction = true;
+      persister.markChanged();
+      await vi.advanceTimersByTimeAsync(5);
+      expect(sqlOf("UPDATE")).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(5);
+      expect(sqlOf("UPDATE")).toHaveLength(1);
+
+      // A closed editor is left alone.
+      setRows([row("b1", { content: docContent("edited again") })]);
+      failNextTransaction = true;
+      persister.markChanged();
+      await vi.advanceTimersByTimeAsync(5);
+      persister.dispose();
+      await vi.advanceTimersByTimeAsync(50);
+      expect(sqlOf("UPDATE")).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("writes nothing when the document is unchanged", async () => {
     const { persister, onPersisted } = makePersister([row("b1"), row("b2", { sort_rank: RANK_1 })]);
     await persister.flush();

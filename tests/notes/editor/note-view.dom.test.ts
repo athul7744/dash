@@ -158,7 +158,7 @@ describe("find in note", () => {
   });
 });
 
-describe("a locked note", () => {
+describe("a read-only note", () => {
   it("refuses edits but takes those from another device, and still folds", () => {
     const editor = open(outline());
     editor.setEditable(false, false);

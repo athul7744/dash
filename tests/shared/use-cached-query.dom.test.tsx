@@ -75,6 +75,16 @@ describe("useCachedQuery", () => {
     expect(render("SELECT 1")).toBe("a,b");
   });
 
+  it("drops a read ahead that was asked before everything was forgotten", async () => {
+    let answer = (_rows: Row[]) => {};
+    const reading = preloadQuery("SELECT 1", [], () => new Promise<Row[]>((resolve) => (answer = resolve)));
+    // A note locked meanwhile: these rows still hold its words.
+    clearRememberedQueries();
+    answer([{ id: "a" }]);
+    await reading;
+    expect(rememberedQueryCount()).toBe(0);
+  });
+
   it("shows what was read ahead on the first frame, once", async () => {
     await preloadQuery("SELECT 1", [], async () => [{ id: "a" }]);
     const show = () => {

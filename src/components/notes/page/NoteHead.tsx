@@ -1,14 +1,17 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
-import { SmilePlus, Tag as TagIcon, TextQuote } from "lucide-react";
+import { useId, useMemo, useState, type ReactNode } from "react";
+import { Folder, Plus, SmilePlus, Tag as TagIcon, TextQuote } from "lucide-react";
 
+import { FolderSelector } from "@/components/notes/folders/FolderPicker";
 import { IconPicker } from "@/components/notes/IconPicker";
 import { SpriteIcon } from "@/components/notes/SpriteIcon";
 import { TagPill } from "@/components/tags/TagPill";
 import { TagSelector } from "@/components/tags/TagSelector";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useFolders } from "@/hooks/use-folders";
 import { useAllTags } from "@/hooks/use-tags";
+import { folderPath } from "@/lib/notes/folder-tree";
 import { cn } from "@/lib/shared/utils";
 
 import { MAX_PAGE_TAGS } from "./NoteBars";
@@ -16,9 +19,10 @@ import { HEAD_CHIP } from "./ui";
 
 export type NoteHeadProps = {
   /** Shown to be read, with nothing that changes it. */
-  isLocked?: boolean;
+  isReadOnly?: boolean;
   hasBanner: boolean;
   selectedTagIdsDraft: string[];
+  folderId: string | null;
   titleDraft: string;
   titleError: string | null;
   summaryDraft: string;
@@ -32,6 +36,7 @@ export type NoteHeadProps = {
   onEmojiPickerOpenChange: (open: boolean) => void;
   onSelectEmoji: (emoji: string | null) => void;
   onSelectedTagIdsChange: (tagIds: string[]) => void;
+  onFolderChange: (folderId: string | null) => void;
 };
 
 /** Whether this key press belongs to an input method: its Enter accepts a word, not the field. */
@@ -39,9 +44,10 @@ const isComposing = (event: React.KeyboardEvent) => event.nativeEvent.isComposin
 
 /** A note's own heading: icon, title, one-line summary and tags. */
 export function NoteHead({
-  isLocked = false,
+  isReadOnly = false,
   hasBanner,
   selectedTagIdsDraft,
+  folderId,
   titleDraft,
   titleError,
   summaryDraft,
@@ -54,8 +60,13 @@ export function NoteHead({
   onEmojiPickerOpenChange,
   onSelectEmoji,
   onSelectedTagIdsChange,
+  onFolderChange,
 }: NoteHeadProps) {
   const { tags: allTags } = useAllTags();
+  const path = folderPath(useFolders().tree, folderId).map((folder) => folder.name);
+  // What a note is still without waits behind one button.
+  const [isAdding, setIsAdding] = useState(false);
+  const addId = useId();
   const [isEditingSummary, setIsEditingSummary] = useState(false);
 
   const visibleTags = useMemo(
@@ -65,7 +76,7 @@ export function NoteHead({
 
   const iconPicker = (trigger: ReactNode, className: string, label: string) => (
     <Popover open={isEmojiPickerOpen} onOpenChange={onEmojiPickerOpenChange}>
-      <PopoverTrigger aria-label={label} title={label} disabled={isLocked} className={className}>
+      <PopoverTrigger aria-label={label} title={label} disabled={isReadOnly} className={className}>
         {trigger}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto p-2">
@@ -79,6 +90,9 @@ export function NoteHead({
   );
 
   const hasSummary = summaryDraft.trim() !== "";
+  const needsSummary = !hasSummary && !isEditingSummary;
+  const isInFolder = path.length > 0;
+  const canAdd = !isReadOnly && (visibleTags.length === 0 || !isInFolder || !emoji || !hasBanner || needsSummary);
 
   const tagPicker = (
     <TagSelector
@@ -92,10 +106,22 @@ export function NoteHead({
       triggerContent={
         <>
           <TagIcon className="size-4" aria-hidden />
-          {visibleTags.length > 0 ? "Edit" : "Add tags"}
+          {visibleTags.length > 0 ? "Edit" : "Tags"}
         </>
       }
     />
+  );
+
+  const folderPicker = (label: ReactNode) => (
+    <FolderSelector
+      title="Folder"
+      value={isInFolder ? folderId : null}
+      onPick={onFolderChange}
+      triggerProps={{ type: "button", className: HEAD_CHIP, "aria-label": isInFolder ? `In ${path.join(", ")}. Change folder` : "Add to folder", title: path.join(" › ") || undefined }}
+    >
+      <Folder className="size-4" aria-hidden />
+      <span className="max-w-44 truncate">{label}</span>
+    </FolderSelector>
   );
 
   return (
@@ -124,7 +150,7 @@ export function NoteHead({
         <textarea
           value={titleDraft}
           rows={1}
-          readOnly={isLocked}
+          readOnly={isReadOnly}
           aria-label="Page title"
           aria-invalid={titleError ? true : undefined}
           placeholder="Untitled"
@@ -141,7 +167,7 @@ export function NoteHead({
       </div>
       {titleError ? <p role="alert" className="mt-1 text-sm text-red-700 dark:text-red-300">{titleError}</p> : null}
 
-      {isEditingSummary && !isLocked ? (
+      {isEditingSummary && !isReadOnly ? (
         <textarea
           autoFocus
           value={summaryDraft}
@@ -163,46 +189,54 @@ export function NoteHead({
       ) : hasSummary ? (
         <button
           type="button"
-          disabled={isLocked}
+          disabled={isReadOnly}
           onClick={() => setIsEditingSummary(true)}
-          title={isLocked ? undefined : "Edit summary"}
+          title={isReadOnly ? undefined : "Edit summary"}
           className="mt-2.5 block w-full rounded-md text-left font-serif text-[17px] leading-normal whitespace-pre-wrap text-muted-foreground italic outline-none [overflow-wrap:anywhere] focus-visible:ring-2 focus-visible:ring-ring"
         >
           {summaryDraft}
         </button>
       ) : null}
 
-      {visibleTags.length > 0 ? (
-        <div className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+      {/* A chip that leads a line is pulled left by its padding, so each line starts at the text's edge. */}
+      {visibleTags.length > 0 || !isReadOnly ? (
+        <div className={cn("mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1", !isReadOnly && (isInFolder || visibleTags.length === 0) && "-ml-3")}>
+          {isInFolder && !isReadOnly ? folderPicker(path.at(-1)) : null}
           {visibleTags.map((tag) => (
             <TagPill key={tag.id} tag={tag} linked size="md" />
           ))}
-          {isLocked ? null : tagPicker}
+          {visibleTags.length > 0 && !isReadOnly ? tagPicker : null}
+          {canAdd ? (
+            <button type="button" aria-expanded={isAdding} aria-controls={addId} onClick={() => setIsAdding(!isAdding)} className={HEAD_CHIP}>
+              <Plus className={cn("size-4 transition-transform motion-reduce:transition-none", isAdding && "rotate-45")} aria-hidden />
+              {isAdding ? "Close" : "Add"}
+            </button>
+          ) : null}
         </div>
       ) : null}
-      {/* On a line of their own, pulled left by a chip's padding, so each line starts at the text's edge. */}
-      {isLocked ? null : (
-        <div className={cn("-ml-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 empty:hidden", visibleTags.length > 0 ? "mt-1" : "mt-3")}>
+      {canAdd && isAdding ? (
+        <div id={addId} role="group" aria-label="Add to this note" className="-ml-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 animate-in duration-150 fade-in-0 slide-in-from-top-1 motion-reduce:animate-none">
           {visibleTags.length === 0 ? tagPicker : null}
+          {isInFolder ? null : folderPicker("Folder")}
           {!emoji
             ? iconPicker(
                 <>
                   <SmilePlus className="size-4" aria-hidden />
-                  Add icon
+                  Icon
                 </>,
                 HEAD_CHIP,
                 "Add icon",
               )
             : null}
-          {bannerSlot}
-          {!hasSummary && !isEditingSummary ? (
-            <button type="button" onClick={() => setIsEditingSummary(true)} className={HEAD_CHIP}>
+          {hasBanner ? null : bannerSlot}
+          {needsSummary ? (
+            <button type="button" aria-label="Add summary" onClick={() => setIsEditingSummary(true)} className={HEAD_CHIP}>
               <TextQuote className="size-4" aria-hidden />
-              Add summary
+              Summary
             </button>
           ) : null}
         </div>
-      )}
+      ) : null}
     </header>
   );
 }

@@ -8,6 +8,10 @@ export const FORM_INPUT = "h-13 min-w-0 flex-1 bg-transparent text-base text-for
 export const FORM_NUMBER = "h-11 w-16 rounded-full border border-input bg-field text-center text-base tabular-nums text-foreground outline-none focus:border-app sm:h-8 sm:w-14 sm:text-sm";
 export const FORM_SUBMIT = "h-[52px] w-full font-heading text-[17px] font-bold max-sm:h-[52px] max-sm:text-[17px] sm:h-11 sm:text-base";
 
+/** The buttons of a sheet that saves as you go, or does one thing. */
+export const SHEET_SUBMIT = "h-[50px] bg-foreground font-heading text-base font-bold text-background hover:bg-foreground/85 sm:h-10 sm:text-sm";
+export const SHEET_DELETE = "h-[50px] px-5 font-heading text-base font-bold sm:h-10 sm:text-sm";
+
 /** The dialog's title, small in the head, since what you write there is the large text. */
 export const FORM_TITLE = "text-[17px] text-app sm:text-[17px]";
 /** The field in the head. */

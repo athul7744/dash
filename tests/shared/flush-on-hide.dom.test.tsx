@@ -4,9 +4,11 @@
 
 import { render, screen } from "@testing-library/react";
 
-const h = vi.hoisted(() => ({ fields: false, blocks: false, saveFields: vi.fn(), saveBlocks: vi.fn() }));
+const h = vi.hoisted(() => ({ fields: false, blocks: false, saveFields: vi.fn(), saveBlocks: vi.fn(), lock: vi.fn() }));
 vi.mock("@/lib/shared/debounced-update", () => ({ hasPendingWrites: () => h.fields, flushForPause: h.saveFields }));
 vi.mock("@/lib/notes/editor/block-persister", () => ({ hasUnsavedBlockEdits: () => h.blocks, flushAllBlockDocumentPersisters: h.saveBlocks }));
+vi.mock("@/lib/notes/locked/open-note", () => ({ hasUnsavedLockedNotes: () => false, flushLockedNotes: async () => {} }));
+vi.mock("@/lib/encryption/session", () => ({ leaveApp: h.lock }));
 
 import { FlushOnHide } from "@/components/FlushOnHide";
 
@@ -47,7 +49,7 @@ describe("with a title still being typed", () => {
     vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
     const onBlur = vi.fn();
     render(<input aria-label="Title" onBlur={onBlur} />);
-    screen.getByRole("textbox", { name: "Title" }).focus();
+    screen.getAllByRole("textbox", { name: "Title" }).at(-1)!.focus();
     document.dispatchEvent(new Event("visibilitychange"));
     return onBlur;
   };
@@ -60,6 +62,13 @@ describe("with a title still being typed", () => {
     const onBlur = typeAndLeave(true);
     expect(onBlur).toHaveBeenCalledTimes(1);
     expect(onBlur.mock.invocationCallOrder[0]).toBeLessThan(h.saveFields.mock.invocationCallOrder[0]);
+  });
+
+  it("locks open notes when a phone puts the app away, and not when a desktop switches tabs", () => {
+    typeAndLeave(false);
+    expect(h.lock).not.toHaveBeenCalled();
+    typeAndLeave(true);
+    expect(h.lock).toHaveBeenCalledTimes(1);
   });
 
   it("keeps the caret where it is when a desktop switches tabs", () => {

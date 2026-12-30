@@ -23,7 +23,7 @@ vi.mock("@/lib/powersync/db", () => ({ db: {} }));
 vi.mock("@powersync/react", () => ({ useQuery: () => ({ data: [], isLoading: false }) }));
 vi.mock("@/lib/notes/properties", async (original) => ({ ...(await original<object>()), createPropertyDefinition: mocks.create }));
 vi.mock("@/hooks/use-property-definitions", () => ({ usePropertyDefinitions: () => ({ definitions: mocks.definitions }) }));
-vi.mock("@/lib/notes/notes", () => ({ updateNotePageCustomValue: mocks.update }));
+vi.mock("@/lib/notes/notes", () => ({ updateNotePageProperties: vi.fn(), updateNotePageCustomValue: mocks.update }));
 vi.mock("@/components/toast/ToastProvider", () => ({ useToast: () => ({ toast: mocks.toast }) }));
 
 import { NotePageProperties } from "@/components/notes/page/NotePageProperties";
@@ -118,8 +118,8 @@ describe("NotePageProperties", () => {
     expect(screen.getByRole("checkbox", { name: "Paid", hidden: true })).toBeTruthy();
   });
 
-  it("offers no way to change a locked note's", () => {
-    open({ isLocked: true });
+  it("offers no way to change a read-only note's", () => {
+    open({ isReadOnly: true });
     expect(screen.getByText("By the old crane").closest("[inert]")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Remove Where" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Add a property" })).toBeNull();

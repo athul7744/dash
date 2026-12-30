@@ -19,6 +19,7 @@ import { getCurrentUserId } from "@/lib/shared/auth";
 import { logger as log } from "@/lib/shared/logger";
 import type { AttachmentRecord } from "@/lib/powersync/AppSchema";
 import { bucket } from "./attachments";
+import { fileOpener } from "./file-openers";
 import { blobPreview } from "./blob-preview";
 import * as blobStore from "./local-blob-store";
 import { persistStorage } from "./local-blob-store";
@@ -101,8 +102,22 @@ export async function resolveUrl(att: Pick<AttachmentRecord, "id" | "file_path">
   // resolves in a microtask instead of after a round trip through OPFS.
   const preview = blobPreview(att.id);
   if (preview) return URL.createObjectURL(preview);
+  const stored = await fileBytes(att);
+  if (!stored) return null;
+  const open = fileOpener(att.id);
+  if (!open) return URL.createObjectURL(stored);
+  try {
+    return URL.createObjectURL(await open(stored));
+  } catch (err) {
+    log.warn("An encrypted file couldn't be opened", err);
+    return null;
+  }
+}
+
+/** A file's bytes as they are stored: this device's copy, else a download that is then kept. */
+export async function fileBytes(att: Pick<AttachmentRecord, "id" | "file_path">): Promise<Blob | null> {
   const cached = await blobStore.get(att.id);
-  if (cached) return URL.createObjectURL(cached);
+  if (cached) return cached;
   if (!att.file_path || !online()) return null;
   try {
     log.info(`Attachment download → ${att.file_path}`);
@@ -113,7 +128,7 @@ export async function resolveUrl(att: Pick<AttachmentRecord, "id" | "file_path">
     }
     await blobStore.put(att.id, data);
     log.info(`Attachment downloaded ✓ ${att.file_path} (${data.size} bytes)`);
-    return URL.createObjectURL(data);
+    return data;
   } catch (err) {
     log.warn(`Attachment download failed: ${att.file_path}`, err);
     return null;

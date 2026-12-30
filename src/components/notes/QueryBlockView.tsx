@@ -20,6 +20,7 @@ import { useEntityTags } from "@/hooks/use-entity-tags";
 import type { QueryBlockConfig, QueryFilterCondition, QuerySortConfig } from "@/lib/notes/query-block";
 import { BUILT_IN_PROPERTIES, OPERATORS_BY_TYPE } from "@/lib/notes/query-block";
 import { decodeQueryConfig, encodeQueryConfig } from "@/lib/notes/query-block-content";
+import { isLocked } from "@/lib/notes/locked/content";
 import { parseCustomPropertyValues } from "@/lib/notes/properties";
 import { normalizePageEmoji, parseProperties } from "@/components/notes/page/utils";
 
@@ -244,6 +245,7 @@ export function QueryBlockView({
                           definitions={definitions}
                           allTags={allTags}
                           tagIds={rowTags.get(row.id) ?? []}
+                          locked={isLocked(properties)}
                         />
                       </div>
                     ))}

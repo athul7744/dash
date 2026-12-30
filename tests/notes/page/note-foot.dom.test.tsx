@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   backlinks: [] as NoteFootProps["linkedItems"],
   occurrences: [] as object[],
   attachFile: vi.fn(),
-  deleteAttachment: vi.fn(),
+  deleteAttachmentById: vi.fn(),
   writePageBanner: vi.fn(),
   dispatchOpenEntity: vi.fn(),
 }));
@@ -23,7 +23,7 @@ vi.mock("@/components/events/OccurrenceLog", () => ({ OccurrenceLog: () => <div>
 vi.mock("@/components/links/EntityRefNode", () => ({ dispatchOpenEntity: mocks.dispatchOpenEntity }));
 vi.mock("@/components/notes/graph/LocalGraphPanel", () => ({ LocalGraphPanel: () => <div>the graph</div> }));
 vi.mock("@/components/notes/page/NoteMentions", () => ({ NoteMentions: () => <div>the mentions</div> }));
-vi.mock("@/lib/storage/attachments", () => ({ attachFile: mocks.attachFile, deleteAttachment: mocks.deleteAttachment, MAX_ATTACHMENT_BYTES: 10 * 1024 * 1024 }));
+vi.mock("@/lib/storage/attachments", () => ({ attachFile: mocks.attachFile, deleteAttachmentById: mocks.deleteAttachmentById, MAX_ATTACHMENT_BYTES: 10 * 1024 * 1024 }));
 vi.mock("@/lib/notes/banner", async (original) => ({ ...(await original<object>()), writePageBanner: mocks.writePageBanner }));
 
 import { NoteFoot, type NoteFootProps } from "@/components/notes/page/NoteFoot";
@@ -90,8 +90,8 @@ describe("NoteFoot", () => {
     expect(container.textContent).toContain("1 block. 700 words, 3 min read.");
   });
 
-  it("offers nothing that changes the files of a locked note", () => {
-    foot({ isLocked: true, attachments: [file("plan")] });
+  it("offers nothing that changes the files of a read-only note", () => {
+    foot({ isReadOnly: true, attachments: [file("plan")] });
     expect(screen.getByRole("link", { name: "Open plan.pdf" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Delete plan.pdf" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Add a file" })).toBeNull();
@@ -133,14 +133,14 @@ describe("NoteFoot", () => {
     expect(screen.getByRole("link", { name: "Open plan.pdf" }).getAttribute("href")).toBe("blob:file");
     expect(screen.queryByRole("button", { name: "Delete photo.pdf" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Delete plan.pdf" }));
-    expect(mocks.deleteAttachment).toHaveBeenCalledWith(expect.objectContaining({ id: "plan" }));
+    expect(mocks.deleteAttachmentById).toHaveBeenCalledWith("plan");
     expect(mocks.writePageBanner).not.toHaveBeenCalled();
   });
 
   it("clears the banner along with its file", () => {
     foot({ attachments: [file("cover")], pageProperties: { banner: "cover" } });
     fireEvent.click(screen.getByRole("button", { name: "Delete cover.pdf" }));
-    expect(mocks.writePageBanner).toHaveBeenCalledWith("note", null);
+    expect(mocks.writePageBanner).toHaveBeenCalledWith("note", null, expect.anything());
   });
 
   it("adds files, and says which one it couldn't", async () => {
@@ -148,7 +148,7 @@ describe("NoteFoot", () => {
     foot();
     const files = [new File(["a"], "a.pdf"), new File(["b"], "b.pdf")];
     await act(async () => { fireEvent.change(screen.getByLabelText("Files to add"), { target: { files } }); });
-    expect(mocks.attachFile).toHaveBeenCalledWith(files[0], { pageId: "note" });
+    expect(mocks.attachFile).toHaveBeenCalledWith(files[0], { pageId: "note" }, {});
     expect(screen.getByRole("alert").textContent).toContain("b.pdf");
   });
 

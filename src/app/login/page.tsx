@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { sanitizeNextPath } from "@/lib/shared/share";
 
 export default function LoginPage() {
@@ -52,8 +53,7 @@ export default function LoginPage() {
           onChange={(e) => setEmail(e.target.value)}
           className="h-12 px-5 max-sm:h-12"
         />
-        <Input
-          type="password"
+        <PasswordInput
           required
           autoComplete="current-password"
           aria-label="Password"

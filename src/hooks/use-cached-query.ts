@@ -36,6 +36,7 @@ import { useQuery } from "@powersync/react";
 const MAX_REMEMBERED = 200;
 
 const remembered = new Map<string, readonly unknown[]>();
+let clears = 0;
 
 /** Read without reordering — this is called during render. */
 function recall(key: string): readonly unknown[] | undefined {
@@ -46,7 +47,10 @@ const keyOf = (sql: string, params: readonly unknown[]) => `${sql}\u0000${JSON.s
 
 /** Read a query ahead, for a screen about to open, which then has it on its first frame. */
 export async function preloadQuery(sql: string, params: readonly unknown[], read: (sql: string, params: unknown[]) => Promise<unknown[]>): Promise<void> {
-  remember(keyOf(sql, params), await read(sql, [...params]));
+  const asked = clears;
+  const rows = await read(sql, [...params]);
+  // Read before everything was forgotten: these can be the rows that had to go.
+  if (asked === clears) remember(keyOf(sql, params), rows);
 }
 
 /** Record a settled result as the newest, evicting the least recently settled. */
@@ -60,9 +64,10 @@ function remember(key: string, rows: readonly unknown[]): void {
   }
 }
 
-/** Forget everything — for a local-database reset, and for tests. */
+/** Forget everything — for a local-database reset, a note that was locked, and for tests. */
 export function clearRememberedQueries(): void {
   remembered.clear();
+  clears++;
 }
 
 /** How many result sets are being held. Exposed for tests. */

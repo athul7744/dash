@@ -20,12 +20,8 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 
 import { BLOCK_NODE_TYPE } from "@/lib/notes/editor/block-document";
 import { flushAllBlockDocumentPersisters } from "@/lib/notes/editor/block-persister";
-import {
-  discardStoredBytes,
-  insertAttachmentRow,
-  storeFileBytes,
-  type StoredBytes,
-} from "@/lib/storage/attachments";
+import { fileKeeperOf, PLAIN_FILES, type FileKeeper } from "@/lib/notes/editor/file-keeper";
+import type { StoredBytes } from "@/lib/storage/attachments";
 import { fetchRemoteImage, imageFileNameFromUrl } from "@/lib/storage/remote-image";
 
 const ADOPT_DELAY_MS = 1500;
@@ -133,6 +129,7 @@ async function adoptNow(editor: Editor): Promise<void> {
   if (pending.length === 0) return;
 
   const stored: StoredBytes[] = [];
+  const keeper = fileKeeperOf(editor.state);
   for (const image of pending) {
     const key = `${image.blockId}|${image.src}`;
     inFlight.add(key);
@@ -140,6 +137,7 @@ async function adoptNow(editor: Editor): Promise<void> {
       if (editor.isDestroyed) break;
       const bytes = await adoptImage(image, (attachmentId) =>
         !editor.isDestroyed && setAttachmentId(editor, image, attachmentId),
+        keeper,
       );
       if (bytes) stored.push(bytes);
     } catch {
@@ -159,9 +157,9 @@ async function adoptNow(editor: Editor): Promise<void> {
   await flushAllBlockDocumentPersisters().catch(() => {});
   for (const bytes of stored) {
     try {
-      await insertAttachmentRow(bytes);
+      await keeper.record(bytes);
     } catch {
-      await discardStoredBytes(bytes).catch(() => {});
+      await keeper.discard(bytes).catch(() => {});
     }
   }
 }
@@ -179,17 +177,18 @@ async function adoptNow(editor: Editor): Promise<void> {
 export async function adoptImage(
   image: AdoptableImage,
   apply: (attachmentId: string) => boolean,
+  keeper: FileKeeper = PLAIN_FILES,
 ): Promise<StoredBytes | null> {
   const blob = await fetchRemoteImage(image.src);
   if (!blob) return null;
 
-  const bytes = await storeFileBytes(blob, { blockId: image.blockId }, {
+  const bytes = await keeper.store(blob, image.blockId, {
     fileName: imageFileNameFromUrl(image.src),
     mimeType: blob.type,
   });
 
   if (apply(bytes.id)) return bytes;
-  await discardStoredBytes(bytes).catch(() => {});
+  await keeper.discard(bytes).catch(() => {});
   return null;
 }
 

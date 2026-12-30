@@ -8,9 +8,10 @@ import { useToast } from "@/components/toast/ToastProvider";
 import { Button } from "@/components/ui/button";
 import { ColorSwatches } from "@/components/ui/color-swatches";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { FORM_HEADLINE, FORM_TITLE } from "@/components/ui/form-rows";
+import { FORM_HEADLINE, FORM_TITLE, SHEET_DELETE, SHEET_SUBMIT } from "@/components/ui/form-rows";
 import { useAllTags, type TagRow } from "@/hooks/use-tags";
 import { haptic } from "@/lib/shared/haptics";
+import { cn } from "@/lib/shared/utils";
 import { deleteTag, recolorTag, renameTag, restoreDeletedTag, TAG_NAME_MAX } from "@/lib/tags/manage-tags";
 import { getTagDotClass, TAG_COLORS } from "@/lib/tasks/colors";
 import { createTag } from "@/lib/tasks/tags";
@@ -171,11 +172,11 @@ function Editor({
           />
           <div className="mt-1 flex gap-2.5">
             {tag ? (
-              <Button type="button" variant="destructive" disabled={busy} onClick={() => void remove()} className="h-[50px] px-5 font-heading text-base font-bold sm:h-10 sm:text-sm">
+              <Button type="button" variant="destructive" disabled={busy} onClick={() => void remove()} className={SHEET_DELETE}>
                 Delete
               </Button>
             ) : null}
-            <Button type="submit" disabled={busy || (!tag && !trimmed)} className="h-[50px] flex-1 bg-foreground font-heading text-base font-bold text-background hover:bg-foreground/85 sm:h-10 sm:text-sm">
+            <Button type="submit" disabled={busy || (!tag && !trimmed)} className={cn(SHEET_SUBMIT, "flex-1")}>
               {tag ? "Done" : "Add tag"}
             </Button>
           </div>

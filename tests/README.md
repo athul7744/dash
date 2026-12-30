@@ -5,6 +5,9 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 ## Layout
 
 - `tests/notes/` — notes-specific logic and write-path tests.
+- `tests/notes/folders.test.ts`, `folder-screens.dom.test.tsx` — the folder tree and its writes, and the folder screens over a real SQLite.
+- `tests/encryption/*` — the encryption, keys, encrypted rows and open session, with nothing about notes.
+- `tests/notes/locked/*` — locked notes: no plain text left anywhere after locking, two devices saving at once, text from an older Dash, files, and the screens.
 - `tests/notes/import/` — the Logseq/markdown importer (normalizer, property and tag mapping, title allocation, the scan, the writes).
 - `tests/notes/page/` — note-page surfaces rendered in jsdom.
 - `tests/tasks/` — task-specific test entry points and notes about where task suites belong.
@@ -123,7 +126,7 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 - `tests/notes/page/notes-list.dom.test.tsx`
   Covers the list of notes: the tag strip with true counts, narrowing to a tag and letting go, and the layout switch being remembered and sitting on the first group's heading. Neither group is drawn until both are read, and then without an entrance of its own.
 - `tests/notes/page/note-page-properties.dom.test.tsx`
-  Covers the properties on a note: how each kind reads, typing in place, an emptied number, removing with Undo, adding from the Properties dialog, and a locked note.
+  Covers the properties on a note: how each kind reads, typing in place, an emptied number, removing with Undo, adding from the Properties dialog, and a read-only note.
 - `tests/notes/manage-properties.dom.test.tsx`
   Covers the Properties sheet: how many notes have each one (the real SQL), adding, a name that is taken, renaming, options, and what the delete question says.
 

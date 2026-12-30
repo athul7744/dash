@@ -25,12 +25,9 @@ import { v4 as uuidv4 } from "uuid";
 import { BLOCK_NODE_TYPE, DEFAULT_BLOCK_TYPE } from "@/lib/notes/editor/block-document";
 import { flushAllBlockDocumentPersisters } from "@/lib/notes/editor/block-persister";
 import { insertBlockNodes } from "@/lib/notes/editor/markdown-paste";
-import {
-  discardStoredBytes,
-  insertAttachmentRow,
-  storeFileBytes,
-  type StoredBytes,
-} from "@/lib/storage/attachments";
+import { fileKeeperOf, type FileKeeper } from "@/lib/notes/editor/file-keeper";
+import { whilePicking } from "@/lib/encryption/session";
+import type { StoredBytes } from "@/lib/storage/attachments";
 import { MAX_ATTACHMENT_BYTES, isAllowed } from "@/lib/storage/paths";
 
 const MAX_MB = Math.round(MAX_ATTACHMENT_BYTES / 1024 / 1024);
@@ -74,6 +71,7 @@ export async function insertImageFiles(
 ): Promise<number> {
   const blocks: JSONContent[] = [];
   const stored: StoredBytes[] = [];
+  const keeper = fileKeeperOf(view.state);
 
   for (const file of files) {
     const mimeType = file.type || "application/octet-stream";
@@ -83,7 +81,7 @@ export async function insertImageFiles(
     }
     const blockId = uuidv4();
     try {
-      const bytes = await storeFileBytes(file, { blockId }, { fileName: file.name || "image", mimeType });
+      const bytes = await keeper.store(file, blockId, { fileName: file.name || "image", mimeType });
       stored.push(bytes);
       blocks.push(imageBlockNode(blockId, bytes.id));
     } catch {
@@ -95,7 +93,7 @@ export async function insertImageFiles(
   if (!insertBlockNodes(view, blocks, opts.at)) {
     // No block will ever reference these bytes. Nothing has been recorded yet, so
     // dropping the cache is the whole cleanup.
-    await discard(stored);
+    await discard(keeper, stored);
     opts.onError?.("Couldn't add the image here.");
     return 0;
   }
@@ -103,7 +101,7 @@ export async function insertImageFiles(
   // Land the blocks rows now, so the persister owns cleanup from here on — and so
   // each file's row is written after the block it points at.
   await flushAllBlockDocumentPersisters();
-  for (const bytes of stored) await insertAttachmentRow(bytes);
+  for (const bytes of stored) await keeper.record(bytes);
   return blocks.length;
 }
 
@@ -113,20 +111,24 @@ export async function insertImageFiles(
  * tree the caller happens to render.
  */
 export function pickImageFiles(): Promise<File[]> {
-  return new Promise((resolve) => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = "image/*";
-    input.multiple = true;
-    input.addEventListener("change", () => resolve(Array.from(input.files ?? [])));
-    input.addEventListener("cancel", () => resolve([]));
-    input.click();
-  });
+  // The picker hides Dash on a phone, which mustn't shut the locked note it was opened from.
+  return whilePicking(
+    () =>
+      new Promise((resolve) => {
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = "image/*";
+        input.multiple = true;
+        input.addEventListener("change", () => resolve(Array.from(input.files ?? [])));
+        input.addEventListener("cancel", () => resolve([]));
+        input.click();
+      }),
+  );
 }
 
 /** Drop cached bytes nothing ended up pointing at. Best-effort. */
-async function discard(stored: readonly StoredBytes[]): Promise<void> {
-  await Promise.all(stored.map((bytes) => discardStoredBytes(bytes).catch(() => {})));
+async function discard(keeper: FileKeeper, stored: readonly StoredBytes[]): Promise<void> {
+  await Promise.all(stored.map((bytes) => keeper.discard(bytes).catch(() => {})));
 }
 
 /** A `block` holding a single image node, pre-stamped with the id its file was stored under. */

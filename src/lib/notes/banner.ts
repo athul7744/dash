@@ -12,11 +12,9 @@
  * Everything the surface needs to decide is here, so the component holds no rules.
  */
 
-import { updateNotePageProperties } from "@/lib/notes/notes";
-import { attachFile } from "@/lib/storage/attachments";
+import { PLAIN_NOTE, type NoteStore } from "@/lib/notes/note-store";
 import { isAllowed, MAX_ATTACHMENT_BYTES } from "@/lib/storage/paths";
 import { fetchRemoteImage, imageFileNameFromUrl } from "@/lib/storage/remote-image";
-import type { AttachmentRecord } from "@/lib/powersync/AppSchema";
 
 /** Centre — what a banner shows until it's repositioned. */
 export const DEFAULT_BANNER_ALIGN = 50;
@@ -52,8 +50,8 @@ export function readPageBanner(properties: PageProperties | null | undefined): P
  * stays, listed in the page's attachments, since it may be an image the page uses
  * elsewhere and a listed file is a smaller loss than deleted bytes.
  */
-export function writePageBanner(pageId: string, next: PageBanner | null): void {
-  updateNotePageProperties(pageId, {
+export function writePageBanner(pageId: string, next: PageBanner | null, store: NoteStore = PLAIN_NOTE): void {
+  store.setProperties(pageId, {
     banner: next?.attachmentId,
     // The default is what an absent key already means, so don't store it.
     bannerAlign: !next || next.align === DEFAULT_BANNER_ALIGN ? undefined : clampAlign(next.align),
@@ -81,12 +79,12 @@ const MAX_MB = Math.round(MAX_ATTACHMENT_BYTES / (1024 * 1024));
  * so the size and type check belongs here — the same place `insertImageFiles` does
  * it for an inline image.
  */
-export async function attachBannerFile(pageId: string, file: File): Promise<AttachmentRecord> {
+export async function attachBannerFile(pageId: string, file: File, store: NoteStore = PLAIN_NOTE): Promise<{ id: string }> {
   const mimeType = file.type || "application/octet-stream";
   if (!mimeType.startsWith("image/") || !isAllowed(mimeType, file.size)) {
     throw new Error(`Couldn't use "${file.name}" — images only, up to ${MAX_MB} MB.`);
   }
-  return attachFile(file, { pageId }, { fileName: file.name, mimeType });
+  return store.attach(pageId, file, { fileName: file.name, mimeType });
 }
 
 /**
@@ -96,7 +94,7 @@ export async function attachBannerFile(pageId: string, file: File): Promise<Atta
  * URLs, so a banner set from the web is a stored file like any other and renders
  * offline afterwards. Offline, the fetch simply fails and says so.
  */
-export async function attachBannerFromUrl(pageId: string, url: string): Promise<AttachmentRecord> {
+export async function attachBannerFromUrl(pageId: string, url: string, store: NoteStore = PLAIN_NOTE): Promise<{ id: string }> {
   const trimmed = url.trim();
   if (!/^https?:\/\//i.test(trimmed)) throw new Error("Enter an image URL starting with http:// or https://");
 
@@ -105,7 +103,7 @@ export async function attachBannerFromUrl(pageId: string, url: string): Promise<
   const mimeType = blob.type || "image/jpeg";
   if (!isAllowed(mimeType, blob.size)) throw new Error(`That image is too large — up to ${MAX_MB} MB.`);
 
-  return attachFile(blob, { pageId }, { fileName: imageFileNameFromUrl(trimmed), mimeType });
+  return store.attach(pageId, blob, { fileName: imageFileNameFromUrl(trimmed), mimeType });
 }
 
 /**

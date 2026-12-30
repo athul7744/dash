@@ -44,6 +44,9 @@ import { planTitles, titleFromVaultPath } from "./title-allocator";
 
 /** Never change it: the ids of imported notes are made from it. */
 const NOTE_ID_NAMESPACE = "5f0c6f3e-6a0b-4a53-9d2e-2b8f4f1c7a90";
+
+/** The id a file's note gets, the first time it comes in. */
+export const importedNoteId = (userId: string, path: string) => uuidv5(`${userId}|${path}`, NOTE_ID_NAMESPACE);
 /** Files per write. */
 const WRITE_GROUP = 20;
 /** Pages looked through per query when links have to turn back into text. */
@@ -126,7 +129,7 @@ export async function runMarkdownImport(
   const userId = await getCurrentUserId();
   const ids = new Map(
     notes.map((file) => {
-      const id = uuidv5(`${userId}|${file.path}`, NOTE_ID_NAMESPACE);
+      const id = importedNoteId(userId, file.path);
       return [file.path, taken.has(id) ? uuidv4() : id];
     }),
   );

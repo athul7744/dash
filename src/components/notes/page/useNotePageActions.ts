@@ -19,6 +19,8 @@ import {
   updateNotePageTitle,
 } from "@/lib/notes/notes";
 
+import type { NoteStore } from "@/lib/notes/note-store";
+
 import type { NoteTag } from "./types";
 
 /** What a copied note can be. */
@@ -41,6 +43,7 @@ type UseNotePageActionsParams = {
   setIsEmojiPickerOpen: Dispatch<SetStateAction<boolean>>;
   onCloseDeleteDialog: () => void;
   onDeleteSuccess: () => void;
+  store: NoteStore;
 };
 
 export function useNotePageActions({
@@ -59,12 +62,13 @@ export function useNotePageActions({
   setIsEmojiPickerOpen,
   onCloseDeleteDialog,
   onDeleteSuccess,
+  store,
 }: UseNotePageActionsParams) {
   const trash = useTrashAction();
   const { toast } = useToast();
 
   const handleSummaryChange = (summary: string) => {
-    if (selectedPageId) updateNotePageProperties(selectedPageId, { summary });
+    if (selectedPageId) store.setProperties(selectedPageId, { summary });
   };
 
   // Tags live in entity_tags, not among the page's properties.

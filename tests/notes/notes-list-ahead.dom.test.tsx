@@ -21,7 +21,9 @@ vi.mock("@powersync/react", () => ({ useQuery: () => ({ data: [], isLoading: tru
 
 import { clearRememberedQueries, rememberedQueryCount } from "@/hooks/use-cached-query";
 import { useEntityTagsState } from "@/hooks/use-entity-tags";
-import { preloadNotesList, RECENT_PAGE_SIZE, useAllNotePages, useFavoriteNotePages, useRecentNotePages } from "@/hooks/use-notes";
+import { useFolders } from "@/hooks/use-folders";
+import { useLockedNote } from "@/hooks/use-locked-note";
+import { preloadNote, preloadNotesList, RECENT_PAGE_SIZE, useAllNotePages, useFavoriteNotePages, useRecentNotePages } from "@/hooks/use-notes";
 import { useAllTags } from "@/hooks/use-tags";
 
 function waiting(): string[] {
@@ -33,6 +35,7 @@ function waiting(): string[] {
       recent: useRecentNotePages(RECENT_PAGE_SIZE),
       favorites: useFavoriteNotePages(),
       tags: useAllTags(),
+      folders: useFolders(),
       links: useEntityTagsState(all.pages.map((page) => page.id)),
     };
     result = Object.entries(reads).filter(([, read]) => read.isLoading).map(([name]) => name);
@@ -47,9 +50,22 @@ function waiting(): string[] {
 beforeEach(clearRememberedQueries);
 
 it("has all it draws on its first frame", async () => {
-  expect(waiting()).toEqual(["all", "recent", "favorites", "tags", "links"]);
+  expect(waiting()).toEqual(["all", "recent", "favorites", "tags", "folders", "links"]);
   await preloadNotesList();
   expect(waiting()).toEqual([]);
+});
+
+it("knows whether a note is locked on the note's first frame", async () => {
+  await preloadNote("a");
+  let isLoading = true;
+  function Probe() {
+    isLoading = useLockedNote("a").isLoading;
+    return null;
+  }
+  const root = createRoot(document.createElement("div"));
+  act(() => root.render(<Probe />));
+  expect(isLoading).toBe(false);
+  act(() => root.unmount());
 });
 
 it("remembers nothing before there are notes, so an empty list isn't shown while a sync brings them", async () => {

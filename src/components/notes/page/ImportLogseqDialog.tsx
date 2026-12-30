@@ -22,7 +22,7 @@ import { counted, totalsOf, worthKnowing } from "@/lib/notes/import/import-summa
 import { isInternalKey, titleFromProperties } from "@/lib/notes/import/page-properties";
 import { pickVaultFiles, type VaultPick } from "@/lib/notes/import/pick-markdown-files";
 import { buildPropertyCensus, type ExistingDefinition, type PropertyAction } from "@/lib/notes/import/property-mapping";
-import { folderNameOf, runMarkdownImport, type ExistingPage, type ImportResult } from "@/lib/notes/import/run-import";
+import { folderNameOf, importedNoteId, runMarkdownImport, type ExistingPage, type ImportResult } from "@/lib/notes/import/run-import";
 import { scanVaultFiles, type VaultScan } from "@/lib/notes/import/scan-import";
 import { buildTagCensus, tagActionKind, tagNameFor, type ExistingTag, type TagDecision } from "@/lib/notes/import/tag-mapping";
 import { planTitles } from "@/lib/notes/import/title-allocator";
@@ -30,6 +30,7 @@ import { undoImportBatch } from "@/lib/notes/import/undo-import";
 import { isZip, unzipVault } from "@/lib/notes/import/unzip";
 import { ensurePropertyDefinitions } from "@/lib/notes/properties";
 import { db } from "@/lib/powersync/db";
+import { getCurrentUserId } from "@/lib/shared/auth";
 import { logger } from "@/lib/shared/logger";
 import { ensureTagIdsByName } from "@/lib/tasks/tags";
 
@@ -114,7 +115,9 @@ export function ImportLogseqDialog({ open, onOpenChange }: { open: boolean; onOp
       const files = zip ? await unzipVault(zip, (done, total) => setStep({ name: "reading", doing: "Opening the zip", done, total })) : picked;
       const found = await readHere();
       const imported = new Set(found.pages.flatMap((page) => page.importedFrom ?? []));
-      const scanned = await scanVaultFiles(files, { alreadyImported: imported }, (done, total) => setStep({ name: "reading", doing: "Reading", done, total }));
+      const userId = await getCurrentUserId();
+      const titled = new Set(found.pages.filter((page) => page.title).map((page) => page.id));
+      const scanned = await scanVaultFiles(files, { alreadyImported: imported, isHere: (path) => titled.has(importedNoteId(userId, path)) }, (done, total) => setStep({ name: "reading", doing: "Reading", done, total }));
       if (scanned.files.length === 0) {
         setStep({
           name: "pick",

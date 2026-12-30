@@ -16,6 +16,8 @@ type UseNotesNavigationParams = {
   transitionToOverview: () => void;
   /** Called when a page opens, so the phone's drawer and sheets get out of its way. */
   onPageOpened?: () => void;
+  /** Where the list is: `/notes`, or the folder it was last on. */
+  listHref?: string;
   /** The open page's title as the shell knows it. */
   shellPageTitleDraft?: string;
 };
@@ -27,6 +29,7 @@ export function useNotesNavigation({
   transitionToEditor,
   transitionToOverview,
   onPageOpened,
+  listHref = "/notes",
   shellPageTitleDraft,
 }: UseNotesNavigationParams) {
   const router = useRouter();
@@ -78,14 +81,14 @@ export function useNotesNavigation({
     });
   }, [onPageOpened, router, transitionToEditor]);
 
-  const goToList = useCallback(() => {
+  const goToList = useCallback((href: string = listHref) => {
     navStack.clear();
     appNavigationRef.current = true;
     transitionToOverview();
     startTransition(() => {
-      router.push("/notes");
+      router.push(href);
     });
-  }, [navStack, router, transitionToOverview]);
+  }, [navStack, router, transitionToOverview, listHref]);
 
   const openPageById = useCallback((pageId: string, targetTitle?: string) => {
     if (pageId === selectedPageId) {

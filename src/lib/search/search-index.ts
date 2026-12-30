@@ -426,6 +426,20 @@ async function backfill(): Promise<void> {
 }
 
 /**
+ * Index a note as it is now, and drop what the index still held of its old words.
+ * FTS5 only marks a deleted row, and keeps its words until its parts are merged.
+ */
+export async function forgetNoteText(pageId: string): Promise<void> {
+  if (!available) return;
+  await enqueue(async () => {
+    const page = await db.getOptional<PageRow>(`${PAGE_SELECT} WHERE id = ? AND ${PAGE_FILTER}`, [pageId]);
+    await db.execute("DELETE FROM search_index WHERE entity_id = ?", [pageId]);
+    if (page) await upsertDocs(db, await derivePages([page], await tagNamesByEntity([pageId])));
+    await db.execute("INSERT INTO search_index(search_index) VALUES ('optimize')");
+  });
+}
+
+/**
  * Drop the index so the next open rebuilds it from scratch. Called by
  * `resetLocalDatabase` — the search tables aren't PowerSync-managed, so a plain
  * `disconnectAndClear` leaves them (and their "already built" flag) intact.

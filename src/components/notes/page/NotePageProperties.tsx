@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useOptimisticValue } from "@/hooks/use-optimistic-value";
 import { usePropertyDefinitions, type PropertyDefinitionRow } from "@/hooks/use-property-definitions";
-import { updateNotePageCustomValue } from "@/lib/notes/notes";
+import { useNoteStore } from "@/components/notes/locked/note-store-context";
 import type { JsonValue } from "@/lib/notes/notes";
 import { parseCustomPropertyValues, updatePropertyDefinitionConfig } from "@/lib/notes/properties";
 import { getOptionBadgeStyle, resolveProperties } from "@/lib/notes/property-helpers";
@@ -248,12 +248,12 @@ function PropertyValue({ property, onChange }: { property: ResolvedPageProperty;
 
 function PropertyRow({
   property,
-  isLocked,
+  isReadOnly,
   onValueChange,
   onRemove,
 }: {
   property: ResolvedPageProperty;
-  isLocked: boolean;
+  isReadOnly: boolean;
   onValueChange: (definitionId: string, value: unknown) => void;
   onRemove: (property: ResolvedPageProperty) => void;
 }) {
@@ -275,10 +275,10 @@ function PropertyRow({
         </PopoverContent>
       </Popover>
       <span className={cn(LINE, "w-[34%] max-w-44 shrink-0 pr-3 text-muted-foreground select-none [overflow-wrap:anywhere]")}>{property.name}</span>
-      <div className={cn("flex min-w-0 flex-1 items-start", isLocked && "pr-3")}>
+      <div className={cn("flex min-w-0 flex-1 items-start", isReadOnly && "pr-3")}>
         <PropertyValue property={property} onChange={(value) => onValueChange(property.definitionId, value)} />
       </div>
-      {isLocked ? null : (
+      {isReadOnly ? null : (
         <button type="button" onClick={() => onRemove(property)} title="Remove" aria-label={`Remove ${property.name}`} className={CONTROL}>
           <X className="size-4" aria-hidden />
         </button>
@@ -290,11 +290,11 @@ function PropertyRow({
 export function NotePageProperties({
   pageId,
   pageProperties,
-  isLocked = false,
+  isReadOnly = false,
 }: {
   pageId: string;
   pageProperties: Record<string, unknown>;
-  isLocked?: boolean;
+  isReadOnly?: boolean;
 }) {
   const { definitions: dbDefinitions } = usePropertyDefinitions();
   const [isExpanded, setIsExpanded] = useState(false);
@@ -352,6 +352,7 @@ export function NotePageProperties({
     [definitions, customValues]
   );
 
+  const store = useNoteStore();
   /** `undefined` takes the property off the page. */
   const setValue = useCallback(
     (definitionId: string, value: unknown) => {
@@ -360,9 +361,9 @@ export function NotePageProperties({
       // Before the next render, so a second change in the same tick builds on it.
       customValuesRef.current = next;
       setOptimisticCustomValues(next);
-      updateNotePageCustomValue(pageId, definitionId, value as JsonValue | undefined);
+      store.setCustomValue(pageId, definitionId, value as JsonValue | undefined);
     },
-    [pageId, setOptimisticCustomValues]
+    [pageId, setOptimisticCustomValues, store]
   );
 
   const { toast } = useToast();
@@ -400,7 +401,7 @@ export function NotePageProperties({
           Properties
           {count > 0 ? <span className="font-normal tabular-nums">{count}</span> : null}
         </button>
-        {isLocked ? null : (
+        {isReadOnly ? null : (
           <button
             type="button"
             onClick={() => setIsAdding(true)}
@@ -417,17 +418,17 @@ export function NotePageProperties({
         {isExpanded ? (
           <FoldingRow key="fields" className="">
             {/* The space under the card folds with it, so the text below never jumps. */}
-            <div className="pb-4" inert={isLocked}>
+            <div className="pb-4" inert={isReadOnly}>
               <div className={count > 0 ? "rounded-[18px] border border-border bg-card" : undefined}>
                 <FoldingRows>
                   {resolvedProperties.map((property) => (
                     <FoldingRow key={property.definitionId}>
-                      <PropertyRow property={property} isLocked={isLocked} onValueChange={setValue} onRemove={handleRemoveProperty} />
+                      <PropertyRow property={property} isReadOnly={isReadOnly} onValueChange={setValue} onRemove={handleRemoveProperty} />
                     </FoldingRow>
                   ))}
                   {count === 0 ? (
                     <FoldingRow key="none" className="">
-                      <p className="pl-[23px] text-[15px] text-muted-foreground sm:text-sm">No properties yet.{isLocked ? null : " Add one with +."}</p>
+                      <p className="pl-[23px] text-[15px] text-muted-foreground sm:text-sm">No properties yet.{isReadOnly ? null : " Add one with +."}</p>
                     </FoldingRow>
                   ) : null}
                 </FoldingRows>
@@ -437,7 +438,7 @@ export function NotePageProperties({
         ) : null}
       </FoldingRows>
 
-      {isLocked ? null : <ManagePropertiesDialog open={isAdding} onOpenChange={setIsAdding} note={{ has: assignedIds, onAdd: handleAdd }} />}
+      {isReadOnly ? null : <ManagePropertiesDialog open={isAdding} onOpenChange={setIsAdding} note={{ has: assignedIds, onAdd: handleAdd }} />}
     </div>
   );
 }

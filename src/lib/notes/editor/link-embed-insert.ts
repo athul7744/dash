@@ -24,7 +24,8 @@ import {
   type LinkEmbedRefetch,
   type LinkMetadata,
 } from "@/lib/notes/link-embed";
-import { discardStoredBytes, insertAttachmentRow, storeFileBytes, type StoredBytes } from "@/lib/storage/attachments";
+import { fileKeeperOf, type FileKeeper } from "@/lib/notes/editor/file-keeper";
+import type { StoredBytes } from "@/lib/storage/attachments";
 import { fetchPreviewImage } from "@/lib/storage/remote-image";
 
 export interface LinkEmbedInsertOptions {
@@ -54,12 +55,12 @@ async function fetchMetadata(url: string): Promise<LinkMetadata | null> {
  * Null is an ordinary outcome: no image, a host that won't serve it, one too
  * large, or no network. The card simply has no thumbnail.
  */
-async function storeThumbnail(imageUrl: string | undefined, blockId: string): Promise<StoredBytes | null> {
+async function storeThumbnail(keeper: FileKeeper, imageUrl: string | undefined, blockId: string): Promise<StoredBytes | null> {
   if (!imageUrl) return null;
   const preview = await fetchPreviewImage(imageUrl);
   if (!preview) return null;
   try {
-    return await storeFileBytes(preview.blob, { blockId }, { fileName: preview.fileName, mimeType: preview.mimeType });
+    return await keeper.store(preview.blob, blockId, { fileName: preview.fileName, mimeType: preview.mimeType });
   } catch {
     return null;
   }
@@ -84,7 +85,8 @@ export async function insertLinkEmbed(
 
   const blockId = uuidv4();
   const metadata = await fetchMetadata(trimmed);
-  const thumbnail = await storeThumbnail(metadata?.image, blockId);
+  const keeper = fileKeeperOf(view.state);
+  const thumbnail = await storeThumbnail(keeper, metadata?.image, blockId);
   const attrs = buildLinkEmbedAttrs(trimmed, metadata, thumbnail?.id ?? null);
 
   const inserted = insertBlockNodes(
@@ -102,13 +104,13 @@ export async function insertLinkEmbed(
   if (!inserted) {
     // No block will ever reference these bytes, and nothing has been recorded
     // yet, so dropping the cache is the whole cleanup.
-    if (thumbnail) await discardStoredBytes(thumbnail);
+    if (thumbnail) await keeper.discard(thumbnail);
     opts.onError?.("Couldn't add the link here.");
     return false;
   }
 
   await flushAllBlockDocumentPersisters();
-  if (thumbnail) await insertAttachmentRow(thumbnail);
+  if (thumbnail) await keeper.record(thumbnail);
   return true;
 }
 
@@ -126,11 +128,12 @@ export async function insertLinkEmbed(
 export async function refetchLinkEmbed(
   url: string,
   blockId: string | null,
+  keeper: FileKeeper,
 ): Promise<LinkEmbedRefetch & { stored: StoredBytes | null }> {
   const metadata = await fetchMetadata(url);
   // Only the thumbnail needs a block to be stored against. Without one the card
   // still re-reads its page — a card that kept pointing at the old address
   // because we couldn't find its block would be the worse failure by far.
-  const thumbnail = blockId ? await storeThumbnail(metadata?.image, blockId) : null;
+  const thumbnail = blockId ? await storeThumbnail(keeper, metadata?.image, blockId) : null;
   return { metadata, imageAttachmentId: thumbnail?.id ?? null, stored: thumbnail };
 }

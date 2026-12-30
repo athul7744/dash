@@ -25,7 +25,7 @@ function subscribe(callback: () => void) {
   };
 }
 
-export type PagesSection = "favorites" | "recent" | "tags";
+export type PagesSection = "favorites" | "recent" | "folders" | "tags";
 
 /** Which parts of the note screen are open: the pages panel, its groups, and the phone's drawer. */
 export function useNotesLayoutState() {
@@ -44,6 +44,7 @@ export function useNotesLayoutState() {
   const [pagesSectionOpen, setPagesSectionOpen] = useState<Record<PagesSection, boolean>>({
     favorites: true,
     recent: true,
+    folders: true,
     tags: true,
   });
   const [openTagKeys, setOpenTagKeys] = useState<ReadonlySet<string>>(() => new Set());
@@ -63,7 +64,7 @@ export function useNotesLayoutState() {
   const areAllPagesSectionsOpen = Object.values(pagesSectionOpen).every(Boolean);
   const toggleAllPagesSections = () => {
     const open = !areAllPagesSectionsOpen;
-    setPagesSectionOpen({ favorites: open, recent: open, tags: open });
+    setPagesSectionOpen({ favorites: open, recent: open, folders: open, tags: open });
   };
 
   return {

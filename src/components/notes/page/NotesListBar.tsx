@@ -67,7 +67,7 @@ function TagStrip({ tags, selectedTagId, onSelectTag }: { tags: TagDirectoryEntr
       ref={stripRef}
       role="group"
       aria-label="Filter by tag"
-      className="-mx-4 flex min-w-0 items-center gap-[7px] overflow-x-auto px-4 [scrollbar-width:none] [touch-action:pan-x] max-sm:w-[calc(100%+2rem)] sm:mx-0 sm:flex-1 sm:px-1"
+      className="-mx-4 flex min-w-0 items-center gap-1 overflow-x-auto px-4 [scrollbar-width:none] [touch-action:pan-x] max-sm:-my-1 max-sm:w-[calc(100%+2rem)] sm:mx-0 sm:flex-1 sm:px-1"
     >
       {ordered.map((tag) => {
         const active = tag.id === selectedTagId;
@@ -78,19 +78,19 @@ function TagStrip({ tags, selectedTagId, onSelectTag }: { tags: TagDirectoryEntr
             aria-pressed={active}
             onClick={() => onSelectTag(active ? null : tag.id)}
             className={cn(
-              "relative flex h-[38px] shrink-0 items-center gap-2 rounded-full px-[13px] text-sm font-semibold whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset max-sm:after:absolute max-sm:after:-inset-y-[3px] max-sm:after:inset-x-0 sm:h-[34px]",
-              active ? getTagColorClasses(tag.color) : "bg-secondary text-foreground hover:bg-accent",
+              "relative flex h-[38px] shrink-0 items-center gap-2 rounded-full px-2.5 text-sm font-medium first:max-sm:-ml-2.5 whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset max-sm:after:absolute max-sm:after:-inset-y-[3px] max-sm:after:inset-x-0 sm:h-[34px]",
+              active ? cn(getTagColorClasses(tag.color), "first:max-sm:ml-0") : "text-foreground/80 hover:bg-accent",
             )}
           >
             <span className={cn("size-[9px] rounded-full", getTagDotClass(tag.color))} aria-hidden />
             {tag.name}
-            <span className="font-medium tabular-nums opacity-75">{tag.pages.length}</span>
+            <span className="tabular-nums opacity-60">{tag.pages.length}</span>
           </button>
         );
       })}
       <Link
         href="/tags"
-        className="flex h-11 shrink-0 items-center gap-0.5 rounded-full px-2 text-sm font-semibold text-app outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        className="flex h-11 shrink-0 items-center gap-0.5 rounded-full px-2.5 text-sm font-medium text-muted-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
         All tags
         <ChevronRight className="size-4" aria-hidden />

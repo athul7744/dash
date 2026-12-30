@@ -23,6 +23,7 @@ export function NotesOverview({
   favoritePages,
   recentPages,
   selectedTag,
+  isInFolder = false,
   isLoading,
   recentHasMore,
   onLoadMoreRecent,
@@ -31,7 +32,9 @@ export function NotesOverview({
 }: {
   favoritePages: NormalizedNotePage[];
   recentPages: NormalizedNotePage[];
+  /** Its `pages` are the ones in the open folder. */
   selectedTag: TagDirectoryEntry | null;
+  isInFolder?: boolean;
   isLoading: boolean;
   recentHasMore: boolean;
   onLoadMoreRecent: () => void;
@@ -63,7 +66,7 @@ export function NotesOverview({
   const listProps = { view, onSelectPage, onToggleFavorite, animate };
 
   if (!isLoading && favorites.length === 0 && recent.length === 0 && !hasMore && !isAwaitingTagged) {
-    return <EmptyState>No notes yet. Search for a title to create the first one.</EmptyState>;
+    return <EmptyState>{isInFolder ? "No notes here." : "No notes yet. Search for a title to create the first one."}</EmptyState>;
   }
 
   // Neither group is drawn before both are read: cards placed under a stand-in for

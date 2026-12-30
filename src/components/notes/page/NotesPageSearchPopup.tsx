@@ -3,6 +3,7 @@
 import type { RefObject } from "react";
 import { Plus } from "lucide-react";
 
+import { LockMark } from "@/components/notes/locked/LockMark";
 import { CommandEmpty, CommandGroup, CommandItem, CommandShortcut } from "@/components/ui/command";
 import { SearchPopup } from "@/components/ui/search-popup";
 
@@ -93,7 +94,7 @@ export function NotesPageSearchPopup({
                 <PageIcon emoji={page.emoji} className="h-4 w-4 text-base leading-none" fallbackClassName="text-current" />
               </span>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-medium text-foreground">{page.title || "Untitled note"}</div>
+                <div className="truncate text-sm font-medium text-foreground">{page.title || "Untitled note"}<LockMark page={page} /></div>
                 {page.summary ? <div className="mt-0.5 line-clamp-2 text-xs leading-5 text-muted-foreground">{page.summary}</div> : null}
               </div>
             </CommandItem>

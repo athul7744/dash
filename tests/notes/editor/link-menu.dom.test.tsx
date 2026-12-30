@@ -80,7 +80,7 @@ it("takes the link off and leaves its words", async () => {
   expect(editor.view.dom.textContent).toContain("See the docs first");
 });
 
-it("offers only open and copy in a locked note", async () => {
+it("offers only open and copy in a read-only note", async () => {
   await setUp();
   act(() => editor.setEditable(false, false));
   tap(link());

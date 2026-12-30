@@ -4,6 +4,7 @@ import { useQuery } from "@powersync/react";
 
 import { preloadQuery, useCachedQuery } from "@/hooks/use-cached-query";
 import { tagLinksQuery } from "@/hooks/use-entity-tags";
+import { FOLDER_COUNTS, FOLDERS } from "@/hooks/use-folders";
 import { ALL_PROPERTY_DEFINITIONS } from "@/hooks/use-property-definitions";
 import { ALL_TAGS } from "@/hooks/use-tags";
 
@@ -40,7 +41,7 @@ const EMPTY_LINKED_REFS_QUERY = [
   "WHERE 1 = 0",
 ].join(" ");
 
-const PAGE_QUERY = "SELECT id, user_id, title, properties, created_at, updated_at FROM pages WHERE id = ? AND deleted_at IS NULL LIMIT 1";
+const PAGE_QUERY = "SELECT id, user_id, title, properties, created_at, updated_at, folder_id FROM pages WHERE id = ? AND deleted_at IS NULL LIMIT 1";
 const BLOCKS_QUERY = [
   "SELECT id, user_id, page_id, parent_block_id, type, content, sort_rank, updated_at",
   "FROM blocks",
@@ -55,6 +56,14 @@ const ATTACHMENTS_QUERY = [
   "ORDER BY a.id ASC",
 ].join(" ");
 
+// In one read: taking a lock off changes all three at once, and seeing them one by
+// one would draw an empty note in between. A page with encrypted text counts as
+// locked whatever it says, since an older Dash can write its properties back.
+export const LOCK_QUERY = `SELECT json_extract(p.properties, '$.encrypted') AS locked,
+  (SELECT group_concat(id) FROM encrypted_items WHERE item_type = 'note' AND item_id = p.id) AS items,
+  (SELECT count(*) FROM blocks WHERE page_id = p.id) AS blocks
+FROM pages p WHERE p.id = ?`;
+
 /** The longest a press waits for the note it opens. */
 const PRELOAD_LIMIT_MS = 300;
 
@@ -66,6 +75,7 @@ export async function preloadNote(pageId: string): Promise<void> {
   const reads: [string, string[]][] = [
     [PAGE_QUERY, [pageId]],
     [BLOCKS_QUERY, [pageId]],
+    [LOCK_QUERY, [pageId]],
     [ATTACHMENTS_QUERY, [pageId, pageId]],
     [tagLinksQuery([pageId]), [pageId]],
     [ALL_TAGS, []],
@@ -107,12 +117,12 @@ export function useNoteBlocks(pageId?: string | null) {
  * handful of cards and not for a list of every page in the vault.
  */
 const NOTE_PAGE_COLUMNS = [
-  "SELECT id, user_id, title, properties, created_at, updated_at",
+  "SELECT id, user_id, title, properties, created_at, updated_at, folder_id",
   "FROM pages",
 ].join(" ");
 
 const NOTE_PAGE_SELECT = [
-  "SELECT id, user_id, title, properties, created_at, updated_at,",
+  "SELECT id, user_id, title, properties, created_at, updated_at, folder_id,",
   "  (SELECT content FROM blocks WHERE page_id = pages.id AND parent_block_id IS NULL ORDER BY sort_rank ASC LIMIT 1) AS preview_content",
   "FROM pages",
 ].join(" ");
@@ -121,7 +131,17 @@ const NOTE_PAGE_SELECT = [
 // Excludes trashed pages (deleted_at set) so they only appear in /trash.
 const NOTE_PAGE_WHERE = "WHERE json_extract(properties, '$.kind') IS NULL AND deleted_at IS NULL";
 
-const RECENT_PAGES_QUERY = [NOTE_PAGE_SELECT, NOTE_PAGE_WHERE, "ORDER BY updated_at DESC, created_at DESC", "LIMIT ?"].join(" ");
+/** The notes in one folder, those in none, or every note. */
+export type FolderFilter = { folderId: string } | "unfiled" | null;
+
+export function folderClause(filter: FolderFilter): { sql: string; params: string[] } {
+  if (!filter) return { sql: "", params: [] };
+  // A note can name a folder that another device has deleted: it is in none.
+  if (filter === "unfiled") return { sql: "AND (folder_id IS NULL OR folder_id NOT IN (SELECT id FROM folders))", params: [] };
+  return { sql: "AND folder_id = ?", params: [filter.folderId] };
+}
+
+const recentPagesQuery = (clause: string) => [NOTE_PAGE_SELECT, NOTE_PAGE_WHERE, clause, "ORDER BY updated_at DESC, created_at DESC", "LIMIT ?"].join(" ");
 const FAVORITE_PAGES_QUERY = [
   NOTE_PAGE_SELECT,
   NOTE_PAGE_WHERE,
@@ -145,20 +165,25 @@ export async function preloadNotesList(): Promise<void> {
   await Promise.all([
     preloadQuery(ALL_PAGES_QUERY, [], async () => pages),
     ...([
-      [RECENT_PAGES_QUERY, [RECENT_PAGE_SIZE]],
+      [recentPagesQuery(""), [RECENT_PAGE_SIZE]],
       [FAVORITE_PAGES_QUERY, []],
       [tagLinksQuery(ids), ids],
       [ALL_TAGS, []],
+      [FOLDERS, []],
+      [FOLDER_COUNTS, []],
     ] as [string, unknown[]][]).map(([sql, params]) => preloadQuery(sql, params, (query, args) => db.getAll(query, args))),
   ]);
 }
 
-export function useRecentNotePages(limit = 8) {
-  const { data, isLoading } = useCachedQuery<NotePageRow>(RECENT_PAGES_QUERY, [limit]);
+export function useRecentNotePages(limit = 8, folder: FolderFilter = null) {
+  const { sql, params } = folderClause(folder);
+  const { data, isLoading, isStale } = useCachedQuery<NotePageRow>(recentPagesQuery(sql), [...params, limit]);
 
   return {
     pages: data,
-    isLoading
+    isLoading,
+    /** Still the last folder's rows, until this one's are read. */
+    isStale
   };
 }
 

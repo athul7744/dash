@@ -11,8 +11,8 @@ export interface UnlinkedMention {
   page_id: string;
   page_title: string | null;
   content: string | null;
-  /** 1 when that note is locked, so its text can't be changed from here. */
-  locked: number | null;
+  /** 1 when that note is read-only, so its text can't be changed from here. */
+  read_only: number | null;
 }
 
 /** Blocks of other notes read at most, newest first. */
@@ -23,7 +23,7 @@ export function useUnlinkedMentions(pageId: string, title: string): UnlinkedMent
   const asks = canBeMentioned(title);
   const { data = [] } = useQuery<UnlinkedMention>(
     asks
-      ? `SELECT b.id AS block_id, b.page_id AS page_id, p.title AS page_title, b.content AS content, json_extract(p.properties, '$.locked') AS locked
+      ? `SELECT b.id AS block_id, b.page_id AS page_id, p.title AS page_title, b.content AS content, json_extract(p.properties, '$.locked') AS read_only
          FROM blocks b JOIN pages p ON p.id = b.page_id
          WHERE instr(lower(b.content), lower(?)) > 0 AND b.page_id != ? AND b.deleted_at IS NULL AND p.deleted_at IS NULL
            AND json_extract(p.properties, '$.kind') IS NULL

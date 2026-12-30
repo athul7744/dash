@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ExternalLink, X } from "lucide-react";
+import { ExternalLink, Lock, X } from "lucide-react";
 import { useQuery } from "@powersync/react";
 
 import { SpriteIcon } from "@/components/notes/SpriteIcon";
 import { TagPillStrip } from "@/components/tags/TagPillStrip";
+import { isLocked } from "@/lib/notes/locked/content";
 import { popoverPresence } from "@/lib/shared/motion";
 import { useNoteBlocks } from "@/hooks/use-notes";
 import { useEntityTags } from "@/hooks/use-entity-tags";
@@ -187,6 +188,11 @@ export function PagePeekPopover({
           </div>
         ) : !page ? (
           <p className="text-center text-muted-foreground py-4">Page not found</p>
+        ) : isLocked(properties) ? (
+          <p className="flex items-center justify-center gap-2 py-4 text-muted-foreground">
+            <Lock className="size-4" aria-hidden />
+            This note is locked
+          </p>
         ) : blocks.length === 0 ? (
           <p className="text-center text-muted-foreground py-4">Empty page</p>
         ) : (

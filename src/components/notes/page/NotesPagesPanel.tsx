@@ -2,10 +2,15 @@
 
 import { useId, type ReactNode } from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, History, Plus, Search, Star, Tags, type LucideIcon } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Folder, History, Plus, Search, Star, Tags, type LucideIcon } from "lucide-react";
 
+import { LockMark } from "@/components/notes/locked/LockMark";
+import type { FolderPlace } from "@/components/notes/folders/FolderBar";
+import { dragProps } from "@/components/notes/folders/folder-drag";
+import { FolderPanelGroup, type FolderPage } from "@/components/notes/folders/FolderPanelGroup";
 import { NotesPagesPanelSkeleton } from "@/components/notes/NotesPageSkeleton";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
+import type { FolderNode } from "@/lib/notes/folder-tree";
 import { cn } from "@/lib/shared/utils";
 import { tagHref } from "@/lib/tags/tagged-items";
 import { getTagDotClass } from "@/lib/tasks/colors";
@@ -25,7 +30,12 @@ type NotesPagesPanelProps = {
   hasPages: boolean;
   favoritePages: PageLink[];
   recentPages: PageLink[];
+  folderTree: FolderNode[];
+  unfiledCount: number;
+  /** Every page, with the folder it is in. */
+  folderPages: FolderPage[];
   tagDirectory: TagDirectoryEntry[];
+  /** The tags and folders that are open, by id. */
   openTagKeys: ReadonlySet<string>;
   sectionOpen: Record<PagesSection, boolean>;
   selectedPageId: string | null;
@@ -34,15 +44,19 @@ type NotesPagesPanelProps = {
   onToggleSection: (section: PagesSection) => void;
   onToggleTag: (key: string) => void;
   onSelectPage: (pageId: string) => void;
+  onOpenFolder: (place: FolderPlace) => void;
   onSearch: () => void;
 };
 
-/** Every way to another page: search, favorites, what was open lately, and tags. */
+/** Every way to another page: search, favorites, what was open lately, folders and tags. */
 export function NotesPagesPanel({
   isLoading,
   hasPages,
   favoritePages,
   recentPages,
+  folderTree,
+  unfiledCount,
+  folderPages,
   tagDirectory,
   openTagKeys,
   sectionOpen,
@@ -52,6 +66,7 @@ export function NotesPagesPanel({
   onToggleSection,
   onToggleTag,
   onSelectPage,
+  onOpenFolder,
   onSearch,
 }: NotesPagesPanelProps) {
   const FoldIcon = areAllSectionsOpen ? ChevronsDownUp : ChevronsUpDown;
@@ -87,6 +102,9 @@ export function NotesPagesPanel({
           </Group>
           <Group title="Recently opened" icon={History} isOpen={sectionOpen.recent} onToggle={() => onToggleSection("recent")}>
             {recentPages.length === 0 ? <Nothing>Nothing opened yet.</Nothing> : recentPages.map(row)}
+          </Group>
+          <Group title="Folders" icon={Folder} isOpen={sectionOpen.folders} onToggle={() => onToggleSection("folders")}>
+            <FolderPanelGroup tree={folderTree} unfiled={unfiledCount} pages={folderPages} openKeys={openTagKeys} onToggle={onToggleTag} onOpen={onOpenFolder} renderPage={row} />
           </Group>
           <Group title="Tags" icon={Tags} isOpen={sectionOpen.tags} onToggle={() => onToggleSection("tags")}>
             {tagDirectory.length === 0 ? (
@@ -185,6 +203,7 @@ function PageRow({ page, isCurrent, onSelectPage }: { page: PageLink; isCurrent:
   return (
     <Link
       href={`/notes/${page.id}`}
+      {...dragProps("note", page.id)}
       onClick={selectPageOnClick(onSelectPage, page.id)}
       aria-current={isCurrent ? "page" : undefined}
       className={cn(
@@ -193,7 +212,7 @@ function PageRow({ page, isCurrent, onSelectPage }: { page: PageLink; isCurrent:
       )}
     >
       <PageIcon emoji={page.emoji} size={18} className="size-[18px] w-[22px] shrink-0" fallbackClassName="text-muted-foreground" />
-      <span className="min-w-0 flex-1 truncate">{page.title || "Untitled note"}</span>
+      <span className="min-w-0 flex-1 truncate">{page.title || "Untitled note"}<LockMark page={page} /></span>
     </Link>
   );
 }

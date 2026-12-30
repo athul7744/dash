@@ -19,11 +19,11 @@ const { updateNotePageProperties } = vi.hoisted(() => ({ updateNotePagePropertie
 const RESOLVED: ImageSource = { url: "blob:cover", isPreview: true, isLoading: false, isMissing: false, syncState: "synced" };
 let imageSource: ImageSource = RESOLVED;
 
-vi.mock("@/lib/notes/notes", () => ({ updateNotePageProperties }));
+vi.mock("@/lib/notes/notes", () => ({ updateNotePageProperties, updateNotePageCustomValue: vi.fn() }));
 vi.mock("@/hooks/use-image-source", () => ({ useImageSource: () => imageSource }));
 vi.mock("@/hooks/use-attachment-url", () => ({ useAttachmentUrl: () => "blob:thumb" }));
 vi.mock("@/lib/notes/editor/image-insert", () => ({ pickImageFiles: vi.fn(async () => []) }));
-vi.mock("@/lib/storage/attachments", () => ({ attachFile: vi.fn() }));
+vi.mock("@/lib/storage/attachments", () => ({ attachFile: vi.fn(), deleteAttachmentById: vi.fn() }));
 vi.mock("@/lib/storage/remote-image", () => ({ fetchRemoteImage: vi.fn(), imageFileNameFromUrl: () => "image" }));
 vi.mock("@/components/toast/ToastProvider", () => ({ useToast: () => ({ toast: vi.fn() }) }));
 

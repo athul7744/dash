@@ -53,7 +53,7 @@ vi.mock("@/lib/notes/editor/block-persister", () => ({ flushAllBlockDocumentPers
 vi.mock("@/lib/storage/attachments", () => ({ storeFileBytes, insertAttachmentRow, discardStoredBytes }));
 vi.mock("@/lib/storage/remote-image", () => ({ fetchPreviewImage }));
 
-const view = {} as EditorView;
+const view = { state: {} } as EditorView;
 
 /** The `linkEmbed` attrs of the block that was inserted. */
 const insertedAttrs = () => {

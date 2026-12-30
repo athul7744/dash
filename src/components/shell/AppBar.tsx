@@ -4,13 +4,13 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Logs, MoreHorizontal, MoreVertical, Search, Settings } from "lucide-react";
+import { Compass, Logs, MoreHorizontal, MoreVertical, Search, Settings } from "lucide-react";
 
 import { LogViewerDialog } from "@/components/LogViewerDialog";
 import { DashIcon } from "@/components/shell/DashIcon";
 import { SharedPart } from "@/components/motion/ScreenTransition";
 import { useCommandPalette } from "@/components/command/CommandPaletteProvider";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { dispatchOpenSettings } from "@/components/shell/open-settings";
 import { APPS } from "@/lib/shared/apps";
 import { graphApp, homeApp, tagsApp, trashApp, yearApp } from "@/lib/shared/destinations";
@@ -113,13 +113,45 @@ export function PhoneAppBar({ current, tools }: { current?: string; tools?: Reac
 
 /**
  * The overflow menu: the screen's own actions first, then search, the places that
- * are not apps, and Settings.
+ * are not apps, and Settings. Behind "Go to" where the screen has many actions (`isLong`).
  */
-export function MoreMenu({ items, current, placement }: { items?: ReactNode; current?: string; placement: "phone" | "desktop" }) {
+export function MoreMenu({ items, current, placement, isLong = false }: { items?: ReactNode; current?: string; placement: "phone" | "desktop"; isLong?: boolean }) {
   const openSearch = useCommandPalette();
   const logsKept = useSyncExternalStore(subscribeToLogs, isLogViewerEnabled, () => false);
   const [logsOpen, setLogsOpen] = useState(false);
   const Dots = placement === "phone" ? MoreVertical : MoreHorizontal;
+
+  const places = (
+    <>
+      {placement === "phone" ? (
+        <DropdownMenuItem onClick={openSearch}>
+          <Search aria-hidden />
+          Search
+        </DropdownMenuItem>
+      ) : null}
+      {PLACES.map(({ id, href, name, icon: Icon }) => (
+        <DropdownMenuItem
+          key={id}
+          render={<Link href={href} aria-current={id === current ? "page" : undefined} />}
+          className={cn(id === current && "font-semibold")}
+        >
+          <Icon aria-hidden />
+          {name}
+        </DropdownMenuItem>
+      ))}
+      {/* The desktop header has a button of its own once it is wide enough. */}
+      <DropdownMenuItem onClick={dispatchOpenSettings} className={cn(placement === "desktop" && "lg:hidden")}>
+        <Settings aria-hidden />
+        Settings
+      </DropdownMenuItem>
+      {logsKept ? (
+        <DropdownMenuItem onClick={() => setLogsOpen(true)}>
+          <Logs aria-hidden />
+          Logs
+        </DropdownMenuItem>
+      ) : null}
+    </>
+  );
 
   return (
     <>
@@ -137,33 +169,17 @@ export function MoreMenu({ items, current, placement }: { items?: ReactNode; cur
               <DropdownMenuSeparator />
             </>
           ) : null}
-          {placement === "phone" ? (
-            <DropdownMenuItem onClick={openSearch}>
-              <Search aria-hidden />
-              Search
-            </DropdownMenuItem>
-          ) : null}
-          {PLACES.map(({ id, href, name, icon: Icon }) => (
-            <DropdownMenuItem
-              key={id}
-              render={<Link href={href} aria-current={id === current ? "page" : undefined} />}
-              className={cn(id === current && "font-semibold")}
-            >
-              <Icon aria-hidden />
-              {name}
-            </DropdownMenuItem>
-          ))}
-          {/* The desktop header has a button of its own once it is wide enough. */}
-          <DropdownMenuItem onClick={dispatchOpenSettings} className={cn(placement === "desktop" && "lg:hidden")}>
-            <Settings aria-hidden />
-            Settings
-          </DropdownMenuItem>
-          {logsKept ? (
-            <DropdownMenuItem onClick={() => setLogsOpen(true)}>
-              <Logs aria-hidden />
-              Logs
-            </DropdownMenuItem>
-          ) : null}
+          {isLong ? (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>
+                <Compass aria-hidden />
+                Go to
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent>{places}</DropdownMenuSubContent>
+            </DropdownMenuSub>
+          ) : (
+            places
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
       {logsOpen ? <LogViewerDialog open onOpenChange={setLogsOpen} /> : null}

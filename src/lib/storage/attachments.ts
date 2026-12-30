@@ -32,6 +32,10 @@ import { buildAttachmentPath, isAllowed } from "./paths";
 
 export { MAX_ATTACHMENT_BYTES } from "./paths";
 
+/** What an encrypted file is called where anyone can read it. */
+export const SEALED_FILE_NAME = "Locked file";
+export const SEALED_FILE_MIME = "application/octet-stream";
+
 export const BUCKET = "attachments";
 
 /** The private Storage bucket handle (RLS restricts each user to their own folder). */
@@ -70,7 +74,7 @@ export interface StoredBytes {
 export async function storeFileBytes(
   file: Blob,
   target: AttachTarget,
-  opts: AttachOptions = {},
+  opts: AttachOptions & { /** What to store instead of the file as it is. The file itself is only shown. */ seal?: (id: string) => Promise<Blob> } = {},
 ): Promise<StoredBytes> {
   const mimeType = opts.mimeType || file.type || "application/octet-stream";
   const fileName = opts.fileName || (file instanceof File ? file.name : "file");
@@ -81,12 +85,14 @@ export async function storeFileBytes(
   const userId = await getCurrentUserId();
   const id = uuidv4();
   const entityId = "pageId" in target ? target.pageId : target.blockId;
-  const filePath = buildAttachmentPath(userId, entityId, id, fileName, mimeType);
+  // An encrypted file's row says nothing about what is in it.
+  const shown = opts.seal ? { name: SEALED_FILE_NAME, mime: SEALED_FILE_MIME } : { name: fileName, mime: mimeType };
+  const filePath = buildAttachmentPath(userId, entityId, id, shown.name, shown.mime);
 
   // Bytes first, so the reconciler always finds them and the file is renderable
   // the moment the row exists. The preview keeps the blob we already hold, so the
   // first render doesn't wait on a read back out of that cache.
-  await blobStore.put(id, file);
+  await blobStore.put(id, opts.seal ? await opts.seal(id) : file);
   primeBlobPreview(id, file);
 
   return {
@@ -98,8 +104,8 @@ export async function storeFileBytes(
       block_id: "blockId" in target ? target.blockId : null,
       file_path: filePath,
       sync_state: "pending",
-      mime_type: mimeType,
-      file_name: fileName,
+      mime_type: shown.mime,
+      file_name: shown.name,
     },
   };
 }
@@ -166,7 +172,7 @@ export async function deleteAttachment(att: Pick<AttachmentRecord, "id" | "file_
 }
 
 /** Remove cached blobs + Storage objects for deleted rows. Best-effort. */
-async function purgeFiles(rows: Array<{ id: string; file_path: string | null }>): Promise<void> {
+export async function purgeFiles(rows: Array<{ id: string; file_path: string | null }>): Promise<void> {
   for (const r of rows) dropBlobPreview(r.id);
   await Promise.all(rows.map((r) => blobStore.remove(r.id).catch(() => {})));
   const paths = rows.map((r) => r.file_path).filter((p): p is string => !!p);

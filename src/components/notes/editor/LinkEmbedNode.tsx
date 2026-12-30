@@ -25,11 +25,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { useImageSource } from "@/hooks/use-image-source";
 import { BLOCK_CONTENT_GROUP } from "@/lib/notes/editor/block-schema";
 import { refetchLinkEmbed } from "@/lib/notes/editor/link-embed-insert";
-import {
-  deleteEntityAttachments,
-  insertAttachmentRow,
-  keepOnlyBlockAttachment,
-} from "@/lib/storage/attachments";
+import { fileKeeperOf } from "@/lib/notes/editor/file-keeper";
+import { deleteEntityAttachments, keepOnlyBlockAttachment } from "@/lib/storage/attachments";
 import {
   isEmbeddableUrl,
   LINK_EMBED_NODE_TYPE,
@@ -43,7 +40,7 @@ function LinkEmbedCard({ node, deleteNode, updateAttributes, editor, getPos }: R
   const { url, title, description, host } = attrs;
   const image = useImageSource(attrs.image);
   const { toast } = useToast();
-  // Held here so opening it draws the card again, and with it what a locked note leaves out.
+  // Held here so opening it draws the card again, and with it what a read-only note leaves out.
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [editing, setEditing] = useState(false);
 
@@ -64,12 +61,15 @@ function LinkEmbedCard({ node, deleteNode, updateAttributes, editor, getPos }: R
 
   const save = async (draft: { url: string; text: string }) => {
     const blockId = owningBlockId();
+    const keeper = fileKeeperOf(editor.state);
     // Only a changed address is worth a round trip; a relabel is local.
-    const refetch = draft.url !== url ? await refetchLinkEmbed(draft.url, blockId) : null;
+    const refetch = draft.url !== url ? await refetchLinkEmbed(draft.url, blockId, keeper) : null;
     const next = mergeLinkEmbedEdit(attrs, { url: draft.url, title: draft.text }, refetch);
     updateAttributes(next);
     setEditing(false);
-    if (refetch?.stored) await insertAttachmentRow(refetch.stored);
+    if (refetch?.stored) await keeper.record(refetch.stored);
+
+    if (keeper.tidies) return;
 
     // Leave the block owning just this card's thumbnail. Not only the one id
     // being replaced: a card edited before this cleaned up still carries those

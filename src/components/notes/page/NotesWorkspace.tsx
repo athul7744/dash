@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Columns3, Network } from "lucide-react";
 
 import { AppHeader } from "@/components/AppHeader";
 import { MainButton } from "@/components/shell/MainButton";
+import { FolderBar, type FolderPlace } from "@/components/notes/folders/FolderBar";
+import { useToast } from "@/components/toast/ToastProvider";
 import { ManagePropertiesDialog } from "@/components/notes/ManagePropertiesDialog";
 import { NotesEditorMainSkeleton } from "@/components/notes/NotesPageSkeleton";
 import { NotesPageBreadcrumb } from "@/components/notes/NotesPageBreadcrumb";
@@ -39,13 +41,15 @@ import {
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { SEARCH_POPUP_CLOSE_ANIMATION_MS } from "@/components/ui/search-popup";
 import { useEdgeSwipe } from "@/hooks/use-edge-swipe";
+import { useFolders } from "@/hooks/use-folders";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useNewItemParam } from "@/hooks/use-new-item-param";
-import { useAllNotePages, useAllNotePagesWithPreview, useFavoriteNotePages, useRecentNotePages, RECENT_PAGE_SIZE } from "@/hooks/use-notes";
+import { useAllNotePages, useAllNotePagesWithPreview, useFavoriteNotePages, useRecentNotePages, RECENT_PAGE_SIZE, type FolderFilter } from "@/hooks/use-notes";
 import { usePageNavStack } from "@/hooks/use-page-nav-stack";
 import { useSettled } from "@/hooks/use-settled";
 import { useAllTags } from "@/hooks/use-tags";
 import { createNoteFromText, createStarterPage, normalizeNotePageTitle, toggleNotePageFavorite } from "@/lib/notes/notes";
+import { setPageFolder } from "@/lib/notes/folders";
 import { buildTagDirectory } from "@/lib/notes/tag-directory";
 import { HEADER_ACTION } from "@/components/ui/tool-button";
 import { getApp } from "@/lib/shared/apps";
@@ -54,6 +58,8 @@ const notesApp = getApp("notes");
 
 /** How many the list loads at a time while a tag is chosen: most of what loads is then filtered out. */
 const RECENT_PAGE_SIZE_FILTERED = 128;
+
+const listHrefOf = (place: FolderPlace) => (place ? `/notes?folder=${encodeURIComponent(place)}` : "/notes");
 
 /**
  * The full notes workspace: the list of notes, or one open note with the ways to
@@ -68,6 +74,20 @@ export function NotesWorkspace() {
   const selectedPageId = slug || null;
   const navStack = usePageNavStack();
   const layout = useNotesLayoutState();
+  const { toast } = useToast();
+
+  // `?folder=<id>` narrows the list to a folder, and `unfiled` to the notes in none.
+  const folders = useFolders();
+  const folderParam = useSearchParams().get("folder");
+  // A folder that isn't here, deleted or not synced yet, narrows nothing.
+  const isKnownFolder = folderParam === "unfiled" || folders.isLoading || folders.rows.some((row) => row.id === folderParam);
+  const place: FolderPlace = !selectedPageId && folderParam && isKnownFolder ? folderParam : null;
+  // An open note has no folder in its address, and goes back to the list it came from.
+  const [listPlace, setListPlace] = useState<FolderPlace>(place);
+  if (!selectedPageId && listPlace !== place) setListPlace(place);
+  const folderFilter = useMemo<FolderFilter>(() => (place && place !== "unfiled" ? { folderId: place } : place === "unfiled" ? "unfiled" : null), [place]);
+  /** Where a note made on the list goes. */
+  const newNoteFolderId = place !== "unfiled" ? place : null;
   const isPhone = useMediaQuery("(max-width: 639px)");
 
   const [isCreatingPage, setIsCreatingPage] = useState(false);
@@ -94,7 +114,7 @@ export function NotesWorkspace() {
   // Summaries cost a block read per page, so they wait for the popup that shows them.
   const { pages: searchPages = [] } = useAllNotePagesWithPreview(isPageSearchOpen);
   const [recentLimit, setRecentLimit] = useState(RECENT_PAGE_SIZE);
-  const { pages: recentPages = [], isLoading: isLoadingRecentPages } = useRecentNotePages(recentLimit);
+  const { pages: recentPages = [], isLoading: isLoadingRecentPages, isStale: isRecentStale } = useRecentNotePages(recentLimit, folderFilter);
   const { pages: favoritePageRows = [], isLoading: isLoadingFavorites } = useFavoriteNotePages();
   const { tags: allTags } = useAllTags();
 
@@ -116,14 +136,24 @@ export function NotesWorkspace() {
     pageSearchQuery,
   });
 
-  const tagDirectory = useMemo(() => {
-    const links = allPages.map((page) => ({
-      id: page.id,
-      title: page.title,
-      emoji: normalizePageEmoji(parseProperties(page.properties).emoji),
-    }));
-    return buildTagDirectory(links, allTags, tagsByPage);
-  }, [allPages, allTags, tagsByPage]);
+  const isInPlace = useMemo(() => {
+    const known = new Set(folders.rows.map((row) => row.id));
+    return (page: { folder_id: string | null }) =>
+      place === null || (place === "unfiled" ? !page.folder_id || !known.has(page.folder_id) : page.folder_id === place);
+  }, [place, folders.rows]);
+  const favoritesHere = useMemo(() => favoritePages.filter(isInPlace), [favoritePages, isInPlace]);
+  // The last folder's rows stay for a moment after a move to another.
+  const recentHere = useMemo(() => recentAccessPages.filter(isInPlace), [recentAccessPages, isInPlace]);
+
+  // Read once for both groups. `properties` is what marks a locked note.
+  const folderPages = useMemo(
+    () => allPages.map((page) => ({ id: page.id, title: page.title, emoji: normalizePageEmoji(parseProperties(page.properties).emoji), properties: page.properties, folderId: page.folder_id })),
+    [allPages],
+  );
+  const tagDirectory = useMemo(
+    () => buildTagDirectory(folderPages.filter((page) => isInPlace({ folder_id: page.folderId })), allTags, tagsByPage),
+    [folderPages, allTags, tagsByPage, isInPlace],
+  );
   // A tag that was deleted, or taken off its last note, filters nothing.
   const selectedTag = tagDirectory.find((tag) => tag.id === selectedTagId) ?? null;
 
@@ -138,7 +168,7 @@ export function NotesWorkspace() {
   // every block write, and gating the list on its raw flag sent the whole screen
   // back to a skeleton each time you returned to it.
   // Both groups together, or Favorites would arrive late and push the rest down.
-  const isLoading = !useSettled(isLoadingRecentPages || isLoadingFavorites);
+  const isLoading = !useSettled(isLoadingRecentPages || isLoadingFavorites || folders.isLoading);
 
   const { isDisplayingOverview, transitionToEditor, transitionToOverview } = useNotesSurfaceState(selectedPageId);
 
@@ -165,8 +195,21 @@ export function NotesWorkspace() {
     transitionToEditor,
     transitionToOverview,
     onPageOpened: handlePageOpened,
+    listHref: listHrefOf(listPlace),
     shellPageTitleDraft: note?.title,
   });
+
+  const openFolder = (next: FolderPlace) => {
+    // On the list only the address changes. `router` would fetch the page again.
+    if (isDisplayingOverview) window.history.pushState(null, "", listHrefOf(next));
+    else {
+      setIsPagesDrawerOpen(false);
+      goToList(listHrefOf(next));
+    }
+  };
+  const moveOpenNote = (folderId: string | null) => {
+    if (selectedPageId) void setPageFolder(selectedPageId, folderId).catch(() => toast({ message: "Couldn't move the note", kind: "failed" }));
+  };
 
   // Each note opens at its top; the scroller itself stays mounted between them.
   const noteScrollRef = useRef<HTMLDivElement>(null);
@@ -205,7 +248,7 @@ export function NotesWorkspace() {
 
     setIsCreatingPage(true);
     try {
-      const pageId = await createStarterPage(normalizedTitle);
+      const pageId = await createStarterPage(normalizedTitle, newNoteFolderId);
       setIsPageSearchOpen(false);
       openPageById(pageId, normalizedTitle);
     } finally {
@@ -218,7 +261,7 @@ export function NotesWorkspace() {
     setIsCreatingPage(true);
     try {
       // Titles are unique, so a second one is numbered.
-      const pageId = await createNoteFromText("Untitled", "");
+      const pageId = await createNoteFromText("Untitled", "", newNoteFolderId);
       setIsPageSearchOpen(false);
       openPageById(pageId, "Untitled");
     } finally {
@@ -268,15 +311,15 @@ export function NotesWorkspace() {
     {
       onSwipeLeft: () => setIsPagesDrawerOpen(true),
       onSwipeRight: () => {
-        if (note?.isReady) setIsOutlineOpen(true);
+        if (note?.isReady && note.lock !== "shut") setIsOutlineOpen(true);
       },
     },
   );
 
   const mainAction = { label: isCreatingPage ? "Creating…" : "New note", onClick: openNewNote, disabled: isCreatingPage };
   const isNoteReady = note?.isReady === true;
-  const canUndo = isNoteReady && !note?.isLocked && undoState.canUndo;
-  const canRedo = isNoteReady && !note?.isLocked && undoState.canRedo;
+  const canUndo = isNoteReady && !note?.isReadOnly && undoState.canUndo;
+  const canRedo = isNoteReady && !note?.isReadOnly && undoState.canRedo;
 
   const pagesPanel = (
     <NotesPagesPanel
@@ -284,6 +327,10 @@ export function NotesWorkspace() {
       hasPages={allPages.length > 0}
       favoritePages={favoritePages}
       recentPages={recentAccessPages}
+      folderTree={folders.tree}
+      unfiledCount={folders.unfiled}
+      folderPages={folderPages}
+      onOpenFolder={openFolder}
       tagDirectory={tagDirectory}
       openTagKeys={layout.openTagKeys}
       sectionOpen={layout.pagesSectionOpen}
@@ -310,14 +357,18 @@ export function NotesWorkspace() {
     showAbsoluteTime: absoluteTimeFor !== null && absoluteTimeFor === selectedPageId,
     onToggleTimestamp: () => setAbsoluteTimeFor((current) => (current === selectedPageId ? null : selectedPageId)),
     isFavorite: note?.isFavorite === true,
-    isLocked: note?.isLocked === true,
-    onToggleLock: () => note?.toggleLock(),
     text: note?.text ?? { font: null, textSize: null },
     onTextChange: (change) => note?.setText(change),
+    folderId: allPages.find((page) => page.id === selectedPageId)?.folder_id ?? null,
+    onMoveToFolder: moveOpenNote,
+    isReadOnly: note?.isReadOnly === true,
+    onToggleReadOnly: () => note?.toggleReadOnly(),
     onFind: () => note?.find(),
     getFolding: () => note?.getFolding() ?? { any: false, folded: false },
     onFoldAll: (folded) => note?.foldAll(folded),
     isReady: isNoteReady,
+    lock: note?.lock ?? "none",
+    onChangeLock: (task) => note?.changeLock(task),
     isPagesOpen,
     onTogglePages,
     onOpenOutline: () => setIsOutlineOpen(true),
@@ -335,7 +386,7 @@ export function NotesWorkspace() {
       <NotesPageBreadcrumb
         stack={navStack.stack}
         currentTitle={currentPageTitle}
-        onOpenList={goToList}
+        onOpenList={() => goToList()}
         onOpenPage={openCrumb}
       />
     ),
@@ -386,11 +437,15 @@ export function NotesWorkspace() {
           </AppHeader>
           <main className="skeleton-settle-in flex-1 overflow-x-hidden overflow-y-auto px-4 pt-2.5 pb-[var(--mobile-bottom-fab-clearance)] sm:px-6 sm:pt-4 sm:pb-12">
             <div className="mx-auto max-w-7xl">
+              {isLoading ? null : <FolderBar folders={folders} place={place} onOpen={openFolder} />}
               <NotesOverview
-                favoritePages={favoritePages}
-                recentPages={recentAccessPages}
+                // Afresh for each folder: how far one was unrolled is nothing to the next.
+                key={place ?? "all"}
+                favoritePages={favoritesHere}
+                recentPages={recentHere}
                 selectedTag={selectedTag}
-                isLoading={isLoading}
+                isInFolder={place !== null}
+                isLoading={isLoading || (isRecentStale && recentHere.length === 0)}
                 recentHasMore={recentPages.length >= recentLimit}
                 onLoadMoreRecent={loadMoreRecent}
                 onSelectPage={(pageId) => openPageById(pageId)}
@@ -411,9 +466,9 @@ export function NotesWorkspace() {
             phoneTools={
               <NoteTools
                 key={selectedPageId}
-                isReady={isNoteReady}
-                isLocked={note?.isLocked === true}
-                onUnlock={() => note?.toggleLock()}
+                isReady={isNoteReady && note?.lock !== "shut"}
+                isReadOnly={note?.isReadOnly === true && note.lock !== "shut"}
+                onAllowEditing={() => note?.toggleReadOnly()}
                 canUndo={canUndo}
                 canRedo={canRedo}
                 tagIds={note?.tagIds ?? []}
@@ -451,7 +506,7 @@ export function NotesWorkspace() {
                     notePageIdByTitle={notePageIdByTitle}
                     onNavigateToPage={openPageById}
                     onCloseDeleteDialog={() => setDeletingPageId(null)}
-                    onDeleteSuccess={goToList}
+                    onDeleteSuccess={() => goToList()}
                     onPeekPageReference={handlePeekPageReference}
                     onStateChange={setReportedHandle}
                     onUndoStateChange={handleUndoStateChange}

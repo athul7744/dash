@@ -27,7 +27,9 @@
 
 import { useEffect } from "react";
 
+import { leaveApp } from "@/lib/encryption/session";
 import { flushAllBlockDocumentPersisters, hasUnsavedBlockEdits } from "@/lib/notes/editor/block-persister";
+import { flushLockedNotes, hasUnsavedLockedNotes } from "@/lib/notes/locked/open-note";
 import { flushForPause, hasPendingWrites } from "@/lib/shared/debounced-update";
 
 export function FlushOnHide() {
@@ -36,6 +38,7 @@ export function FlushOnHide() {
       // The editors' own persisters are separate from the field-level queue, and
       // a note's body lives in the first — so both, always.
       void flushAllBlockDocumentPersisters();
+      void flushLockedNotes();
       void flushForPause();
     };
 
@@ -44,12 +47,15 @@ export function FlushOnHide() {
       // Titles and other single fields save when they lose the focus, so take it. Only on
       // a phone: on a desktop this is a switch of tabs, and coming back should find the caret.
       const field = document.activeElement;
-      if (window.matchMedia?.("(pointer: coarse)").matches && field instanceof HTMLElement && (field.matches("input, textarea") || field.closest(".ref-field"))) field.blur();
+      const isPhone = window.matchMedia?.("(pointer: coarse)").matches;
+      if (isPhone && field instanceof HTMLElement && (field.matches("input, textarea") || field.closest(".ref-field"))) field.blur();
       flush();
+      // Whoever picks the phone up next shouldn't find a locked note open. It saves first.
+      if (isPhone) void leaveApp();
     };
 
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (!hasPendingWrites() && !hasUnsavedBlockEdits()) return;
+      if (!hasPendingWrites() && !hasUnsavedBlockEdits() && !hasUnsavedLockedNotes()) return;
       flush();
       event.preventDefault();
     };

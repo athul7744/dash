@@ -25,6 +25,8 @@ const mockUpdateProperties = vi.hoisted(() => vi.fn());
 const empty = { isLoading: false };
 
 vi.mock("@/hooks/use-notes", () => ({
+  LOCK_QUERY: "lock",
+  preloadNote: async () => {},
   useNotePageWithBlocks: () => mockPageData,
   usePageAttachments: () => ({ attachments: [], isLoading: mockAttachmentsLoading }),
   useLinkedNoteReferences: () => ({ references: [], ...empty }),
@@ -38,6 +40,7 @@ vi.mock("@/hooks/use-settled-timestamp", () => ({
 vi.mock("@/lib/notes/notes", () => ({
   deletePage: vi.fn(async () => undefined),
   updateNotePageProperties: mockUpdateProperties,
+  updateNotePageCustomValue: vi.fn(),
   updatePageTitle: vi.fn(),
   normalizeNotePageTitle: (t: string) => t.trim(),
 }));
@@ -48,10 +51,10 @@ vi.mock("@/components/toast/ToastProvider", () => ({ useToast: () => ({ toast: v
 let liveEditor: Editor | null = null;
 let typeTitle: (value: string) => void = () => undefined;
 vi.mock("@/components/notes/page/NotesEditorContent", () => ({
-  NotesEditorContent: ({ foot, isLocked, text, onSingleEditorChange, onTitleChange }: { foot: React.ReactNode; isLocked: boolean; text: NoteText; onSingleEditorChange: (editor: Editor | null) => void; onTitleChange: (value: string) => void }) => {
+  NotesEditorContent: ({ foot, isReadOnly, text, onSingleEditorChange, onTitleChange }: { foot: React.ReactNode; isReadOnly: boolean; text: NoteText; onSingleEditorChange: (editor: Editor | null) => void; onTitleChange: (value: string) => void }) => {
     React.useEffect(() => onSingleEditorChange(liveEditor), [onSingleEditorChange]);
     typeTitle = onTitleChange;
-    return React.createElement("div", { "data-testid": "editor-content", "data-locked": isLocked, "data-text": `${text.font} ${text.textSize}` }, foot);
+    return React.createElement("div", { "data-testid": "editor-content", "data-read-only": isReadOnly, "data-text": `${text.font} ${text.textSize}` }, foot);
   },
 }));
 // A note that links here is among the references already, so it isn't counted twice.
@@ -64,7 +67,7 @@ vi.mock("@/components/notes/NotesPageSkeleton", () => ({
 }));
 
 function page(id: string): NotePageRow {
-  return { id, user_id: "u1", title: "Project", properties: "{}", created_at: "2026-07-18T00:00:00.000Z", updated_at: "2026-07-18T00:00:00.000Z", deleted_at: null };
+  return { id, user_id: "u1", title: "Project", properties: "{}", created_at: "2026-07-18T00:00:00.000Z", updated_at: "2026-07-18T00:00:00.000Z", deleted_at: null, folder_id: null };
 }
 function block(id: string, node: unknown, over: Partial<NoteBlockRow> = {}): NoteBlockRow {
   return { id, user_id: "u1", page_id: "page-1", parent_block_id: null, type: "text", content: serializeNoteDocument({ type: "doc", content: [node] }), sort_rank: "a0", updated_at: "2026-07-18T00:00:00.000Z", deleted_at: null, ...over };
@@ -161,15 +164,15 @@ describe("NotePageShell (single-editor)", () => {
     await act(async () => { root.unmount(); });
   });
 
-  it("locks at once, ahead of the saved page, and unlocks again", async () => {
+  it("turns read-only at once, ahead of the saved page, and back again", async () => {
     mockPageData = { page: page("page-1"), isLoading: false, blocks: [] };
     const { container, root, getHandle } = await renderShell();
-    const locked = () => container.querySelector("[data-testid=editor-content]")!.getAttribute("data-locked");
+    const locked = () => container.querySelector("[data-testid=editor-content]")!.getAttribute("data-read-only");
     expect(locked()).toBe("false");
-    await act(async () => getHandle()!.toggleLock());
-    expect([locked(), getHandle()!.isLocked]).toEqual(["true", true]);
+    await act(async () => getHandle()!.toggleReadOnly());
+    expect([locked(), getHandle()!.isReadOnly]).toEqual(["true", true]);
     expect(mockUpdateProperties).toHaveBeenLastCalledWith("page-1", { locked: true });
-    await act(async () => getHandle()!.toggleLock());
+    await act(async () => getHandle()!.toggleReadOnly());
     expect(locked()).toBe("false");
     expect(mockUpdateProperties).toHaveBeenLastCalledWith("page-1", { locked: undefined });
     await act(async () => { root.unmount(); });
@@ -189,18 +192,18 @@ describe("NotePageShell (single-editor)", () => {
     await act(async () => { root.unmount(); });
   });
 
-  it("leaves a locked note alone when Ctrl+Z is pressed", async () => {
+  it("leaves a read-only note alone when Ctrl+Z is pressed", async () => {
     const blocks = [block("b1", { type: "paragraph", content: [{ type: "text", text: "tea" }] })];
     mockPageData = { page: page("page-1"), isLoading: false, blocks };
     liveEditor = new Editor({ element: document.createElement("div"), extensions: buildNoteEditorExtensions(), content: assembleDoc(blocks as never) as never });
     const { root, getHandle } = await renderShell();
     act(() => { liveEditor!.commands.insertContentAt(2, "more "); });
     expect(liveEditor.state.doc.textContent).toBe("more tea");
-    await act(async () => getHandle()!.toggleLock());
+    await act(async () => getHandle()!.toggleReadOnly());
     const undo = () => act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true })); });
     await undo();
     expect(liveEditor.state.doc.textContent).toBe("more tea");
-    await act(async () => getHandle()!.toggleLock());
+    await act(async () => getHandle()!.toggleReadOnly());
     await undo();
     expect(liveEditor.state.doc.textContent).toBe("tea");
     await act(async () => { root.unmount(); });

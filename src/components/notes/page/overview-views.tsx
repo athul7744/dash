@@ -5,8 +5,11 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { ChevronDown, Star, type LucideIcon } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 
+import { dragProps } from "@/components/notes/folders/folder-drag";
 import { AnimatedList, MotionListItem } from "@/components/motion/AnimatedList";
 import { useImageSource } from "@/hooks/use-image-source";
+import { LockMark } from "@/components/notes/locked/LockMark";
+import { isLocked } from "@/lib/notes/locked/content";
 import type { OverviewView } from "@/lib/notes/overview-view";
 import { SPRING_SOFT } from "@/lib/shared/motion";
 import { starred } from "@/lib/shared/flourish";
@@ -93,9 +96,10 @@ function CardLink({ page, onSelectPage, className }: Omit<ItemProps, "onToggleFa
   return (
     <Link
       href={`/notes/${page.id}`}
+      {...dragProps("note", page.id)}
       onClick={selectPageOnClick(onSelectPage, page.id)}
       className={cn("absolute inset-0 outline-none focus-visible:ring-2 focus-visible:ring-ring", className)}
-      aria-label={`Open ${page.title || "Untitled note"}`}
+      aria-label={`Open ${page.title || "Untitled note"}${isLocked(parseProperties(page.properties)) ? ", locked" : ""}`}
     />
   );
 }
@@ -183,7 +187,7 @@ function PageRow({ page, onSelectPage, onToggleFavorite }: ItemProps) {
       <div className="pointer-events-none relative flex items-center gap-3 rounded-xl py-2.5 pr-1 pl-2.5 transition-smooth group-hover:bg-accent/60">
         <PageTile page={page} />
         <div className="min-w-0 flex-1 sm:flex sm:items-baseline sm:gap-3">
-          <span className="block truncate text-base font-semibold sm:max-w-[45%] sm:shrink-0 sm:text-[15px]">{page.title || "Untitled note"}</span>
+          <span className="block truncate text-base font-semibold sm:max-w-[45%] sm:shrink-0 sm:text-[15px]">{page.title || "Untitled note"}<LockMark page={page} /></span>
           {page.summary ? <span className="block min-w-0 truncate text-sm text-muted-foreground sm:flex-1">{page.summary}</span> : null}
           <TagDots tags={page.tags} className="max-sm:mt-1 sm:hidden" />
         </div>
@@ -235,7 +239,7 @@ function GalleryCard({ page, onSelectPage, onToggleFavorite }: ItemProps) {
             <PageIcon emoji={page.emoji} size={24} className="size-6 leading-none" fallbackClassName="text-muted-foreground" />
             <FavoriteStar page={page} onToggleFavorite={onToggleFavorite} className="-mr-3" />
           </div>
-          <h3 className="mt-2 line-clamp-2 font-heading text-lg leading-tight font-bold [overflow-wrap:anywhere]">{page.title || "Untitled note"}</h3>
+          <h3 className="mt-2 line-clamp-2 font-heading text-lg leading-tight font-bold [overflow-wrap:anywhere]">{page.title || "Untitled note"}<LockMark page={page} /></h3>
           {page.summary ? <p className="mt-1.5 line-clamp-3 text-sm leading-[1.45] text-muted-foreground [overflow-wrap:anywhere]">{page.summary}</p> : null}
           <div className="mt-auto flex items-center gap-2 pt-3">
             <TagDots tags={page.tags} tight className="flex-1" />
@@ -269,7 +273,7 @@ function FavoritePins({ pages, onSelectPage, onToggleFavorite }: Omit<ListProps,
           <CardLink page={page} onSelectPage={onSelectPage} className="rounded-full" />
           <div className="pointer-events-none relative flex h-11 items-center gap-2 rounded-full border border-border bg-card pl-1.5 transition-smooth group-hover:border-foreground/25">
             <PageTile page={page} className="size-8 rounded-full" />
-            <span className="max-w-44 truncate text-sm font-medium">{page.title || "Untitled note"}</span>
+            <span className="max-w-44 truncate text-sm font-medium">{page.title || "Untitled note"}<LockMark page={page} /></span>
             <FavoriteStar page={page} onToggleFavorite={onToggleFavorite} className="-ml-1.5" />
           </div>
         </div>
@@ -290,7 +294,7 @@ function SpineNode({ page, onSelectPage, onToggleFavorite }: ItemProps) {
         <div className="text-[13px] text-muted-foreground tabular-nums">{updated}</div>
         <div className="flex items-center gap-2">
           <PageIcon emoji={page.emoji} size={18} className="size-[18px] shrink-0 leading-none" fallbackClassName="text-muted-foreground" />
-          <h3 className="min-w-0 truncate font-heading text-lg font-bold">{page.title || "Untitled note"}</h3>
+          <h3 className="min-w-0 truncate font-heading text-lg font-bold">{page.title || "Untitled note"}<LockMark page={page} /></h3>
           <TagDots tags={page.tags} className="max-sm:hidden" />
           <FavoriteStar page={page} onToggleFavorite={onToggleFavorite} className="ml-auto" />
         </div>

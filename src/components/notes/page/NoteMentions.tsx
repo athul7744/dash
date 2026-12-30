@@ -52,7 +52,7 @@ export function NoteMentions({ pageId, title, onOpenPage }: { pageId: string; ti
           return (
             <div key={mention.block_id} className="flex items-start gap-2 border-t border-border first:border-t-0">
               <LinkedRow kind="note" label={name} snippet={getPageDescription(null, mention.content)} highlight={title} onOpen={() => onOpenPage(mention.page_id)} />
-              {mention.locked ? null : (
+              {mention.read_only ? null : (
                 <button
                   type="button"
                   disabled={busy}

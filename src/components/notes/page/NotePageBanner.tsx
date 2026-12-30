@@ -31,7 +31,7 @@ import {
   writePageBanner,
 } from "@/lib/notes/banner";
 import { pickImageFiles } from "@/lib/notes/editor/image-insert";
-import { deleteAttachmentById } from "@/lib/storage/attachments";
+import { useNoteStore } from "@/components/notes/locked/note-store-context";
 import { cn } from "@/lib/shared/utils";
 
 import { HEAD_CHIP } from "./ui";
@@ -53,8 +53,9 @@ const HINT_CLASS =
 
 // ─── The banner ──────────────────────────────────────────────────────────────
 
-export function NotePageBanner({ pageId, pageProperties, attachments, isLocked = false }: BannerProps & { isLocked?: boolean }) {
+export function NotePageBanner({ pageId, pageProperties, attachments, isReadOnly = false }: BannerProps & { isReadOnly?: boolean }) {
   const banner = readPageBanner(pageProperties);
+  const store = useNoteStore();
   const { url, isPreview, isLoading, isMissing } = useImageSource(banner?.attachmentId);
 
   const frameRef = useRef<HTMLDivElement>(null);
@@ -86,7 +87,7 @@ export function NotePageBanner({ pageId, pageProperties, attachments, isLocked =
   const align = draftAlign ?? banner.align;
 
   const commitAlign = () => {
-    writePageBanner(pageId, { attachmentId: banner.attachmentId, align });
+    writePageBanner(pageId, { attachmentId: banner.attachmentId, align }, store);
     stopRepositioning();
   };
 
@@ -139,7 +140,7 @@ export function NotePageBanner({ pageId, pageProperties, attachments, isLocked =
         </div>
       )}
 
-      <div className="note-banner-controls" hidden={isLocked}>
+      <div className="note-banner-controls" hidden={isReadOnly}>
         {repositioning ? (
           <>
             <span className={HINT_CLASS}>
@@ -180,7 +181,7 @@ export function NotePageBanner({ pageId, pageProperties, attachments, isLocked =
               className={CONTROL_CLASS}
               title="Remove"
               aria-label="Remove banner"
-              onClick={() => writePageBanner(pageId, null)}
+              onClick={() => writePageBanner(pageId, null, store)}
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden />
             </button>
@@ -203,12 +204,11 @@ export function AddBannerChip({ pageId, pageProperties, attachments }: BannerPro
       pageProperties={pageProperties}
       attachments={attachments}
       triggerClassName={HEAD_CHIP}
-      // The visible "Add banner" stays part of the accessible name.
       triggerTitle="Add banner image"
       triggerContent={
         <>
           <ImagePlus className="size-4" aria-hidden />
-          Add banner
+          Banner
         </>
       }
     />
@@ -224,26 +224,27 @@ function BannerSourcePopover({
   triggerContent,
 }: BannerProps & { triggerClassName: string; triggerTitle: string; triggerContent: ReactNode }) {
   const { toast } = useToast();
+  const store = useNoteStore();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [urlDraft, setUrlDraft] = useState("");
 
   const images = attachments.filter((attachment) => (attachment.mime_type ?? "").startsWith("image/"));
 
-  const apply = async (store: () => Promise<string>) => {
+  const apply = async (choose: () => Promise<string>) => {
     setBusy(true);
     try {
       const replaced = readPageBanner(pageProperties)?.attachmentId ?? null;
-      const attachmentId = await store();
+      const attachmentId = await choose();
       // A new image starts centred: keeping the old crop would apply a position
       // chosen for a different picture.
-      writePageBanner(pageId, { attachmentId, align: DEFAULT_BANNER_ALIGN });
+      writePageBanner(pageId, { attachmentId, align: DEFAULT_BANNER_ALIGN }, store);
 
       // The image this one replaced, once the page no longer points at it — by
       // id, since a banner is stored against the *page* and clearing the page's
       // attachments would take every file on it.
       const discard = bannerImageToDiscard(replaced, attachmentId);
-      if (discard) await deleteAttachmentById(discard);
+      if (discard) await store.deleteFile(discard);
       setUrlDraft("");
       setOpen(false);
     } catch (error) {
@@ -266,7 +267,7 @@ function BannerSourcePopover({
           onClick={() => {
             void (async () => {
               const [file] = await pickImageFiles();
-              if (file) await apply(async () => (await attachBannerFile(pageId, file)).id);
+              if (file) await apply(async () => (await attachBannerFile(pageId, file, store)).id);
             })();
           }}
         >
@@ -279,7 +280,7 @@ function BannerSourcePopover({
           onSubmit={(event) => {
             event.preventDefault();
             const url = urlDraft.trim();
-            if (url) void apply(async () => (await attachBannerFromUrl(pageId, url)).id);
+            if (url) void apply(async () => (await attachBannerFromUrl(pageId, url, store)).id);
           }}
         >
           <Input

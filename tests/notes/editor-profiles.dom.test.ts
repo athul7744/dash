@@ -46,7 +46,7 @@ describe("journal editor profile", () => {
 
   it("is the same schema as the notes editor, minus the highlighter", () => {
     // Folding, find and the lock belong to the note page and add no node or mark.
-    const pageOnly = ["noteFolding", "noteFind", "noteLock"];
+    const pageOnly = ["noteFolding", "noteFind", "noteReadOnly"];
     // One shared list with one node swapped: no other difference may creep in, or
     // the two editors would disagree about what a stored block can hold.
     expect(names(NOTE_EDITOR_EXTENSIONS).filter((name) => !pageOnly.includes(name)).sort()).toEqual([...names(JOURNAL_EDITOR_EXTENSIONS)].sort());

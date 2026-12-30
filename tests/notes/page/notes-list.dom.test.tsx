@@ -11,6 +11,7 @@ import { NotesOverview } from "@/components/notes/page/NotesOverview";
 import type { NormalizedNotePage } from "@/components/notes/page/types";
 import { buildTagDirectory } from "@/lib/notes/tag-directory";
 
+vi.mock("@/lib/powersync/db", () => ({ db: {} }));
 const image = vi.hoisted(() => ({ url: null as string | null, isMissing: false }));
 vi.mock("@/hooks/use-image-source", () => ({ useImageSource: () => image }));
 

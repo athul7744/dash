@@ -17,11 +17,11 @@ import { CodeBlockWithToolbar } from "@/components/notes/NoteBlockEditorCode";
 import { buildSharedExtensions } from "./extensions-shared";
 import { FindInNote } from "./find";
 import { Folding } from "./folding";
-import { LockGuard } from "./lock";
+import { ReadOnlyGuard } from "./read-only";
 
 function build(): Extensions {
   const lowlight = createLowlight(common);
-  return [...buildSharedExtensions(CodeBlockWithToolbar.configure({ lowlight })), Folding, FindInNote, LockGuard];
+  return [...buildSharedExtensions(CodeBlockWithToolbar.configure({ lowlight })), Folding, FindInNote, ReadOnlyGuard];
 }
 
 export const NOTE_EDITOR_EXTENSIONS: Extensions = build();

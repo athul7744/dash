@@ -1,15 +1,17 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ALargeSmall, ChevronsDownUp, ChevronsUpDown, Copy, Ellipsis, FileCode, Image as ImageIcon, Keyboard, Link2, ListChecks, List, Lock, LockOpen, PanelLeft, Plus, Redo2, Search, Star, Tag, Timer, Trash2, Undo2 } from "lucide-react";
+import { ALargeSmall, ChevronsDownUp, ChevronsUpDown, Copy, Ellipsis, FileCode, FolderInput, Image as ImageIcon, KeyRound, Keyboard, Link2, ListChecks, List, Lock, LockKeyhole, LockOpen, PanelLeft, Pencil, PencilOff, Plus, Redo2, Search, Star, Tag, Timer, Trash2, Type, Undo2 } from "lucide-react";
 
 import { SyncIndicator } from "@/components/SyncIndicator";
 import { EventComposeDialog } from "@/components/events/EventLogNow";
 import { MarkdownCheatsheetDialog } from "@/components/notes/MarkdownCheatsheetDialog";
+import { FolderPickerDialog } from "@/components/notes/folders/FolderPicker";
 import { MoreMenu } from "@/components/shell/AppBar";
 import { TagSelector } from "@/components/tags/TagSelector";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ShareItem } from "@/components/shell/ShareItem";
+import type { LockTask } from "@/components/notes/locked/LockDialog";
 import type { InkColor, InkKind } from "@/lib/notes/editor/ink";
 import type { NoteText } from "@/lib/notes/note-text";
 import { NoteTextDialog } from "./NoteTextDialog";
@@ -40,17 +42,22 @@ export type NoteBarProps = {
   showAbsoluteTime: boolean;
   onToggleTimestamp: () => void;
   isFavorite: boolean;
-  /** Read only until it is unlocked. */
-  isLocked: boolean;
-  onToggleLock: () => void;
   text: NoteText;
   onTextChange: (change: Partial<NoteText>) => void;
+  folderId: string | null;
+  onMoveToFolder: (folderId: string | null) => void;
+  /** Takes no edits until they are allowed again. Not encrypted: that is `lock`. */
+  isReadOnly: boolean;
+  onToggleReadOnly: () => void;
   onFind: () => void;
   /** Whether the note has anything to fold, and whether any of it is folded. */
   getFolding: () => { any: boolean; folded: boolean };
   onFoldAll: (folded: boolean) => void;
   /** Whether the open note has loaded; its own actions wait for it. */
   isReady: boolean;
+  /** Whether it has a lock, and whether that is open now. A shut one has no text to work with. */
+  lock: "none" | "shut" | "open";
+  onChangeLock: (task: LockTask | "close") => void;
   isPagesOpen: boolean;
   onTogglePages: () => void;
   onOpenOutline: () => void;
@@ -114,7 +121,7 @@ export function NotePhoneBar(props: NoteBarProps) {
           <EditedTime {...props} className="h-11" />
         </div>
         <SyncIndicator dotOnly />
-        <BarButton label="In this note" disabled={!props.isReady} onClick={props.onOpenOutline}>
+        <BarButton label="In this note" disabled={!props.isReady || props.lock === "shut"} onClick={props.onOpenOutline}>
           <List className="size-5" aria-hidden />
         </BarButton>
         <FavoriteButton {...props} />
@@ -138,14 +145,14 @@ export function NoteDesktopBar(props: NoteBarProps) {
       </BarButton>
       <div className="min-w-0 flex-1 px-1.5">{props.path}</div>
       <EditedTime {...props} className="mr-1.5 h-9 shrink-0" />
-      <TextColorButton disabled={!props.isReady || props.isLocked} side="bottom" className={BAR_BUTTON} iconClassName="size-[18px]" getInk={props.getInk} onInk={props.onInk} />
+      <TextColorButton disabled={!props.isReady || props.isReadOnly || props.lock === "shut"} side="bottom" className={BAR_BUTTON} iconClassName="size-[18px]" getInk={props.getInk} onInk={props.onInk} />
       <BarButton label="Undo" disabled={!props.canUndo} onClick={props.onUndo}>
         <Undo2 className="size-[18px]" aria-hidden />
       </BarButton>
       <BarButton label="Redo" disabled={!props.canRedo} onClick={props.onRedo}>
         <Redo2 className="size-[18px]" aria-hidden />
       </BarButton>
-      <BarButton label="In this note" disabled={!props.isReady} onClick={props.onOpenOutline} className={props.outlineButtonClassName}>
+      <BarButton label="In this note" disabled={!props.isReady || props.lock === "shut"} onClick={props.onOpenOutline} className={props.outlineButtonClassName}>
         <List className="size-[18px]" aria-hidden />
       </BarButton>
       <FavoriteButton {...props} />
@@ -172,22 +179,29 @@ function FoldItem({ getFolding, onFoldAll }: Pick<NoteBarProps, "getFolding" | "
  */
 function NotePageMenu({
   pageId,
+  folderId,
+  onMoveToFolder,
   isReady,
+  lock,
+  onChangeLock,
   onCopyDocument,
   getText,
   onDelete,
-  isLocked,
-  onToggleLock,
   text,
   onTextChange,
+  isReadOnly,
+  onToggleReadOnly,
   onFind,
   getFolding,
   onFoldAll,
   placement,
-}: Pick<NoteBarProps, "pageId" | "isReady" | "onCopyDocument" | "getText" | "onDelete" | "isLocked" | "onToggleLock" | "text" | "onTextChange" | "onFind" | "getFolding" | "onFoldAll"> & { placement: "phone" | "desktop" }) {
+}: Pick<NoteBarProps, "pageId" | "folderId" | "onMoveToFolder" | "isReady" | "lock" | "onChangeLock" | "onCopyDocument" | "getText" | "onDelete" | "isReadOnly" | "onToggleReadOnly" | "text" | "onTextChange" | "onFind" | "getFolding" | "onFoldAll"> & { placement: "phone" | "desktop" }) {
   const [isCheatsheetOpen, setIsCheatsheetOpen] = useState(false);
   const [isLogOpen, setIsLogOpen] = useState(false);
   const [isTextOpen, setIsTextOpen] = useState(false);
+  const [isFolderOpen, setIsFolderOpen] = useState(false);
+
+  const hasText = isReady && lock !== "shut";
 
   // A dialog hides everything behind it from assistive tech, so nothing back
   // there may still hold the focus when one opens.
@@ -198,37 +212,80 @@ function NotePageMenu({
 
   const items = (
     <>
-      <DropdownMenuItem disabled={!isReady} onClick={onFind}>
+      <DropdownMenuItem disabled={!hasText} onClick={onFind}>
         <Search aria-hidden />
         Find in note
       </DropdownMenuItem>
       <FoldItem getFolding={getFolding} onFoldAll={onFoldAll} />
-      <DropdownMenuItem disabled={!isReady} onClick={fromMenu(() => setIsTextOpen(true))}>
+      <DropdownMenuItem disabled={!hasText} onClick={fromMenu(() => setIsTextOpen(true))}>
         <ALargeSmall aria-hidden />
         Font and size
       </DropdownMenuItem>
-      <DropdownMenuItem disabled={!isReady} onClick={onToggleLock}>
-        {isLocked ? <LockOpen aria-hidden /> : <Lock aria-hidden />}
-        {isLocked ? "Unlock note" : "Lock note"}
+      <DropdownMenuItem disabled={!hasText} onClick={onToggleReadOnly}>
+        {isReadOnly ? <Pencil aria-hidden /> : <PencilOff aria-hidden />}
+        {isReadOnly ? "Allow editing" : "Make read-only"}
       </DropdownMenuItem>
       <DropdownMenuSeparator />
       <DropdownMenuItem disabled={!isReady} onClick={fromMenu(() => setIsLogOpen(true))}>
         <Timer aria-hidden />
         Log an event
       </DropdownMenuItem>
-      <DropdownMenuItem disabled={!isReady} onClick={() => onCopyDocument("text")}>
-        <Copy aria-hidden />
-        Copy as text
+      <DropdownMenuItem disabled={!isReady} onClick={fromMenu(() => setIsFolderOpen(true))}>
+        <FolderInput aria-hidden />
+        Move to folder
       </DropdownMenuItem>
-      <DropdownMenuItem disabled={!isReady} onClick={() => onCopyDocument("markdown")}>
-        <FileCode aria-hidden />
-        Copy as Markdown
-      </DropdownMenuItem>
-      <DropdownMenuItem disabled={!isReady} onClick={() => onCopyDocument("image")}>
-        <ImageIcon aria-hidden />
-        Copy as image
-      </DropdownMenuItem>
-      <ShareItem disabled={!isReady} getText={getText} />
+      {lock === "none" ? (
+        <DropdownMenuItem disabled={!isReady} onClick={fromMenu(() => onChangeLock("lock"))}>
+          <Lock aria-hidden />
+          Lock with password
+        </DropdownMenuItem>
+      ) : null}
+      {lock === "open" ? (
+        <>
+          <DropdownMenuItem onClick={fromMenu(() => onChangeLock("close"))}>
+            <Lock aria-hidden />
+            Lock now
+          </DropdownMenuItem>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>
+              <LockKeyhole aria-hidden />
+              Lock options
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
+              <DropdownMenuItem onClick={fromMenu(() => onChangeLock("password"))}>
+                <KeyRound aria-hidden />
+                Change password
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={fromMenu(() => onChangeLock("remove"))}>
+                <LockOpen aria-hidden />
+                Remove lock
+              </DropdownMenuItem>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        </>
+      ) : null}
+      <DropdownMenuSeparator />
+      <DropdownMenuSub>
+        <DropdownMenuSubTrigger disabled={!hasText}>
+          <Copy aria-hidden />
+          Copy as
+        </DropdownMenuSubTrigger>
+        <DropdownMenuSubContent>
+          <DropdownMenuItem onClick={() => onCopyDocument("text")}>
+            <Type aria-hidden />
+            Text
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onCopyDocument("markdown")}>
+            <FileCode aria-hidden />
+            Markdown
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onCopyDocument("image")}>
+            <ImageIcon aria-hidden />
+            Image
+          </DropdownMenuItem>
+        </DropdownMenuSubContent>
+      </DropdownMenuSub>
+      <ShareItem disabled={!hasText} getText={getText} />
       <DropdownMenuItem onClick={fromMenu(() => setIsCheatsheetOpen(true))}>
         <Keyboard aria-hidden />
         Shortcuts
@@ -244,19 +301,20 @@ function NotePageMenu({
   return (
     <>
       {placement === "phone" ? (
-        <MoreMenu items={items} current="notes" placement="phone" />
+        <MoreMenu items={items} current="notes" placement="phone" isLong />
       ) : (
         <DropdownMenu>
           <DropdownMenuTrigger className={BAR_BUTTON} aria-label="Note actions" title="Note actions">
             <Ellipsis className="size-[18px]" aria-hidden />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48">
+          <DropdownMenuContent align="end" className="w-52">
             {items}
           </DropdownMenuContent>
         </DropdownMenu>
       )}
       <NoteTextDialog text={text} onChange={onTextChange} open={isTextOpen} onOpenChange={setIsTextOpen} />
       <MarkdownCheatsheetDialog open={isCheatsheetOpen} onOpenChange={setIsCheatsheetOpen} />
+      <FolderPickerDialog open={isFolderOpen} onOpenChange={setIsFolderOpen} title="Move to folder" value={folderId} onPick={onMoveToFolder} />
       <EventComposeDialog subjectId={pageId} subjectKind="note" open={isLogOpen} onOpenChange={setIsLogOpen} />
     </>
   );
@@ -266,8 +324,8 @@ function NotePageMenu({
 
 type NoteToolsProps = {
   isReady: boolean;
-  isLocked: boolean;
-  onUnlock: () => void;
+  isReadOnly: boolean;
+  onAllowEditing: () => void;
   getInk: () => InkAtCaret;
   onInk: (kind: InkKind, color: InkColor | null) => void;
   canUndo: boolean;
@@ -285,16 +343,16 @@ type NoteToolsProps = {
  * The tools in the phone's app bar. None takes the focus (`keepFocus`): that
  * would drop the keyboard and the caret the tool is about to work at.
  */
-export function NoteTools({ isReady, isLocked, onUnlock, getInk, onInk, canUndo, canRedo, tagIds, onInsert, onLink, onChecklist, onTagIdsChange, onUndo, onRedo }: NoteToolsProps) {
-  if (isLocked) {
+export function NoteTools({ isReady, isReadOnly, onAllowEditing, getInk, onInk, canUndo, canRedo, tagIds, onInsert, onLink, onChecklist, onTagIdsChange, onUndo, onRedo }: NoteToolsProps) {
+  if (isReadOnly) {
     return (
       <>
         <span className="flex min-w-0 flex-1 items-center gap-2.5 pl-3.5 text-[15px] text-muted-foreground">
-          <Lock className="size-[18px] shrink-0" aria-hidden />
-          Locked
+          <PencilOff className="size-[18px] shrink-0" aria-hidden />
+          Read-only
         </span>
-        <button type="button" onClick={onUnlock} className="h-11 shrink-0 rounded-full px-4 text-[15px] font-semibold text-app outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          Unlock
+        <button type="button" onClick={onAllowEditing} className="h-11 shrink-0 rounded-full px-4 text-[15px] font-semibold text-app outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          Allow editing
         </button>
       </>
     );

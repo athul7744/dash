@@ -70,6 +70,8 @@ export interface VaultScan {
 export interface ScanContext {
   /** Source paths already imported, from `properties.importedFrom`. */
   alreadyImported: ReadonlySet<string>;
+  /** Whether the note made from a file is still here. One locked since keeps its source path encrypted. */
+  isHere?: (path: string) => boolean;
 }
 
 /** `2022_12_28.md`, with underscores, dashes or nothing between. */
@@ -99,7 +101,7 @@ export async function scanVaultFiles(
   // A file picked on its own has no folder, so its name is all there is to know it by.
   const importedNames = new Set([...context.alreadyImported].map((path) => path.split("/").pop() ?? path));
   const wasImported = (path: string) =>
-    context.alreadyImported.has(path) || (path.includes("/") ? context.alreadyImported.has(path.split("/").pop() ?? path) : importedNames.has(path));
+    context.alreadyImported.has(path) || context.isHere?.(path) || (path.includes("/") ? context.alreadyImported.has(path.split("/").pop() ?? path) : importedNames.has(path));
 
   const scanned: ScannedFile[] = [];
   let since = performance.now();

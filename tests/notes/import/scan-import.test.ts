@@ -48,6 +48,12 @@ describe("scanVaultFiles", () => {
     expect(result.files[0].selected).toBe(false);
   });
 
+  it("knows a note that is still here, though it no longer says where it came from", async () => {
+    const result = await scanVaultFiles([vaultFile("pages/Secret.md", "- one"), vaultFile("pages/New.md", "- two")], { alreadyImported: new Set(), isHere: (path) => path === "pages/Secret.md" });
+
+    expect(result.files.map((file) => [file.title, file.status])).toEqual([["New", "ready"], ["Secret", "already"]]);
+  });
+
   it("counts local and remote images so the cost of downloading is visible", async () => {
     const png = vaultFile("assets/photo.png", "binary", "image/png");
     const page = vaultFile(

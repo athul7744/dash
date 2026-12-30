@@ -12,6 +12,7 @@ import { NotesDocument, BlockNode, asBlockContent } from "@/lib/notes/editor/blo
 import { BlockIdPlugin } from "@/lib/notes/editor/block-id-plugin";
 import { assembleDoc, type BlockDocumentRow } from "@/lib/notes/editor/block-document";
 import { BlockDocumentPersister } from "@/lib/notes/editor/block-persister";
+import { db } from "@/lib/powersync/db";
 import { serializeNoteDocument } from "@/lib/notes/notes-content";
 
 // Avoid instantiating the real PowerSync WASQLite db (unavailable in jsdom).
@@ -72,9 +73,24 @@ describe("BlockDocumentPersister.reconcileRemote", () => {
     expect(editor.getText()).not.toContain("world");
     editor.destroy();
   });
+
+  it("takes rows that arrive in an empty note: its stamped first line is no edit", async () => {
+    const { editor, persister } = setup([]);
+    await persister.flush();
+    persister.reconcileRemote(editor, [row("b1", "hello")]);
+    expect(editor.getText()).toContain("hello");
+    editor.destroy();
+  });
 });
 
 describe("BlockDocumentPersister lazy page creation", () => {
+  it("gives a page whose rows are gone no empty line back", async () => {
+    vi.mocked(db.writeTransaction).mockClear();
+    const { persister } = setup([]);
+    await persister.flush();
+    expect(db.writeTransaction).not.toHaveBeenCalled();
+  });
+
   it("does not create the page while the doc is an empty starter", async () => {
     const ensurePage = vi.fn(async () => {});
     // Start from no rows → the editor mounts an empty stamped starter block.

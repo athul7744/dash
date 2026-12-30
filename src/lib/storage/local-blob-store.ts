@@ -80,6 +80,14 @@ async function opfsGet(id: string): Promise<Blob | null> {
   }
 }
 
+async function opfsStoredBefore(time: number): Promise<string[]> {
+  const ids: string[] = [];
+  for await (const handle of (await opfsDir()).values()) {
+    if (handle instanceof FileSystemFileHandle && (await handle.getFile()).lastModified < time) ids.push(handle.name);
+  }
+  return ids;
+}
+
 async function opfsRemove(id: string): Promise<void> {
   try {
     const dir = await opfsDir();
@@ -133,6 +141,11 @@ export async function get(id: string): Promise<Blob | null> {
   if (b === "opfs") return opfsGet(id);
   if (b === "idb") return (await idbTx<Blob | undefined>("readonly", (store) => store.get(id))) ?? null;
   return null;
+}
+
+/** The files stored before `time`. None where the store doesn't know when (IndexedDB). */
+export async function storedBefore(time: number): Promise<string[]> {
+  return (await resolveBackend()) === "opfs" ? opfsStoredBefore(time) : [];
 }
 
 export async function has(id: string): Promise<boolean> {

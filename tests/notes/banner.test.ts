@@ -13,7 +13,7 @@ const { updateNotePageProperties, attachFile, fetchRemoteImage } = vi.hoisted(()
   fetchRemoteImage: vi.fn(),
 }));
 
-vi.mock("@/lib/notes/notes", () => ({ updateNotePageProperties }));
+vi.mock("@/lib/notes/notes", () => ({ updateNotePageProperties, updateNotePageCustomValue: vi.fn() }));
 vi.mock("@/lib/storage/attachments", () => ({ attachFile }));
 vi.mock("@/lib/storage/remote-image", () => ({
   fetchRemoteImage,

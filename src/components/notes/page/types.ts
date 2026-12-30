@@ -43,7 +43,7 @@ export type ResolvedPageProperty = {
 };
 
 /** What a page needs to be listed by name. */
-export type PageLink = { id: string; title: string | null; emoji: string | null };
+export type PageLink = { id: string; title: string | null; emoji: string | null; properties?: string | null };
 
 /** One tag and every page that carries it. */
 export type TagDirectoryEntry = {

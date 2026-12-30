@@ -27,7 +27,7 @@ import { deleteEntityAttachments } from "@/lib/storage/attachments";
 import { extractNoteText, normalizeNoteDocument, serializeNoteDocument } from "@/lib/notes/notes-content";
 
 import { assembleDoc, decomposeDoc, type BlockDocumentRow } from "./block-document";
-import { diffBlocks, type PersistedBlock } from "./block-diff";
+import { diffBlocks, type BlockWrite, type PersistedBlock } from "./block-diff";
 
 /** A pause this long saves the note. */
 const DEBOUNCE_MS = 2_000;
@@ -52,6 +52,11 @@ export interface BlockPersisterConfig {
    * delete-then-reinsert churn that can collide on ps_data ids).
    */
   deleteWhenEmpty?: boolean;
+  /**
+   * Saves the changes somewhere other than `blocks`: a locked note's go into its
+   * encrypted text. `before` is what they were made on.
+   */
+  save?: (writes: BlockWrite[], before: ReadonlyMap<string, PersistedBlock>) => Promise<void>;
 }
 
 /** A document that is a single block with no text — the untouched starter. */
@@ -60,6 +65,8 @@ function isEmptyDoc(decomposed: { content: string }[]): boolean {
   if (decomposed.length > 1) return false;
   return extractNoteText(decomposed[0].content) === "";
 }
+
+const EMPTY_LINE = serializeNoteDocument({ type: "doc", content: [{ type: "paragraph" }] });
 
 /** Live persisters, so what they hold can be saved when the app goes away. */
 const activePersisters = new Set<BlockDocumentPersister>();
@@ -77,6 +84,22 @@ export function flushAllBlockDocumentPersisters(): Promise<void> {
   return Promise.all([...activePersisters].map((persister) => persister.flush())).then(() => undefined);
 }
 
+/**
+ * Saves a note's open editor and then keeps it from writing again, while the note's
+ * text is moved elsewhere: a late save would put plain words back. Call the result
+ * to let it write again, if the move fails.
+ */
+export async function stopSavingBlocks(pageId: string): Promise<() => void> {
+  const persisters = [...activePersisters].filter((persister) => persister.pageId === pageId);
+  // Again while there is more: something can be typed during the save itself.
+  for (let tries = 0; tries < 5; tries++) {
+    await Promise.all(persisters.map((persister) => persister.flush()));
+    if (!persisters.some((persister) => persister.hasUnsavedEdits())) break;
+  }
+  for (const persister of persisters) persister.setStopped(true);
+  return () => persisters.forEach((persister) => persister.setStopped(false));
+}
+
 export class BlockDocumentPersister {
   readonly pageId: string;
   private getDoc: () => JSONContent;
@@ -84,6 +107,8 @@ export class BlockDocumentPersister {
   private onPersisted?: () => Promise<void> | void;
   private ensurePage?: () => Promise<void>;
   private deleteWhenEmpty: boolean;
+  private save?: BlockPersisterConfig["save"];
+  private stopped = false;
   private pageEnsured = false;
 
   /** Last state we believe is in the DB. Source of truth for the diff. */
@@ -109,6 +134,7 @@ export class BlockDocumentPersister {
     this.onPersisted = config.onPersisted;
     this.ensurePage = config.ensurePage;
     this.deleteWhenEmpty = config.deleteWhenEmpty ?? false;
+    this.save = config.save;
     activePersisters.add(this);
   }
 
@@ -191,11 +217,17 @@ export class BlockDocumentPersister {
    * is a write to come but not an edit.
    */
   hasUnsavedEdits(): boolean {
-    if (!this.hydrated) return false;
+    if (!this.hydrated || this.stopped) return false;
     const dirty = this.dirtyBlockIds();
     if (dirty.size === 0) return false;
     if ([...dirty].some((id) => this.snapshot.has(id))) return true;
     return !isEmptyDoc(decomposeDoc(this.getDoc()).filter((block) => dirty.has(block.blockId)));
+  }
+
+  setStopped(stopped: boolean) {
+    this.stopped = stopped;
+    // What was typed meanwhile was not saved, and nothing else would.
+    if (!stopped && activePersisters.has(this) && this.hasUnsavedEdits()) this.markChanged();
   }
 
   /** Schedule a debounced flush (call on every editor update). */
@@ -240,7 +272,7 @@ export class BlockDocumentPersister {
   private async runPersist(): Promise<void> {
     // Never write from an un-baselined persister — its empty snapshot would diff
     // every existing block to an INSERT and collide (UNIQUE blocks.id).
-    if (!this.hydrated) return;
+    if (!this.hydrated || this.stopped) return;
 
     // Ignore any block that still lacks a stable id (a transient empty starter
     // block before its real rows arrive) — never write "" as a uuid.
@@ -266,6 +298,14 @@ export class BlockDocumentPersister {
     // write. Once the page exists, subsequent empties (e.g. deleting all text)
     // still persist normally.
     if (this.ensurePage && !this.pageEnsured && isEmptyDoc(decomposed)) return;
+    // A page whose rows are gone (locked, or deleted elsewhere) gets no empty line back.
+    if (this.snapshot.size === 0 && decomposed.every((block) => block.content === EMPTY_LINE)) return;
+
+    if (this.save) {
+      await this.save(writes, this.snapshot);
+      this.snapshot = next;
+      return;
+    }
 
     // Materialize the page before its first block write (lazy creation).
     if (!this.pageEnsured && this.ensurePage) {
@@ -308,7 +348,10 @@ export class BlockDocumentPersister {
    * doc from the rows without adding to the undo history.
    */
   reconcileRemote(editor: Editor, rows: BlockDocumentRow[]) {
-    if (this.hasPendingWrites()) return;
+    // An empty note's stamped first line is never saved, and is no work to keep:
+    // deferring to it would leave the note empty when its rows arrive.
+    const isUntouched = this.timer === null && this.snapshot.size === 0 && isEmptyDoc(decomposeDoc(this.getDoc()));
+    if (this.hasPendingWrites() && !isUntouched) return;
 
     const { state, view } = editor;
     // Normalize the incoming rows THROUGH the schema so the comparison is

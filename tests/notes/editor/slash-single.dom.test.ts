@@ -83,6 +83,23 @@ describe("slash-single", () => {
     editor.destroy();
   });
 
+  it("leaves the note alone when its text moved while a picker was open", () => {
+    const editor = makeEditor([twoBlocks[1], { ...twoBlocks[0], sort_rank: RANK_1 + "1" }]);
+    editor.commands.setTextSelection(editor.state.doc.content.size - 2);
+    editor.commands.insertContent("/task");
+    const ctx = getSlashContext(editor)!;
+    const command = embedTaskCommand(slashCommands.find((c) => c.id === "task")!, { id: "t1", title: "Buy rope" });
+    // As a change from another device does: the line above grows.
+    editor.view.dispatch(editor.state.tr.insertText("so ", 2));
+    const before = editor.getJSON();
+    expect(applySlashCommand(editor, command, ctx)).toBe(false);
+    expect(editor.getJSON()).toEqual(before);
+    expect(applySlashCommand(editor, command, getSlashContext(editor)!)).toBe(true);
+    expect(editor.state.doc.children.map((block) => block.firstChild!.type.name)).toEqual(["paragraph", "taskEmbed", "paragraph"]);
+    editor.destroy();
+    expect(applySlashCommand(editor, command, ctx)).toBe(false);
+  });
+
   it("converts the current block to a heading without touching siblings", () => {
     const editor = makeEditor(twoBlocks);
     cursorInFirstBlock(editor);

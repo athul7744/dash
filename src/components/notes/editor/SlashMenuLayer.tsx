@@ -161,7 +161,7 @@ export function SlashMenuLayer({
             editor.commands.focus();
             return;
           }
-          applySlashCommand(editor, command, ctx);
+          if (!applySlashCommand(editor, command, ctx)) return;
           await insertImageFiles(editor.view, files, { onError: (message) => toast({ kind: "failed", message }) });
         });
         return;
@@ -189,20 +189,20 @@ export function SlashMenuLayer({
         toast({ kind: "failed", message: "That doesn't look like a web address." });
         return;
       }
-      applySlashCommand(editor, linkPrompt.command, linkPrompt.ctx);
-      pasteUrlAsLink(editor.view, url);
+      if (applySlashCommand(editor, linkPrompt.command, linkPrompt.ctx)) pasteUrlAsLink(editor.view, url);
       setLinkPrompt(null);
       return;
     }
     setFetchingLink(true);
     try {
       // Clear the slash text first, so the card lands where it was typed.
-      applySlashCommand(editor, linkPrompt.command, linkPrompt.ctx);
-      await insertLinkEmbed(editor.view, url, { onError: (message) => toast({ kind: "failed", message }) });
+      if (applySlashCommand(editor, linkPrompt.command, linkPrompt.ctx)) {
+        await insertLinkEmbed(editor.view, url, { onError: (message) => toast({ kind: "failed", message }) });
+      }
     } finally {
       setFetchingLink(false);
       setLinkPrompt(null);
-      editor.commands.focus();
+      if (!editor.isDestroyed) editor.commands.focus();
     }
   }, [editor, linkPrompt, linkUrl, fetchingLink, toast]);
 
@@ -211,7 +211,10 @@ export function SlashMenuLayer({
     setFetchingLink(true);
     try {
       const id = "id" in task ? task.id : await createTask({ title: task.title });
-      applySlashCommand(editor, embedTaskCommand(linkPrompt.command, { id, title: task.title }), linkPrompt.ctx);
+      // The note may have closed or changed while the task was made. The task is in Tasks either way.
+      if (!applySlashCommand(editor, embedTaskCommand(linkPrompt.command, { id, title: task.title }), linkPrompt.ctx) && !editor.isDestroyed) {
+        toast({ kind: "failed", message: "The task is in Tasks, but couldn't be put in this note." });
+      }
       setLinkPrompt(null);
     } catch (error) {
       logger.error("Failed to add a task to a note", error);

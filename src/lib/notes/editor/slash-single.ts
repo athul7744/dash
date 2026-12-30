@@ -54,10 +54,18 @@ export function getSlashContext(editor: Editor): SlashContext | null {
   };
 }
 
-/** Swap the slash text described by `ctx` for what `command` makes. */
-export function applySlashCommand(editor: Editor, command: SlashCommand, ctx: SlashContext): void {
+/**
+ * Swap the slash text described by `ctx` for what `command` makes. False, with nothing
+ * changed, when that text is no longer there: a picker or a fetch can outlast the note,
+ * or a change from another device can arrive under it.
+ */
+export function applySlashCommand(editor: Editor, command: SlashCommand, ctx: SlashContext): boolean {
   const { schema, view } = editor;
   const { linePos, blockPos } = ctx;
+  const { doc } = editor.state;
+  if (editor.isDestroyed || ctx.to > doc.content.size) return false;
+  const $from = doc.resolve(ctx.from);
+  if ($from.depth < 2 || $from.before() !== linePos || $from.parent.textBetween($from.parentOffset, $from.parentOffset + ctx.to - ctx.from, "", "\0") !== `/${ctx.query}`) return false;
   const tr = editor.state.tr.delete(ctx.from, ctx.to);
   const line = tr.doc.nodeAt(linePos)!;
   const node = schema.nodeFromJSON(command.createContent().content![0]);
@@ -105,4 +113,5 @@ export function applySlashCommand(editor: Editor, command: SlashCommand, ctx: Sl
 
   view.dispatch(tr.scrollIntoView());
   view.focus();
+  return true;
 }

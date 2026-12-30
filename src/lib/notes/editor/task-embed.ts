@@ -21,22 +21,26 @@ export interface TaskEmbedAttrs {
   label: string;
 }
 
+/** At any depth: a card can be pasted into a quote or a table cell. */
 export function stowTaskEmbeds(nodes: JSONContent[]): JSONContent[] {
-  return nodes.map((node) =>
-    node.type === TASK_EMBED_NODE_TYPE
-      ? {
-          type: "paragraph",
-          attrs: { embed: EMBED },
-          content: [{ type: ENTITY_REF_NODE_TYPE, attrs: { kind: "task", id: node.attrs?.taskId, label: node.attrs?.label } }],
-        }
-      : node,
-  );
+  return nodes.map((node) => {
+    if (node.type === TASK_EMBED_NODE_TYPE) {
+      return {
+        type: "paragraph",
+        attrs: { embed: EMBED },
+        content: [{ type: ENTITY_REF_NODE_TYPE, attrs: { kind: "task", id: node.attrs?.taskId, label: node.attrs?.label } }],
+      };
+    }
+    return node.content ? { ...node, content: stowTaskEmbeds(node.content) } : node;
+  });
 }
 
 export function pourTaskEmbeds(nodes: JSONContent[]): JSONContent[] {
   return nodes.map((node) => {
     const link = node.type === "paragraph" && node.attrs?.embed === EMBED && node.content?.length === 1 ? node.content[0] : null;
-    if (link?.type !== ENTITY_REF_NODE_TYPE || link.attrs?.kind !== "task" || !link.attrs.id) return node;
-    return { type: TASK_EMBED_NODE_TYPE, attrs: { taskId: link.attrs.id, label: link.attrs.label ?? "" } };
+    if (link?.type === ENTITY_REF_NODE_TYPE && link.attrs?.kind === "task" && link.attrs.id) {
+      return { type: TASK_EMBED_NODE_TYPE, attrs: { taskId: link.attrs.id, label: link.attrs.label ?? "" } };
+    }
+    return node.content ? { ...node, content: pourTaskEmbeds(node.content) } : node;
   });
 }

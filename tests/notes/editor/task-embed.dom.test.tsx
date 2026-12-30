@@ -13,6 +13,7 @@ vi.mock("@/components/tasks/TaskCard", () => ({ TaskCard: (props: object) => (mo
 
 import { TaskEmbedCard } from "@/components/notes/editor/TaskEmbedNode";
 import { TaskPrompt } from "@/components/notes/editor/TaskPrompt";
+import { pourTaskEmbeds, stowTaskEmbeds } from "@/lib/notes/editor/task-embed";
 
 const task = (over: object = {}) => ({ id: "t1", title: "Buy rope", state: "pending", parent_id: null, due_date: null, ...over });
 
@@ -38,6 +39,19 @@ describe("the task's card", () => {
     expect(view.container.textContent).toBe("Buy ropeDeleted");
     expect(screen.queryByRole("button")).toBeNull();
     expect(mocks.card).not.toHaveBeenCalled();
+  });
+});
+
+describe("a task's card in a row", () => {
+  const card = { type: "taskEmbed", attrs: { taskId: "t1", label: "Buy rope" } };
+  const asLink = { type: "paragraph", attrs: { embed: "task" }, content: [{ type: "entityRef", attrs: { kind: "task", id: "t1", label: "Buy rope" } }] };
+
+  it("is a line with a link, also inside a quote or a table, and comes back a card", () => {
+    const quote = (inner: object) => [{ type: "blockquote", content: [{ type: "paragraph" }, inner] }];
+    expect(stowTaskEmbeds([card])).toEqual([asLink]);
+    expect(stowTaskEmbeds(quote(card))).toEqual(quote(asLink));
+    expect(JSON.stringify(stowTaskEmbeds(quote(card)))).not.toContain("taskEmbed");
+    expect(pourTaskEmbeds(quote(asLink))).toEqual(quote(card));
   });
 });
 

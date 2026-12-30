@@ -14,13 +14,13 @@ function controls(focused = false) {
     onSearchChange: vi.fn(),
     focused,
     onCollapse: vi.fn(),
-    tags: [{ id: "t1", name: "walks", color: "green", cssColor: "green", count: 3 }],
-    hiddenTagIds: new Set(["t1"]),
-    onToggleTag: vi.fn(),
-    hideClusters: false,
-    onToggleClusters: vi.fn(),
-    showEntities: true,
-    onToggleEntities: vi.fn(),
+    onSearchEnter: vi.fn(),
+    apps: [{ id: "note", name: "Notes", count: 4 }, { id: "task", name: "Tasks", count: 2 }],
+    tags: [{ id: "t1", name: "walks", color: "green", count: 3 }, { id: "no-tag", name: "No tag", color: "grey", count: 1 }],
+    hidden: new Set(["t1"]),
+    onToggle: vi.fn(),
+    showLoose: true,
+    onToggleLoose: vi.fn(),
     depth: 1,
     onDepthChange: vi.fn(),
   };
@@ -31,7 +31,7 @@ function controls(focused = false) {
 describe("GraphControls", () => {
   it("leads back out of an open cluster", () => {
     const props = controls(true);
-    expect(screen.getByRole("searchbox", { name: "Search this cluster" })).toBeTruthy();
+    expect(screen.getByRole("searchbox", { name: "Find one of these" })).toBeTruthy();
     expect(screen.queryByRole("switch")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Back to graph" }));
     expect(props.onCollapse).toHaveBeenCalledOnce();
@@ -39,19 +39,21 @@ describe("GraphControls", () => {
 
   it("searches, and sets each option from the phone's sheet", async () => {
     const props = controls();
-    fireEvent.change(screen.getByRole("searchbox", { name: "Find a node" }), { target: { value: "coast" } });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Find an item" }), { target: { value: "coast" } });
     expect(props.onSearchChange).toHaveBeenCalledWith("coast");
-    fireEvent.click(screen.getByRole("button", { name: "Graph options" }));
+    fireEvent.keyDown(screen.getByRole("searchbox"), { key: "Enter" });
+    expect(props.onSearchEnter).toHaveBeenCalledOnce();
+    // It says so when something is left out.
+    fireEvent.click(screen.getByRole("button", { name: "Graph options, some items are hidden" }));
     const sheet = within(await screen.findByRole("dialog"));
-    fireEvent.click(sheet.getByRole("switch", { name: "Hide clusters" }));
-    fireEvent.click(sheet.getByRole("switch", { name: /other apps/i }));
-    fireEvent.click(within(sheet.getByRole("group", { name: "Neighbour depth" })).getByRole("button", { name: "3" }));
+    fireEvent.click(sheet.getByRole("switch", { name: "Items with no links" }));
+    fireEvent.click(within(sheet.getByRole("group", { name: "Links away" })).getByRole("button", { name: "3" }));
     const tag = sheet.getByRole("button", { name: /walks/ });
     expect(tag.getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(tag);
-    expect(props.onToggleClusters).toHaveBeenCalledOnce();
-    expect(props.onToggleEntities).toHaveBeenCalledOnce();
+    fireEvent.click(sheet.getByRole("button", { name: /Tasks/ }));
+    expect(props.onToggleLoose).toHaveBeenCalledOnce();
     expect(props.onDepthChange).toHaveBeenCalledWith(3);
-    expect(props.onToggleTag).toHaveBeenCalledWith("t1");
+    expect(props.onToggle.mock.calls).toEqual([["t1"], ["task"]]);
   });
 });

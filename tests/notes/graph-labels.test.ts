@@ -2,7 +2,7 @@
 
 import { forceLink, forceManyBody, forceSimulation, forceX, forceY } from "d3-force";
 
-import { forceLabels, labelWidth, type SimNode } from "@/components/notes/graph/useForceSimulation";
+import { forceLabels, labelWidth, type SimNode } from "@/components/notes/graph/useGraphLayout";
 
 it("keeps the names on a note's small graph clear of each other", () => {
   const titles = ["Harbour plan", "Feature check 9067", "Buy rope", "A very long title that is cut short", "Tide times"];

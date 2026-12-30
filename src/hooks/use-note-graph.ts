@@ -119,18 +119,22 @@ export function useNoteGraph(): NoteGraphData {
   const { pages, isLoading: isLoadingPages } = useAllNotePages();
   const { data: edgeRows = [], isLoading: isLoadingEdges } = useCachedQuery<EdgeResolveRow>(EDGE_RESOLVE_QUERY);
   const { tags: allTags, isLoading: isLoadingTags } = useAllTags();
-  const { data: rootTasks = [] } = useCachedQuery<Pick<Task, "id" | "title">>(
+  const { data: rootTasks = [], isLoading: isLoadingTasks } = useCachedQuery<Pick<Task, "id" | "title">>(
     "SELECT id, title FROM tasks WHERE parent_id IS NULL AND state != 'trashed'",
   );
-  const { bookmarks } = useBookmarks();
-  const { quotes } = useQuotes();
-  const { events } = useEvents();
+  const { bookmarks, isLoading: isLoadingBookmarks } = useBookmarks();
+  const { quotes, isLoading: isLoadingQuotes } = useQuotes();
+  const { events, isLoading: isLoadingEvents } = useEvents();
   // Days that exist at all; only the linked ones become nodes below, or a year
   // of journal pages would bury the graph.
-  const { data: journalPages = [] } = useCachedQuery<{ id: string; title: string | null }>(
+  const { data: journalPages = [], isLoading: isLoadingDays } = useCachedQuery<{ id: string; title: string | null }>(
     "SELECT id, title FROM pages WHERE json_extract(properties, '$.kind') = 'journal' AND deleted_at IS NULL",
   );
   const pageTags = useEntityTags(useMemo(() => pages.map((p) => p.id), [pages]));
+
+  // All of it, or the graph is laid out once per app as each one arrives.
+  const isLoading =
+    isLoadingPages || isLoadingEdges || isLoadingTags || isLoadingTasks || isLoadingBookmarks || isLoadingQuotes || isLoadingEvents || isLoadingDays;
 
   return useMemo(() => {
     const tagsById = new Map(allTags.map((tag) => [tag.id, tag]));
@@ -230,7 +234,7 @@ export function useNoteGraph(): NoteGraphData {
       clusters,
       tags,
       noteClusterTags,
-      isLoading: isLoadingPages || isLoadingEdges || isLoadingTags,
+      isLoading,
     };
-  }, [pages, pageTags, edgeRows, allTags, rootTasks, bookmarks, quotes, events, journalPages, isLoadingPages, isLoadingEdges, isLoadingTags]);
+  }, [pages, pageTags, edgeRows, allTags, rootTasks, bookmarks, quotes, events, journalPages, isLoading]);
 }

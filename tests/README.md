@@ -143,7 +143,13 @@ This folder holds the project's Vitest suites and lightweight test helpers.
   Covers a swipe from the screen's edge being answered on the page, but not on a graph or inside a sheet.
 
 - `tests/notes/page/graph-canvas.dom.test.tsx`
-  Covers a touch on a small graph that turns into a page scroll: the graph lets go of the node and stops moving the view.
+  Covers the graph under a finger and a mouse: a tap near a node, what lights up, pan, pinch, drag, opening a cluster, going to a found item, coming back to the same view, and a small graph letting go when the page scrolls.
+
+- `tests/notes/page/graph-view.dom.test.tsx`
+  Covers the graph screen: the card and its Open, finding items in clusters too, hiding an app, and the empty texts.
+
+- `tests/notes/graph-picture.test.ts`
+  Covers fitting the graph to the screen, which names are drawn, and the order of finds.
 
 - `tests/notes/page/notes-navigation.dom.test.tsx`
   Covers `useNotesNavigation`: the trail growing page by page, stepping back along it, following the browser's back button, and lasting through a reload but not into another visit.

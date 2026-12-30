@@ -13,7 +13,7 @@ import { NotesGraphCanvas } from "./NotesGraphCanvas";
 
 /**
  * The part of the graph around the open note, at the note's foot. The full graph
- * engine, given only what lies within `depth` links. Pressing a node opens it.
+ * canvas, given only what lies within `depth` links. Pressing a node opens it.
  * A note linked to nothing has no graph, so nothing shows.
  */
 export function LocalGraphPanel({ pageId, onNavigateToPage }: { pageId: string; onNavigateToPage: (id: string) => void }) {

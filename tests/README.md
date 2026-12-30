@@ -22,7 +22,7 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 - `tests/tags/` — tag membership, tag edits, the tag pages, and the tag picker. `sqlite.helpers.ts` opens an in-memory SQLite with the tables of `AppSchema` (Node's own `node:sqlite`), so any suite whose point is its SQL can run that SQL for real.
 - `tests/setup/` — the jsdom setup and the guard that stops `bun test`.
 - `tests/shared/` — reusable fixtures, builders, and assertions shared across app groups (incl. the universal-capture classifier).
-- `tests/shared/item-colors.test.ts` — checks that tags, activities, and moods offer the same 23 colors, with complete badge, swatch, grid-cell, and chart styles, a neutral fallback, and one opaque cell fill per color, under white text, the same in both themes. `itemFill` gives an SVG shape that same fill.
+- `tests/shared/item-colors.test.ts` — checks that tags, activities, and moods offer the same 23 colors, with complete badge, swatch, grid-cell, and chart styles, a neutral fallback, and one opaque cell fill per color that its text can be read on, the same as its swatch and in both themes.
 - `tests/powersync/` — the upload connector's pure helpers (`upload-helpers.test.ts`): collapsing a CRUD batch to one net op per row, recognising a foreign-key violation, and the table order a batch must be uploaded in — a parent table before anything referencing it, and the reverse for deletes. An unlisted table sorts last, so every table that others reference has to be listed. Also the fatal-versus-retryable split (`isFatalResponseCode`) and `UploadError` keeping the server's SQLSTATE through a rethrow — without it a permanently rejected row retries forever and the queue never drains. `upload-data.test.ts` drives the connector itself against a fake Supabase client and CRUD batch, covering the wiring the pure helpers cannot: collapse-before-group, parent→child upserts and child→parent deletes, JSON columns leaving as JSONB, orphan recovery after a bulk foreign-key failure, setting aside only the refused row, a subtask retried after its parent, nothing sent while signed out, and a retryable error keeping the batch. `rejected-uploads.test.ts` puts a refused change back on a real SQLite: a row the download removed, an edit, a delete, and one discarded.
 
 ## Current Notes Suites
@@ -43,7 +43,16 @@ This folder holds the project's Vitest suites and lightweight test helpers.
   Covers note page metadata helpers for stored tag id parsing and shared tag resolution from the shared tags table.
 
 - `tests/notes/block-context-menu-options.test.ts`
-  Covers context menu action generation for block types, including default actions and fallback behavior.
+  The block menu's four moves keep their places, and the ones that can't be made are greyed.
+
+- `tests/shell/focus-rings.dom.test.tsx`
+  Focus rings show for the Tab key alone.
+
+- `tests/notes/query-block-cells.dom.test.tsx`
+  A query table's cells: an empty one pressed and left saves nothing, typing is saved when the table goes away, and text that is no date shows as it is.
+
+- `tests/notes/block-menu.dom.test.tsx`
+  The block menu names its actions and turns a line into another kind; a query's filter holds several options and can be removed.
 
 - `tests/notes/note-page-shell.dom.test.tsx`
   Runs jsdom-backed integration coverage for the (store-free) NotePageShell: with mocked data hooks it mounts the editor with the outline beside it and the foot under it, counts each thing that links here once, holds the foot back until the text is there, waits for the files a banner comes from, shows the skeleton only while loading, says when the page isn't on this device, and runs the phone's tools at the note's end until the caret has been in the text.
@@ -62,6 +71,9 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 
 - `tests/notes/properties.test.ts`
   Covers property definition config parsing (parseJsonColumns) and custom property value extraction (parseCustomPropertyValues) including malformed JSON and empty inputs.
+
+- `tests/notes/query-block-sql.test.ts`
+  What each filter and sort of a query finds, run on a real SQLite: numbers, days, lists, `%` and `_`, the trash, and older notes.
 
 - `tests/notes/query-block-content.test.ts`
   Covers the query-block content codec: encoding a config into a `queryBlock` note document, round-tripping, decoding JSON strings and legacy raw-config forms, and default values.
@@ -90,11 +102,25 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 - `tests/notes/page/note-outline.dom.test.tsx`
   Covers which heading the margin's outline marks as you scroll, over the elements the real editor draws.
 
+- `tests/notes/mentions.test.ts`, `link-mention.test.ts`
+  Cover finding a note's title in plain text, turning it into a link without disturbing the words or colors around it, and undoing that only if the block hasn't changed.
+
+- `tests/notes/graph-labels.test.ts`
+  Covers the names on a note's small graph staying clear of each other.
+
+- `tests/notes/word-count.test.ts`
+  Covers counting words across styles, chips, lines, cells and languages without spaces, and the reading time.
+
+- `tests/notes/page/note-section-bar.dom.test.tsx`
+  Covers the heading pinned over the text: which one, when the next pushes it out, and that it goes past the end of the note.
+
 - `tests/notes/page/note-foot.dom.test.tsx`
   Covers what stands under a note: notes that link here with the words around the link, items from other apps, a long list folded, the graph read only when close to view, files added, opened and deleted (the banner goes with its file; an image in the text is left to the text), and the log.
 
 - `tests/notes/page/notes-list.dom.test.tsx`
   Covers the list of notes: the tag strip with true counts, narrowing to a tag and letting go, and the layout switch being remembered and sitting on the first group's heading. Neither group is drawn until both are read, and then without an entrance of its own.
+- `tests/notes/page/note-page-properties.dom.test.tsx`
+  Covers the properties on a note: how each kind reads, typing in place, an emptied number, removing with Undo, adding from the Properties dialog, and a locked note.
 - `tests/notes/manage-properties.dom.test.tsx`
   Covers the Properties sheet: how many notes have each one (the real SQL), adding, a name that is taken, renaming, options, and what the delete question says.
 
@@ -152,6 +178,8 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 - `block-id-plugin.test.ts` — stable block-id assignment + duplicate-id dedup on split/paste.
 - `block-diff.test.ts` — churn-minimal rank/write diff (net-zero when nothing changed).
 - `block-persister.test.ts` / `block-persister.dom.test.ts` — hydrate/flush/decompose + remote reconcile.
+- `ink.dom.test.ts` — colored words, highlights and callouts: to a row and back unchanged, read by a schema that knows neither, made and changed from the menus, in and out as Markdown, and every color readable in both themes.
+- `block-style-menu.dom.test.tsx` — the Style entry: shows what the block has, a color and a callout replace each other, None clears either, and a to-do gets the colors only.
 - `block-commands.dom.test.ts` — native Enter/Backspace/Delete/Tab/indent/outdent/move across every block type (paragraph, heading, task, quote, code, divider, multi-item), incl. undo, typing under a selected block, and chips never being selectable.
 - `block-normalize.dom.test.ts` — the one-content-node-per-block invariant (splits accidental "frankenblocks").
 - `slash-single.dom.test.ts` — slash detection (a line's start or after a space, never in a path or code) + apply: conversions that keep the line's words, dates inside it, and tables and dividers below it.
@@ -159,6 +187,8 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 - `markdown-block-shortcuts.dom.test.ts` — the divider (`---`), image (`![]()`), and block-color (`!blue`/`!none`) input rules, driven through a live editor.
 - `paste.dom.test.ts` — external multi-paragraph paste becomes well-formed blocks; copied blocks get fresh ids.
 - `note-tools.dom.test.ts` — the phone's tools: add block, link, and checklist each put the document in the state their menu watches for, at the caret or at the note's end when there never was one, and leave code alone.
+- `note-view.dom.test.ts` — what the note page adds: the kind each block is spaced by, folding (what a heading and a parent hide, nothing saved, opening for the caret), find (case, accents, styled words, chips, going round), the lock refusing edits but not another device's, and how a task in a note is stored.
+- `task-embed.dom.test.tsx` — a task shown in a note: its card gets the subtasks and tags, one that is gone, and choosing or making the task.
 - `markdown-paste.test.ts` — `markdownToBlockNodes` maps every markdown construct (headings, paragraphs, bullet/ordered/task lists incl. nesting, blockquotes, fenced code, thematic breaks, GFM tables, inline marks, hard breaks) to the right block/`taskLine` shape; `looksLikeMarkdown` + `clipboardMarkdown` detection/routing (prose left alone, structured HTML deferred to native paste); `isBareUrl` single-URL detection.
 - `markdown-paste.dom.test.ts` — parsed markdown inserts into a live editor as schema-valid nodes with zero frankenblocks, one content node per block, and freshly-stamped ids; the single inline-formatted paragraph merges into the current line; `pasteUrlAsLink` links a pasted bare URL (inserts linked text, normalizes bare domains, wraps a selection, and leaves no stored mark).
 - `image-insert.dom.test.ts` — inserting image files: the block id is minted before the file is stored and the inserted block carries both ids, the blocks rows are flushed straight away so deletes can cascade, one block lands per file in order, and a rejected or failed file leaves no node behind (reported through `onError` instead). A failed insert discards the files it had already stored — nothing else reclaims a file with no block. Also which clipboard/drag payloads count as images: a text-bearing paste keeps text handling.
@@ -218,7 +248,7 @@ This folder holds the project's Vitest suites and lightweight test helpers.
   Covers `?new=1` opening a new item once for each arrival, also when the page stays open, and leaving the address.
 
 - `tests/shared/quick-capture.dom.test.tsx`
-  Covers one-step capture: the type is guessed until you pick one, words can't be saved as a link, Ctrl+Enter saves, "Add details" carries the text and type over, changing the type there moves the words to its main field, a failed save says so, and opening the saved item closes the sheet.
+  Covers one-step capture: the type is guessed until you pick one, words can't be saved as a link, Ctrl+Enter saves, "Add details" carries the text and type over, changing the type there moves the words to its main field, a failed save says so, opening the saved item closes the sheet, and text left when the app ended is there again.
 
 - `tests/shared/share.test.ts`
   Covers incoming share payload parsing, safe next-path sanitization, and task title generation.
@@ -248,7 +278,7 @@ This folder holds the project's Vitest suites and lightweight test helpers.
   Pins which fields each target keeps (`buildCaptureInput`). The triage backs every target with one field set, so this is where a value the user filled gets silently dropped — the one url has to reach a bookmark as its address, a task as its link, a quote as its source, and a note as a line of its text.
 
 - `tests/shared/flush-on-hide.dom.test.tsx`
-  Covers unsaved work when the app goes away: saved when it is put in the background, and saved with the browser asking first when a tab closes, for fields and note text alike.
+  Covers unsaved work when the app goes away: saved when it is put in the background, and saved with the browser asking first when a tab closes, for fields and note text alike. A phone also commits the title being typed; a desktop keeps its caret.
 
 - `tests/shared/capture-tags.dom.test.tsx`
   Covers a picked tag in the capture form showing as plain text, since following it would lose the capture.
@@ -305,6 +335,9 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 
 - `tests/search/match-query.test.ts`
   Covers the pure query layer (`src/lib/search/match-query.ts`): `toMatchQuery` prefixing + operator stripping, `escapeLike`, the highlight marker helpers (`toHighlightSegments`/`stripHighlight`/`markLike`), `parseSearchQuery` (`kind:` filters incl. aliases, `"exact phrases"`, unknown-kind passthrough), `buildMatch` (phrase adjacency + term prefixing), and the fuzzy matcher (`levenshtein`, `fuzzyThreshold`, `fuzzyMatchTitle` with prefix-as-exact and threshold rejection).
+
+- `tests/search/reconcile.test.ts`
+  A row changed while the index catches up is indexed the next time.
 
 - `tests/search/tag-rename.test.ts`
   Covers a tag rename reaching the index: the items that carry the tag are read again, and no others.
@@ -418,7 +451,7 @@ This folder holds the project's Vitest suites and lightweight test helpers.
   Covers the tracker's week journal: only days that have happened, each date a link to its day, the dot that marks a written one, and its editors built one at a time, before it is in view.
 
 - `tests/motion/flourish.dom.test.ts`
-  Covers the small movements that answer an action: a burst centred on what was pressed and cleared after, one for a star lit but not for one put out, and none under reduced motion.
+  Covers the small movements that answer an action: a mark drawn around what was pressed, following it and cleared after, a different one for a tick, a star, a mood and an event, none for what is taken back, and none under reduced motion.
 
 - `tests/motion/screen-transition.dom.test.tsx`
   Covers which screens fade and which come in from the right.
@@ -452,6 +485,9 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 
 - `tests/shell/app-bar.dom.test.tsx`
   Covers the app links (only the current one named), the phone's bar swapping them for a screen's tools while keeping the way home, what hides for the keyboard, and the More menu's places and, at both sizes, Settings.
+
+- `tests/shell/app-links.dom.test.tsx`
+  Covers the app links: Dash is drawn like the other apps, an icon that gains its name once open.
 
 - `tests/shell/sheet.dom.test.tsx`
   Covers a dialog as a bottom sheet: the handle closes it on a tap or a long drag, and a popup that anchors itself has none.

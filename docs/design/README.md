@@ -44,11 +44,17 @@ A screen with no desktop board follows the phone-to-desktop table in [Parts](scr
 ## Where the app differs
 
 - **Dash on a desktop** is one page that scrolls, like the phone. Its cards are plain, and none shows until you scroll. The board has two panes and filled cards.
+- **Dash in the app bar** is its icon, like the other apps, with its name beside it when open. The boards show "D."
 - **Dash's ring** leaves empty hours plain grey. Hatching marks missing data everywhere else.
 - **Bookmarks** can show as cards, a list or tiles.
 - **Journal** entries are yellow wherever they are written.
 - **The desktop search field** becomes an icon when the header is tight.
-- **Accents** are more saturated than the boards. `src/app/globals.css` holds the values in use.
+- **Accents** are more saturated than the screens' boards, and Tasks is blue. [Scheme](screens/Scheme.html) has the values in use, from `src/app/globals.css`.
+- **Hours** in Tracker and Day use the item colors as they are, with a black or white label, the same as the ring. The boards use darker fills with white labels.
+- **Tracker** numbers every hour, swipes between weeks, and has undo and redo.
+- **Notes** can fold, be searched, be locked and hold tasks, callouts and colored text; the heading being read stays at the top. No board shows these; see "In a note" in [Parts](screens/Parts.html).
+- **Focus rings** show only while moving with the Tab key, never after a tap or a click (`FocusRings.tsx`).
+- **A note's properties** are a card of rows under a count, and adding one opens the Properties dialog.
 - **Labels** are sentence case, with no letter spacing and no rule beside them.
 - **Add forms** open on the item's color with its icon behind. No board shows them; see `FormHead` in `src/components/shell/`.
 
@@ -62,4 +68,4 @@ A screen with no desktop board follows the phone-to-desktop table in [Parts](scr
 
 ## Changing or adding a board
 
-Edit the HTML by hand: each file stands alone, with inline styles and no script. For a new board, copy the nearest one, keep its size, use invented data only, and add it to the table above. When the app moves away from a board on purpose, add a line to "Where the app differs" instead of redrawing it.
+When a color changes in `src/app/globals.css` or `src/lib/shared/item-colors.ts`, change it in Scheme too. Edit the HTML by hand: each file stands alone, with inline styles and no script. For a new board, copy the nearest one, keep its size, use invented data only, and add it to the table above. When the app moves away from a board on purpose, add a line to "Where the app differs" instead of redrawing it.

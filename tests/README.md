@@ -46,7 +46,7 @@ This folder holds the project's Vitest suites and lightweight test helpers.
   The block menu's four moves keep their places, and the ones that can't be made are greyed.
 
 - `tests/shell/focus-rings.dom.test.tsx`
-  Focus rings show for the Tab key alone.
+  Focus rings show for the Tab key alone. A press leaves the mark that a phone's keyboard is up, so the add button stays hidden.
 
 - `tests/notes/query-block-cells.dom.test.tsx`
   A query table's cells: an empty one pressed and left saves nothing, typing is saved when the table goes away, and text that is no date shows as it is.

@@ -11,9 +11,9 @@ export function FocusRings() {
   useEffect(() => {
     const root = document.documentElement;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Tab") root.dataset.keyboard = "";
+      if (event.key === "Tab") root.dataset.tabbing = "";
     };
-    const onPointer = () => delete root.dataset.keyboard;
+    const onPointer = () => delete root.dataset.tabbing;
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("pointerdown", onPointer, true);
     return () => {

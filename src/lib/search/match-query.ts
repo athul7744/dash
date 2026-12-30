@@ -18,7 +18,8 @@ export function toMatchQuery(raw: string): string {
 
 // --- Query grammar: kind: filters, "exact phrases", free terms ---
 
-const KIND_ALIASES: Record<string, RefKind> = {
+/** Kind aliases (plurals/synonyms) → canonical kind. */
+export const KIND_ALIASES: Record<string, RefKind> = {
   note: "note", notes: "note",
   task: "task", tasks: "task", todo: "task", todos: "task",
   bookmark: "bookmark", bookmarks: "bookmark", link: "bookmark", links: "bookmark",

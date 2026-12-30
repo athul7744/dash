@@ -84,6 +84,8 @@ export function useEntitySearch(query: string, excludeId?: string | null): Entit
   const { events } = useEvents();
 
   const fallback = useMemo(() => {
+    // The index answers a typed query; this list would be thrown away.
+    if (ready && q) return [];
     const needle = q.toLowerCase();
     const match = (haystack: string) => (needle ? haystack.toLowerCase().includes(needle) : true);
     const take = <T,>(items: T[]) => items.slice(0, PER_KIND);
@@ -130,7 +132,7 @@ export function useEntitySearch(query: string, excludeId?: string | null): Entit
     );
 
     return [...notes, ...tasks, ...bookmarkHits, ...quoteHits, ...eventHits];
-  }, [q, excludeId, pages, allTasks, bookmarks, quotes, events]);
+  }, [ready, q, excludeId, pages, allTasks, bookmarks, quotes, events]);
 
   // --- FTS path (ranked, full-text; only when the index is ready) ---
   const [ftsResults, setFtsResults] = useState<EntitySearchResult[]>([]);

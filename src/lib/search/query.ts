@@ -19,7 +19,6 @@ import {
   HL_START,
   markLike,
   parseSearchQuery,
-  type ParsedQuery,
 } from "./match-query";
 
 export { toMatchQuery } from "./match-query";
@@ -50,11 +49,6 @@ const BM25 = "bm25(search_index, 0.0, 0.0, 10.0, 2.0, 1.0)";
 const MIN_MATCH_LEN = 2;
 // Rows scanned by the fuzzy fallback (only runs when exact/prefix finds nothing).
 const FUZZY_SCAN_LIMIT = 2000;
-
-function inClause(column: string, values: string[]): { sql: string; params: string[] } {
-  if (!values.length) return { sql: "", params: [] };
-  return { sql: ` AND ${column} IN (${values.map(() => "?").join(",")})`, params: values };
-}
 
 function capPerKind(hits: SearchHit[], perKind: number): SearchHit[] {
   const seen = new Map<string, number>();
@@ -98,12 +92,13 @@ export async function searchEntities(query: string, opts: SearchOptions = {}): P
   // Parse `kind:` filters, "exact phrases", and free terms. The parsed kinds
   // intersect any caller-supplied kinds; contradictions → no results.
   const parsed = parseSearchQuery(raw);
-  const kinds = intersectKinds(opts.kinds, parsed.kinds);
-  if (kinds && kinds.length === 0) return [];
+  const asked = opts.kinds ?? [];
+  const kinds = asked.length && parsed.kinds.length ? asked.filter((k) => parsed.kinds.includes(k)) : asked.length ? asked : parsed.kinds;
+  if (asked.length && parsed.kinds.length && kinds.length === 0) return [];
   if (!parsed.phrases.length && !parsed.terms.length) return [];
 
   const limit = opts.limit ?? (opts.perKind ? opts.perKind * 6 : 50);
-  const kindFilter = inClause("kind", kinds ?? []);
+  const kindFilter = { sql: kinds.length ? ` AND kind IN (${kinds.map(() => "?").join(",")})` : "", params: kinds };
   const exclude = opts.excludeId ? { sql: " AND entity_id != ?", params: [opts.excludeId] } : { sql: "", params: [] };
 
   // Only 1-char terms and no phrase → FTS prefix index can't help; scan with LIKE.
@@ -151,37 +146,19 @@ export async function searchEntities(query: string, opts: SearchOptions = {}): P
   // Typo tolerance: if exact/prefix found nothing, fall back to fuzzy title match
   // (phrases stay exact — a quoted query opts out of fuzzy).
   if (hits.length === 0 && !parsed.phrases.length) {
-    hits = await fuzzyFallback(parsed, kindFilter, exclude, limit);
+    // Edit distance on titles, over a bounded scan.
+    const candidates = await db.getAll<{ kind: RefKind; id: string; title: string }>(
+      `SELECT kind, entity_id AS id, title FROM search_index WHERE 1=1${kindFilter.sql}${exclude.sql} LIMIT ?`,
+      [...kindFilter.params, ...exclude.params, FUZZY_SCAN_LIMIT],
+    );
+    const scored: Array<{ hit: SearchHit; distance: number; len: number }> = [];
+    for (const c of candidates) {
+      const m = fuzzyMatchTitle(c.title, parsed.terms);
+      if (m) scored.push({ hit: { kind: c.kind, id: c.id, title: m.marked }, distance: m.distance, len: c.title.length });
+    }
+    scored.sort((a, b) => a.distance - b.distance || a.len - b.len);
+    hits = scored.slice(0, limit).map((s) => s.hit);
   }
 
   return nameDays(opts.perKind ? capPerKind(hits, opts.perKind) : hits);
-}
-
-/** Intersect caller kinds with parsed `kind:` kinds (either may be empty = no restriction). */
-function intersectKinds(a: RefKind[] | undefined, b: RefKind[]): RefKind[] | undefined {
-  if (!a?.length && !b.length) return undefined;
-  if (!a?.length) return b;
-  if (!b.length) return a;
-  return a.filter((k) => b.includes(k));
-}
-
-/** Edit-distance title match over a bounded scan; only runs when FTS is empty. */
-async function fuzzyFallback(
-  parsed: ParsedQuery,
-  kindFilter: { sql: string; params: string[] },
-  exclude: { sql: string; params: string[] },
-  limit: number,
-): Promise<SearchHit[]> {
-  const candidates = await db.getAll<{ kind: RefKind; id: string; title: string }>(
-    `SELECT kind, entity_id AS id, title FROM search_index WHERE 1=1${kindFilter.sql}${exclude.sql} LIMIT ?`,
-    [...kindFilter.params, ...exclude.params, FUZZY_SCAN_LIMIT],
-  );
-
-  const scored: Array<{ hit: SearchHit; distance: number; len: number }> = [];
-  for (const c of candidates) {
-    const m = fuzzyMatchTitle(c.title, parsed.terms);
-    if (m) scored.push({ hit: { kind: c.kind, id: c.id, title: m.marked }, distance: m.distance, len: c.title.length });
-  }
-  scored.sort((a, b) => a.distance - b.distance || a.len - b.len);
-  return scored.slice(0, limit).map((s) => s.hit);
 }

@@ -5,15 +5,7 @@
  * add/edit/delete cases are unit-testable.
  */
 
-/** Kind aliases (plurals/synonyms) → canonical kind. */
-const KIND_ALIASES: Record<string, string> = {
-  note: "note", notes: "note",
-  task: "task", tasks: "task", todo: "task", todos: "task",
-  bookmark: "bookmark", bookmarks: "bookmark", link: "bookmark", links: "bookmark",
-  quote: "quote", quotes: "quote",
-  event: "event", events: "event",
-  day: "day", days: "day", journal: "day", journals: "day",
-};
+import { KIND_ALIASES } from "./match-query";
 
 /** A `kind:`/`type:`/`k:` token being typed at the very end (partial, uncommitted). */
 export const KIND_TOKEN_RE = /(?:^|\s)(?:kind|type|k):(\w*)$/i;

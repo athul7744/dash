@@ -79,13 +79,6 @@ export function findMatches(doc: PMNode, query: string): FindMatch[] {
   return matches.sort((a, b) => a.from - b.from);
 }
 
-function decorate(doc: PMNode, matches: FindMatch[], index: number): DecorationSet {
-  return DecorationSet.create(doc, matches.map(({ from, to, node }, i) => {
-    const attrs = { class: i === index ? "note-find note-find-current" : "note-find" };
-    return node ? Decoration.node(from, to, attrs) : Decoration.inline(from, to, attrs);
-  }));
-}
-
 export const FindInNote = Extension.create({
   name: "noteFind",
 
@@ -111,7 +104,11 @@ export const FindInNote = Extension.create({
                 index = from === undefined ? 0 : Math.max(0, matches.findIndex((match) => match.from >= tr.mapping.map(from)));
               }
             }
-            return { query, matches, index, decorations: decorate(tr.doc, matches, index) };
+            const decorations = matches.map(({ from, to, node }, i) => {
+              const attrs = { class: i === index ? "note-find note-find-current" : "note-find" };
+              return node ? Decoration.node(from, to, attrs) : Decoration.inline(from, to, attrs);
+            });
+            return { query, matches, index, decorations: DecorationSet.create(tr.doc, decorations) };
           },
         },
         props: { decorations: (state) => findKey.getState(state)?.decorations },

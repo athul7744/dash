@@ -17,7 +17,7 @@ const ROWS: { kind: InkKind; label: string }[] = [
 const SWATCH = "grid size-11 place-items-center rounded-xl outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring sm:size-9";
 
 /** Pressing any of it must not take the focus: that would drop the selection it is about to colour. */
-const keepFocus = {
+export const keepFocus = {
   onPointerDown: (event: React.PointerEvent) => event.preventDefault(),
   onMouseDown: (event: React.MouseEvent) => event.preventDefault(),
 };

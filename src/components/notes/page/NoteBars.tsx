@@ -11,7 +11,7 @@ import { TagSelector } from "@/components/tags/TagSelector";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ShareItem } from "@/components/shell/ShareItem";
 import type { InkColor, InkKind } from "@/lib/notes/editor/ink";
-import { TextColorButton, type InkAtCaret } from "./TextColorButton";
+import { keepFocus, TextColorButton, type InkAtCaret } from "./TextColorButton";
 import type { CopyFormat } from "./useNotePageActions";
 import { starred } from "@/lib/shared/flourish";
 import { cn } from "@/lib/shared/utils";
@@ -270,15 +270,10 @@ type NoteToolsProps = {
 };
 
 /**
- * The tools in the phone's app bar. Pressing one must not take the focus: that
+ * The tools in the phone's app bar. None takes the focus (`keepFocus`): that
  * would drop the keyboard and the caret the tool is about to work at.
  */
 export function NoteTools({ isReady, isLocked, onUnlock, getInk, onInk, canUndo, canRedo, tagIds, onInsert, onLink, onChecklist, onTagIdsChange, onUndo, onRedo }: NoteToolsProps) {
-  const keepFocus = {
-    onPointerDown: (event: React.PointerEvent) => event.preventDefault(),
-    onMouseDown: (event: React.MouseEvent) => event.preventDefault(),
-  };
-
   if (isLocked) {
     return (
       <>

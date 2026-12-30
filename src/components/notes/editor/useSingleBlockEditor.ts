@@ -45,16 +45,6 @@ export type SingleBlockEditorHandlers = {
   onPeekPageReference?: (title: string, rect: DOMRect) => void;
 };
 
-function toBlockDocumentRow(block: NoteBlockRow): BlockDocumentRow {
-  return {
-    id: block.id,
-    parent_block_id: block.parent_block_id ?? null,
-    sort_rank: block.sort_rank ?? "",
-    type: block.type ?? "text",
-    content: block.content ?? "{}",
-  };
-}
-
 export function useSingleBlockEditor({
   pageId,
   blocks,
@@ -76,7 +66,17 @@ export function useSingleBlockEditor({
   extensions: Extensions;
 }): Editor | null {
   const { toast } = useToast();
-  const rows = useMemo(() => blocks.map(toBlockDocumentRow), [blocks]);
+  const rows = useMemo(
+    () =>
+      blocks.map((block): BlockDocumentRow => ({
+        id: block.id,
+        parent_block_id: block.parent_block_id ?? null,
+        sort_rank: block.sort_rank ?? "",
+        type: block.type ?? "text",
+        content: block.content ?? "{}",
+      })),
+    [blocks],
+  );
 
   const liveRowsRef = useRef(rows);
   const editorRef = useRef<Editor | null>(null);

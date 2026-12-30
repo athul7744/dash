@@ -31,12 +31,6 @@ import {
 import { BLOCK_MENU_EVENT, type BlockMenuEventDetail } from "./blockNodeViewDom";
 import { AnchoredMenu, type MenuAnchor } from "./menu-position";
 
-function textStyleOf(typeName: string | undefined, level: unknown): BlockContextMenuTextStyle | null {
-  if (typeName === "heading" && typeof level === "number") return `heading-${level}` as BlockContextMenuTextStyle;
-  if (typeName === "paragraph") return "paragraph";
-  return null;
-}
-
 type MenuState = { pos: number; anchor: MenuAnchor; styling?: boolean } | null;
 
 export function BlockMenuLayer({ editor }: { editor: Editor | null }) {
@@ -81,7 +75,12 @@ export function BlockMenuLayer({ editor }: { editor: Editor | null }) {
   if (!node || node.type.name !== "block") return null;
 
   const first = node.firstChild;
-  const textStyle = textStyleOf(first?.type.name, first?.attrs?.level);
+  const textStyle: BlockContextMenuTextStyle | null =
+    first?.type.name === "heading" && typeof first.attrs.level === "number"
+      ? (`heading-${first.attrs.level}` as BlockContextMenuTextStyle)
+      : first?.type.name === "paragraph"
+        ? "paragraph"
+        : null;
 
   // Sibling context for enabling move/indent/outdent.
   const $inside = editor.state.doc.resolve(pos + 1);

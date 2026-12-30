@@ -55,18 +55,8 @@ function toJson(value: JsonValue | undefined) {
   return JSON.stringify(value ?? {});
 }
 
-function toNullableOwner(ownerId?: string | null) {
-  return ownerId ?? null;
-}
 
-
-function extractPlainText(value: JsonValue | undefined) {
-  if (value === undefined) return "";
-
-  return extractNoteText(value);
-}
-
-async function insertNoteBlocksImmediately(inputs: CreateBlockInput[]) {
+async function createNoteBlocks(inputs: CreateBlockInput[]) {
   if (inputs.length === 0) {
     return [] as string[];
   }
@@ -79,7 +69,7 @@ async function insertNoteBlocksImmediately(inputs: CreateBlockInput[]) {
     blockIds[index],
     userId,
     input.pageId,
-    toNullableOwner(input.parentBlockId),
+    input.parentBlockId ?? null,
     input.type ?? "text",
     (input.type && input.type !== "text") ? JSON.stringify(input.content) : serializeNoteDocument(input.content),
     input.sortRank,
@@ -110,7 +100,7 @@ export async function reconcileNoteBlockEdges(
   ctx?: DbContext,
   titleIndex?: TitleIndex,
 ) {
-  await reconcileEntityRefs(blockId, [extractPlainText(content)], ctx ?? db, titleIndex);
+  await reconcileEntityRefs(blockId, [extractNoteText(content)], ctx ?? db, titleIndex);
 }
 
 /** Save a block's text if it still reads `from`, with its links and its page's date. False when it changed meanwhile. */
@@ -231,10 +221,6 @@ export async function deleteNotePage(pageId: string) {
 async function createNoteBlock(input: CreateBlockInput) {
   const [blockId] = await createNoteBlocks([input]);
   return blockId;
-}
-
-async function createNoteBlocks(inputs: CreateBlockInput[]) {
-  return insertNoteBlocksImmediately(inputs);
 }
 
 export async function createStarterPage(title = "Untitled") {

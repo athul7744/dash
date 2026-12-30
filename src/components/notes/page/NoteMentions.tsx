@@ -20,11 +20,11 @@ export function NoteMentions({ pageId, title, onOpenPage }: { pageId: string; ti
   const mentions = useUnlinkedMentions(pageId, title);
   const { toast } = useToast();
   const [showAll, setShowAll] = useState(false);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   if (mentions.length === 0) return null;
 
   const link = async (blockId: string, noteTitle: string) => {
-    setBusyId(blockId);
+    setBusy(true);
     try {
       const change = await linkNoteMention(blockId, { id: pageId, title });
       if (!change) return;
@@ -38,7 +38,7 @@ export function NoteMentions({ pageId, title, onOpenPage }: { pageId: string; ti
       logger.error("Failed to link a mention", error);
       toast({ kind: "failed", message: "Couldn't link it. Try again." });
     } finally {
-      setBusyId(null);
+      setBusy(false);
     }
   };
 
@@ -55,7 +55,7 @@ export function NoteMentions({ pageId, title, onOpenPage }: { pageId: string; ti
               {mention.locked ? null : (
                 <button
                   type="button"
-                  disabled={busyId !== null}
+                  disabled={busy}
                   onClick={() => void link(mention.block_id, name)}
                   aria-label={`Link this note in ${name}`}
                   className="mt-[7px] -mr-2 flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-app outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"

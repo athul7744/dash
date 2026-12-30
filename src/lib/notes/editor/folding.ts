@@ -111,23 +111,21 @@ function readFolds(): string[] {
   }
 }
 
-function saveFolds(before: ReadonlySet<string>, after: ReadonlySet<string>): void {
-  const kept = readFolds().filter((id) => !before.has(id) || after.has(id));
-  const added = [...after].filter((id) => !before.has(id) && !kept.includes(id));
-  try {
-    localStorage.setItem(STORE_KEY, JSON.stringify([...kept, ...added].slice(-MOST_KEPT)));
-  } catch {
-    // Folding still works; it just isn't remembered.
-  }
-}
-
 // ─── The plugin ──────────────────────────────────────────────────────────────
 
 export const Folding = Extension.create({
   name: "noteFolding",
 
   addKeyboardShortcuts() {
-    return { "Mod-.": () => toggleFoldAtCaret(this.editor.view) };
+    return {
+      // The innermost section the caret is in, its own line included.
+      "Mod-.": () => {
+        const { view } = this.editor;
+        const { head } = view.state.selection;
+        const section = foldKey.getState(view.state)?.sections.findLast((s) => (head > s.pos && head <= s.lineEnd) || hidesPos(s, head));
+        return section ? toggleFold(view, section.pos) : false;
+      },
+    };
   },
 
   addProseMirrorPlugins() {
@@ -168,7 +166,14 @@ export const Folding = Extension.create({
           update(view, old) {
             const before = foldKey.getState(old)?.folded;
             const after = foldKey.getState(view.state)?.folded;
-            if (before && after && before !== after) saveFolds(before, after);
+            if (!before || !after || before === after) return;
+            const kept = readFolds().filter((id) => !before.has(id) || after.has(id));
+            const added = [...after].filter((id) => !before.has(id) && !kept.includes(id));
+            try {
+              localStorage.setItem(STORE_KEY, JSON.stringify([...kept, ...added].slice(-MOST_KEPT)));
+            } catch {
+              // Folding still works; it just isn't remembered.
+            }
           },
         }),
       }),
@@ -186,11 +191,9 @@ function fold(view: EditorView, sections: Section[]): void {
   view.dispatch(tr);
 }
 
-const foldStateOf = (state: EditorState) => foldKey.getState(state);
-
 /** Fold or open the section whose line is in the block at `pos`. */
 export function toggleFold(view: EditorView, pos: number): boolean {
-  const state = foldStateOf(view.state);
+  const state = foldKey.getState(view.state);
   const section = state?.sections.find((s) => s.pos === pos);
   if (!state || !section) return false;
   if (state.folded.has(section.blockId)) view.dispatch(view.state.tr.setMeta(foldKey, { unfold: [section.blockId] } satisfies FoldMeta));
@@ -198,28 +201,21 @@ export function toggleFold(view: EditorView, pos: number): boolean {
   return true;
 }
 
-/** The same for the innermost section the caret is in, its own line included. */
-function toggleFoldAtCaret(view: EditorView): boolean {
-  const { head } = view.state.selection;
-  const section = foldStateOf(view.state)?.sections.findLast((s) => (head > s.pos && head <= s.lineEnd) || hidesPos(s, head));
-  return section ? toggleFold(view, section.pos) : false;
-}
-
 export function setAllFolded(view: EditorView, folded: boolean): void {
-  const sections = foldStateOf(view.state)?.sections ?? [];
+  const sections = foldKey.getState(view.state)?.sections ?? [];
   if (folded) fold(view, sections);
   else view.dispatch(view.state.tr.setMeta(foldKey, { unfold: sections.map(({ blockId }) => blockId) } satisfies FoldMeta));
 }
 
 /** What the note's menu can offer. */
 export function foldingIn(state: EditorState): { any: boolean; folded: boolean } {
-  const { sections = [], folded = new Set<string>() } = foldStateOf(state) ?? {};
+  const { sections = [], folded = new Set<string>() } = foldKey.getState(state) ?? {};
   return { any: sections.length > 0, folded: sections.some(({ blockId }) => folded.has(blockId)) };
 }
 
 /** Open whatever hides `pos`. */
 export function reveal(view: EditorView, pos: number): void {
-  const state = foldStateOf(view.state);
+  const state = foldKey.getState(view.state);
   if (state?.sections.some((s) => state.folded.has(s.blockId) && hidesPos(s, pos))) {
     view.dispatch(view.state.tr.setMeta(foldKey, { reveal: pos } satisfies FoldMeta));
   }

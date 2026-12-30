@@ -64,11 +64,6 @@ function joinText(content: JSONContent[]): JSONContent[] {
   return out;
 }
 
-function runsOf(value: unknown): Run[] {
-  if (!Array.isArray(value)) return [];
-  return value.filter((run): run is Run => Array.isArray(run) && Number.isInteger(run[0]) && Number.isInteger(run[1]) && KINDS.includes(run[2]) && isInkColor(run[3]));
-}
-
 /** Puts the marks back, for the editor. */
 export function pourInk(nodes: JSONContent[]): JSONContent[] {
   return nodes.map((node) => {
@@ -77,7 +72,9 @@ export function pourInk(nodes: JSONContent[]): JSONContent[] {
     if (!node.attrs || !("ink" in node.attrs)) return { ...node, content };
 
     const { ink, ...attrs } = node.attrs;
-    const runs = runsOf(ink);
+    const runs = Array.isArray(ink)
+      ? ink.filter((run): run is Run => Array.isArray(run) && Number.isInteger(run[0]) && Number.isInteger(run[1]) && KINDS.includes(run[2]) && isInkColor(run[3]))
+      : [];
     let at = 0;
     const inked = content.flatMap((child) => {
       const from = at, to = at + sizeOf(child);

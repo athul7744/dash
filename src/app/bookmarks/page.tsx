@@ -127,7 +127,7 @@ export default function BookmarksPage() {
   // the filter out of the empty state, where there is nothing to filter yet.
   const omniField = (withTagFilter = false) => (
     <div className="mx-auto flex w-full items-center gap-2.5 sm:max-w-xl">
-      <div className="flex h-12 min-w-0 flex-1 items-center gap-3 rounded-full border border-input bg-field pr-1.5 pl-[18px] transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
+      <div className="flex h-12 min-w-0 flex-1 items-center gap-3 rounded-full border border-input bg-field pr-1.5 pl-[18px] transition-colors focus-within:border-ring">
         {urlToAdd ? (
           <Plus className="size-[18px] shrink-0 text-app" aria-hidden />
         ) : (

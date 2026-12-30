@@ -10,6 +10,7 @@ import { FlushOnHide } from "@/components/FlushOnHide";
 import { CommandPaletteProvider } from "@/components/command/CommandPaletteProvider";
 import { KeyboardInset } from "@/components/shell/KeyboardInset";
 import { SystemBarColor } from "@/components/shell/SystemBarColor";
+import { FocusRings } from "@/components/FocusRings";
 import { PreventZoom } from "@/components/PreventZoom";
 import { ToastProvider } from "@/components/toast/ToastProvider";
 import { Analytics } from "@vercel/analytics/next";
@@ -86,6 +87,7 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <SystemBarColor />
+          <FocusRings />
           <PowerSyncProvider>
             {/* Outermost of the three: the capture sheet and the command
                 palette's entity popup both render cards that toast, and a

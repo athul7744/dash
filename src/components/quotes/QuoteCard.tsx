@@ -71,7 +71,7 @@ export function QuoteCard({ quote }: { quote: Quote }) {
   return (
     <article
       data-app={surface.app}
-      className={cn("relative overflow-hidden rounded-[22px] border pt-5 pr-2 pb-2 pl-5 transition-shadow focus-within:ring-1 focus-within:ring-app/50", surface.className)}
+      className={cn("relative overflow-hidden rounded-[22px] border pt-5 pr-2 pb-2 pl-5", surface.className)}
     >
       <span aria-hidden className="pointer-events-none absolute -top-4 right-3 font-heading text-[150px] leading-none text-app opacity-20 select-none">
         &ldquo;

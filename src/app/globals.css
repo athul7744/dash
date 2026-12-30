@@ -673,10 +673,18 @@ body[data-display-font="bricolage"] {
 }
 
 /* A whole block the caret is on: a divider, an image, a query, a formula. */
-.note-block-content > .ProseMirror-selectednode {
+html[data-keyboard] .note-block-content > .ProseMirror-selectednode {
   border-radius: 0.5rem;
   outline: 2px solid color-mix(in oklab, var(--color-ring) 70%, transparent);
   outline-offset: 3px;
+}
+
+/* No ring after a tap or a click, only while moving with the Tab key (FocusRings.tsx).
+   A popup's own edge is a ring too, so it is left alone. */
+html:not([data-keyboard]) :focus-visible:not([data-slot$="content"]),
+html:not([data-keyboard]) [data-slot="input-group"] {
+  --tw-ring-shadow: 0 0 #0000 !important;
+  outline: none !important;
 }
 
 /* Links in the editor: look like links (they don't open on click — the
@@ -1889,8 +1897,7 @@ body[data-display-font="bricolage"] {
   position: relative;
 }
 
-.note-image-selected img,
-.note-image-selected .note-image-placeholder {
+html[data-keyboard] .note-image-selected :is(img, .note-image-placeholder) {
   outline: 2px solid color-mix(in oklab, var(--color-ring) 70%, transparent);
   outline-offset: 2px;
 }

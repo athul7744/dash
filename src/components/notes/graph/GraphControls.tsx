@@ -67,7 +67,7 @@ export function GraphControls({
         </Link>
       )}
 
-      <label className="flex h-12 min-w-0 flex-1 items-center gap-3 rounded-full border border-input bg-field px-[18px] text-muted-foreground focus-within:ring-2 focus-within:ring-ring sm:h-10 sm:max-w-72 sm:px-4">
+      <label className="flex h-12 min-w-0 flex-1 items-center gap-3 rounded-full border border-input bg-field px-[18px] text-muted-foreground transition-colors focus-within:border-ring sm:h-10 sm:max-w-72 sm:px-4">
         <Search className="size-[18px] shrink-0 sm:size-4" aria-hidden />
         <input
           type="search"

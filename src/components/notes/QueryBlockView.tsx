@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@powersync/react";
 import {
   ArrowDown,
@@ -97,12 +97,7 @@ export function QueryBlockView({
 
   const columns = config.columns ?? [];
 
-  const updateConfig = useCallback(
-    (next: QueryBlockConfig) => {
-      onUpdateContent(encodeQueryConfig(next));
-    },
-    [onUpdateContent]
-  );
+  const updateConfig = (next: QueryBlockConfig) => onUpdateContent(encodeQueryConfig(next));
 
   // The filter just added, whose fields open by themselves.
   const [added, setAdded] = useState<number | null>(null);
@@ -116,28 +111,6 @@ export function QueryBlockView({
       operator: ops[0].value,
     };
     updateConfig({ ...config, filters: [...config.filters, newFilter] });
-  };
-
-  const updateFilter = (index: number, updated: QueryFilterCondition) => {
-    const next = [...config.filters];
-    next[index] = updated;
-    updateConfig({ ...config, filters: next });
-  };
-
-  const removeFilter = (index: number) => {
-    setAdded(null);
-    updateConfig({ ...config, filters: config.filters.filter((_, i) => i !== index) });
-  };
-
-  const getPageProperties = (row: QueryResultRow): Record<string, unknown> => parseProperties(row.properties);
-  const getPageEmoji = (row: QueryResultRow): string | null => normalizePageEmoji(getPageProperties(row).emoji);
-
-  const getCellValue = (row: QueryResultRow, propertyId: string): unknown => {
-    if (propertyId === "__created_at__") return row.created_at;
-    if (propertyId === "__updated_at__") return row.updated_at;
-    const props = getPageProperties(row);
-    const custom = parseCustomPropertyValues(props);
-    return custom[propertyId] ?? null;
   };
 
   return (
@@ -181,8 +154,11 @@ export function QueryBlockView({
               definitions={definitions}
               allTags={allTags}
               defaultOpen={index === added}
-              onChange={(updated) => updateFilter(index, updated)}
-              onRemove={() => removeFilter(index)}
+              onChange={(updated) => updateConfig({ ...config, filters: config.filters.map((held, i) => (i === index ? updated : held)) })}
+              onRemove={() => {
+                setAdded(null);
+                updateConfig({ ...config, filters: config.filters.filter((_, i) => i !== index) });
+              }}
             />
           ))}
           <button
@@ -241,7 +217,10 @@ export function QueryBlockView({
 
               {/* Rows */}
               {results.map((row) => {
-                const emoji = getPageEmoji(row);
+                // Read once for the row, not once for each of its cells.
+                const properties = parseProperties(row.properties);
+                const custom = parseCustomPropertyValues(properties);
+                const emoji = normalizePageEmoji(properties.emoji);
                 return (
                   <div
                     key={row.id}
@@ -262,7 +241,7 @@ export function QueryBlockView({
                         <InlineCellValue
                           pageId={row.id}
                           propertyId={colId}
-                          value={getCellValue(row, colId)}
+                          value={colId === "__created_at__" ? row.created_at : colId === "__updated_at__" ? row.updated_at : (custom[colId] ?? null)}
                           definitions={definitions}
                           allTags={allTags}
                           tagIds={rowTags.get(row.id) ?? []}

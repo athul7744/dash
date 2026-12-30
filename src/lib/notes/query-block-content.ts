@@ -12,7 +12,7 @@ import type { QueryBlockConfig, QueryFilterCondition, QuerySortConfig } from "@/
  */
 export const QUERY_BLOCK_NODE_TYPE = "queryBlock";
 
-export interface QueryBlockDocument {
+interface QueryBlockDocument {
   type: "doc";
   content: { type: string; attrs: Record<string, unknown> }[];
 }

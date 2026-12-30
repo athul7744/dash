@@ -12,7 +12,7 @@ import { cn } from "@/lib/shared/utils";
 export const QUERY_PILL =
   "inline-flex h-11 max-w-full min-w-0 items-center gap-1.5 rounded-full border border-input bg-field px-3.5 text-sm font-medium text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:px-3 [&_svg]:size-4 [&_svg]:shrink-0";
 
-export type QueryMenuItem = { value: string; name: string; /** Drawn in place of the name. */ content?: ReactNode; icon?: ReactNode };
+type QueryMenuItem = { value: string; name: string; /** Drawn in place of the name. */ content?: ReactNode; icon?: ReactNode };
 
 /** The one menu every choice in a query opens. With `multiple` it stays open, and a press takes a choice back. */
 export function QueryMenu({

@@ -16,7 +16,7 @@ import type { Tag as TagRecord } from "@/lib/powersync/AppSchema";
 import type { QueryFilterCondition, QueryFilterOperator } from "@/lib/notes/query-block";
 import { BUILT_IN_PROPERTIES, OPERATORS_BY_TYPE } from "@/lib/notes/query-block";
 import { filterNeedsValue, isFilterReady, getPropertyName, getPropertyType, parseDuration, withOperator } from "./query-block-sql";
-import { getOptionBadgeStyle, getPropertyOptions } from "./query-block-helpers";
+import { getOptionBadgeStyle, parseDefinitionConfig } from "@/lib/notes/property-helpers";
 
 type TagRow = TagRecord & { id: string };
 
@@ -99,7 +99,7 @@ function FilterValue({ filter, definitions, allTags, onChange }: { filter: Query
 
   if (type === "select") {
     const multiple = filter.operator === "is_any" || filter.operator === "is_none";
-    const options = getPropertyOptions(filter.propertyId, definitions);
+    const options = parseDefinitionConfig(definitions.find((one) => one.id === filter.propertyId)?.config).options ?? [];
     return (
       <QueryMenu
         label={`${name}: options`}

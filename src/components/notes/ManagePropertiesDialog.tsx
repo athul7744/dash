@@ -87,21 +87,21 @@ function SelectOptions({ options, onChange }: { options: string[]; onChange: (op
         </ul>
       ) : null}
       <div className="flex items-center gap-2">
-          <input
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key !== "Enter") return;
-              event.preventDefault();
-              add();
-            }}
-            aria-label="New option"
-            placeholder={options.length > 0 ? "Another option" : "First option, like To read"}
-            className={FIELD}
-          />
-          <Button type="button" variant="outline" onClick={add} disabled={!draft.trim()} className="max-sm:h-11">
-            Add
-          </Button>
+        <input
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            add();
+          }}
+          aria-label="New option"
+          placeholder={options.length > 0 ? "Another option" : "First option, like To read"}
+          className={FIELD}
+        />
+        <Button type="button" variant="outline" onClick={add} disabled={!draft.trim()} className="max-sm:h-11">
+          Add
+        </Button>
       </div>
     </div>
   );
@@ -165,30 +165,30 @@ function PropertyRow({
   return (
     <li className="border-t border-border first:border-t-0">
       <div className="flex items-center gap-2">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        aria-controls={panelId}
-        className="flex min-h-15 min-w-0 flex-1 items-center gap-3 rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-muted">{icon}</span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-base font-semibold sm:text-[15px]">{saved || "Untitled"}</span>
-          <span className="block truncate text-[13px] text-muted-foreground">{about}</span>
-        </span>
-        <ChevronDown className={cn("size-5 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden />
-      </button>
-      {!onAdd ? null : onNote ? (
-        <span className="inline-flex w-20 shrink-0 items-center justify-center gap-1 text-sm text-muted-foreground">
-          <Check className="size-4" aria-hidden />
-          Added
-        </span>
-      ) : (
-        <button type="button" onClick={() => onAdd(definition)} aria-label={`Add ${saved} to this note`} className={cn(PILL, "w-20 justify-center bg-app-tint text-app outline-none focus-visible:ring-2 focus-visible:ring-ring")}>
-          Add
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          aria-controls={panelId}
+          className="flex min-h-15 min-w-0 flex-1 items-center gap-3 rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-muted">{icon}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-base font-semibold sm:text-[15px]">{saved || "Untitled"}</span>
+            <span className="block truncate text-[13px] text-muted-foreground">{about}</span>
+          </span>
+          <ChevronDown className={cn("size-5 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden />
         </button>
-      )}
+        {!onAdd ? null : onNote ? (
+          <span className="inline-flex w-20 shrink-0 items-center justify-center gap-1 text-sm text-muted-foreground">
+            <Check className="size-4" aria-hidden />
+            Added
+          </span>
+        ) : (
+          <button type="button" onClick={() => onAdd(definition)} aria-label={`Add ${saved} to this note`} className={cn(PILL, "w-20 justify-center bg-app-tint text-app outline-none focus-visible:ring-2 focus-visible:ring-ring")}>
+            Add
+          </button>
+        )}
       </div>
 
       <AnimatePresence initial={false}>

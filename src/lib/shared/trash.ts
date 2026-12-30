@@ -60,7 +60,7 @@ export async function softDeleteEntity(kind: TrashKind, id: string): Promise<voi
   await cascadeOccurrences(id, true);
 }
 
-/** Restore an entity from the trash. */
+/** Restore an entity from the trash. A task that was finished comes back finished: its day still lists it by `completed_at`. */
 export async function restoreEntity(kind: TrashKind, id: string): Promise<void> {
   switch (kind) {
     case "bookmark":
@@ -73,7 +73,7 @@ export async function restoreEntity(kind: TrashKind, id: string): Promise<void> 
       break;
     case "task":
       await db.execute(
-        `UPDATE tasks SET state = 'pending', updated_at = ${NOW} WHERE (id = ? OR parent_id = ?) AND state = 'trashed'`,
+        `UPDATE tasks SET state = CASE WHEN completed_at IS NULL THEN 'pending' ELSE 'completed' END, updated_at = ${NOW} WHERE (id = ? OR parent_id = ?) AND state = 'trashed'`,
         [id, id],
       );
       break;

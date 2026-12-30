@@ -40,6 +40,7 @@ import {
   cascadeOccurrences,
 } from "@/lib/shared/trash";
 import { db } from "@/lib/powersync/db";
+import { openTestDatabase } from "../tags/sqlite.helpers";
 
 beforeEach(() => {
   executed.length = 0;
@@ -83,11 +84,22 @@ describe("restoreEntity", () => {
     expect(occ!.params).toEqual(["e1"]);
   });
 
-  it("restores a task to pending only from trashed", async () => {
+  it("brings a finished task back finished, and leaves alone what wasn't in the trash", async () => {
     await restoreEntity("task", "t1");
-    const upd = sqlsMatching("UPDATE tasks SET state = 'pending'")[0];
-    expect(upd.sql).toContain("AND state = 'trashed'");
-    expect(upd.params).toEqual(["t1", "t1"]);
+    const { sql, params } = sqlsMatching("UPDATE tasks")[0];
+    const real = openTestDatabase();
+    const add = "INSERT INTO tasks (id, parent_id, state, completed_at) VALUES (?, ?, ?, ?)";
+    await real.execute(add, ["t1", null, "trashed", null]);
+    await real.execute(add, ["done", "t1", "trashed", "2026-12-01T10:00:00.000Z"]);
+    await real.execute(add, ["other", "t1", "in_progress", null]);
+    await real.execute(add, ["elsewhere", null, "trashed", null]);
+    await real.execute(sql.replaceAll("NOW()", "'now'"), params as string[]);
+    expect(await real.getAll("SELECT id, state FROM tasks ORDER BY id")).toEqual([
+      { id: "done", state: "completed" },
+      { id: "elsewhere", state: "trashed" },
+      { id: "other", state: "in_progress" },
+      { id: "t1", state: "pending" },
+    ]);
   });
 });
 
@@ -148,7 +160,7 @@ describe("bulk actions", () => {
     ]);
 
     expect(sqlsMatching("UPDATE blocks SET deleted_at = NULL").some((e) => e.params.includes("e1"))).toBe(true);
-    expect(sqlsMatching("UPDATE tasks SET state = 'pending'")[0].params).toEqual(["t1", "t1"]);
+    expect(sqlsMatching("UPDATE tasks SET state = CASE")[0].params).toEqual(["t1", "t1"]);
   });
 
   it("does nothing for an empty list", async () => {

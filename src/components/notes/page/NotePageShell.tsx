@@ -291,7 +291,8 @@ export function NotePageShell({
   // ─── Global Ctrl+Z / Ctrl+Y keyboard shortcuts for page-level undo/redo ───
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (!isReady) return;
+      // A locked note's text can't take the focus, so every press would land here.
+      if (!isReady || isLocked) return;
 
       const isUndo = (e.ctrlKey || e.metaKey) && !e.shiftKey && e.key === "z";
       const isRedo = (e.ctrlKey || e.metaKey) && (e.key === "y" || (e.shiftKey && e.key === "z") || (e.shiftKey && e.key === "Z"));
@@ -313,7 +314,7 @@ export function NotePageShell({
 
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
-  }, [isReady, runUndo, runRedo]);
+  }, [isReady, isLocked, runUndo, runRedo]);
 
   // Ctrl+F finds in the note, whose folded parts the browser's own find can't see.
   useEffect(() => {

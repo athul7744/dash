@@ -54,3 +54,18 @@ it("offers a to-do the colours only", () => {
   expect(screen.getByRole("menuitemradio", { name: "Blue" })).toBeTruthy();
   expect(screen.queryByRole("menuitemradio", { name: "Tip" })).toBeNull();
 });
+
+it("closes when the note changes under it, so it never acts on another block", () => {
+  const element = document.createElement("div");
+  document.body.append(element);
+  const row = (id: string, rank: string) => ({ id, parent_block_id: null, sort_rank: rank, type: "text", content: serializeNoteDocument({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: id }] }] }) });
+  const editor = new Editor({ element, extensions: buildNoteEditorExtensions(), content: assembleDoc([row("b1", "a0"), row("b2", "a1"), row("b3", "a2")]) as never });
+  render(<BlockMenuLayer editor={editor} />);
+  const second = editor.state.doc.firstChild!.nodeSize;
+  act(() => void editor.view.dom.dispatchEvent(new CustomEvent(BLOCK_MENU_EVENT, { detail: { pos: second, x: 10, y: 10, bottom: 30 } })));
+  expect(screen.getByRole("menuitem", { name: "Delete" })).toBeTruthy();
+  // The first block goes, as from another device: the third now stands where the second did.
+  act(() => editor.view.dispatch(editor.state.tr.delete(0, second)));
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(editor.getText()).toContain("b3");
+});

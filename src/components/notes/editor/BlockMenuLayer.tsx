@@ -53,21 +53,26 @@ export function BlockMenuLayer({ editor }: { editor: Editor | null }) {
     return () => dom.removeEventListener(BLOCK_MENU_EVENT, onEvent);
   }, [editor]);
 
+  const isOpen = menu !== null;
   useEffect(() => {
-    if (!menu) return;
+    if (!editor || !isOpen) return;
+    const shut = () => setMenu(null);
     const close = (event: PointerEvent) => {
       const target = event.target as HTMLElement | null;
       if (target?.closest("[data-block-context-menu]") || target?.closest(".note-block-grip")) return;
-      setMenu(null);
+      shut();
     };
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && setMenu(null);
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && shut();
     window.addEventListener("pointerdown", close);
     window.addEventListener("keydown", onKey);
+    // Typing on, an undo or a change from another device moves the block: the place the menu holds is no longer it.
+    editor.on("update", shut);
     return () => {
       window.removeEventListener("pointerdown", close);
       window.removeEventListener("keydown", onKey);
+      editor.off("update", shut);
     };
-  }, [menu]);
+  }, [editor, isOpen]);
 
   if (!editor || !menu) return null;
 

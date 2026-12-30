@@ -31,7 +31,7 @@ This folder holds the project's Vitest suites and lightweight test helpers.
   Covers a copied note as Markdown and as text: marks, links as their label, nested lines as list items, checkboxes, code, and a pasted list coming back out the same. Also how sharp its image is.
 
 - `tests/notes/note-image.dom.test.ts`
-  Covers what a note copied as a picture leaves out: its controls, the selection and its entrance.
+  Covers what a note copied as a picture leaves out: its controls, the selection, its entrance and the editor's empty images.
 
 - `tests/notes/notes-content.test.ts`
   Covers note document normalization, legacy text fallback, serialization, plain-text extraction, merge edge cases, and markdown serialization (inline/block math, and single-block `taskLine` checkboxes).

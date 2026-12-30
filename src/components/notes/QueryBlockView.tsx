@@ -18,11 +18,11 @@ import { usePropertyDefinitions } from "@/hooks/use-property-definitions";
 import { useEntityTags } from "@/hooks/use-entity-tags";
 import type { QueryBlockConfig, QueryFilterCondition, QuerySortConfig } from "@/lib/notes/query-block";
 import { BUILT_IN_PROPERTIES, OPERATORS_BY_TYPE } from "@/lib/notes/query-block";
-import { encodeQueryConfig } from "@/lib/notes/query-block-content";
+import { decodeQueryConfig, encodeQueryConfig } from "@/lib/notes/query-block-content";
 import { parseCustomPropertyValues } from "@/lib/notes/properties";
 import { normalizePageEmoji, parseProperties } from "@/components/notes/page/utils";
 
-import { type QueryResultRow, parseConfig, buildQuerySQL, getPropertyName } from "./query-block-sql";
+import { type QueryResultRow, buildQuerySQL, getPropertyName } from "./query-block-sql";
 import { FilterChip } from "./QueryBlockFilters";
 import { InlineCellValue } from "./QueryBlockCells";
 import { useAllTags } from "@/hooks/use-tags";
@@ -85,7 +85,7 @@ export function QueryBlockView({
   onUpdateContent: (content: unknown) => void;
   onOpenPageReference?: (title: string) => void;
 }) {
-  const config = useMemo(() => parseConfig(content), [content]);
+  const config = useMemo(() => decodeQueryConfig(content), [content]);
   const { definitions } = usePropertyDefinitions();
   const [isEditing, setIsEditing] = useState(config.filters.length === 0);
   const { tags: allTags } = useAllTags();

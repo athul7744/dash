@@ -144,8 +144,8 @@ export function NoteHead({
       <div className="grid font-heading text-[38px] leading-[1.08] font-bold tracking-tight break-words sm:text-[50px]">
         <span aria-hidden className="pointer-events-none col-start-1 row-start-1 pb-[0.12em] whitespace-pre-wrap text-transparent [overflow-wrap:anywhere]">
           {titleDraft || "Untitled"}
-          {/* Takes no width, so it can't push the last word to another line than the field's. */}
-          {titleDraft ? <span className="-mr-[0.3em] text-app">.</span> : null}
+          {/* Out of the flow, so it stays by the last word even when that word fills its line. */}
+          {titleDraft ? <span className="absolute text-app">.</span> : null}
         </span>
         <textarea
           value={titleDraft}

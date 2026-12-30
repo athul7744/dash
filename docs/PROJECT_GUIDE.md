@@ -438,6 +438,7 @@ The editor:
 - `FlushOnHide` calls `flushAllBlockDocumentPersisters()` when the app is hidden or closed.
 - `blockNodeViewDom.ts` draws each block in plain DOM, with its grip and fold mark. **Don't use a React node view per block**; it is slow at 100 blocks. `globals.css` spaces blocks by `data-kind` alone, so a new block that draws a box needs no margin.
 - `NoteBlockEditorExtensions.ts`, `NoteBlockEditorMath.ts`, `NoteBlockEditorCode.ts`, `NoteBlockEditorColor.ts`, `NoteBlockEditorInk.ts` and `NoteBlockEditorSlash.ts` hold the nodes, marks, typing rules and slash commands.
+- **Store a new node or mark so an older Dash can still read the block**, as text color, callouts and tasks do. One it doesn't know makes it show the whole note empty.
 - `taskLine` is one checkbox line and its own block. `queryBlock` draws `QueryBlockView`.
 
 The editor's menus are one shared overlay each, placed by `menu-position.tsx` and styled by `EDITOR_MENU_*`:

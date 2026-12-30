@@ -21,10 +21,10 @@ graph LR
 ```
 
 **How it works:**
-1. The app reads/writes directly to a local SQLite database (via WASM in the browser)
-2. PowerSync streams changes bidirectionally between local SQLite and Supabase Postgres
-3. The service worker caches all app assets so the UI and database logic load without internet
-4. CRUD uploads are debounced to batch rapid edits into fewer network calls while task, tracker, and notes views keep the UI responsive with optimistic or local-first state
+1. The app reads and writes a local SQLite database (WASM in the browser)
+2. PowerSync downloads changes from Supabase Postgres into it and queues your own, which the app uploads to Supabase
+3. The service worker caches the app's files, so it opens without internet
+4. Uploads run at most once every 2 seconds, so quick edits go up together
 
 ---
 
@@ -474,7 +474,7 @@ streams:
 
 4. Note your **PowerSync Instance URL**
 
-This needs to stay aligned with the tables created in the Supabase SQL Editor. If you add or rename synced tables later, update both the publication and the PowerSync stream queries together.
+When you add or rename a synced table, update the SQL above, the publication and the stream queries together, and add a file to `supabase/migrations` for projects already set up.
 
 ### Update a project
 
@@ -490,9 +490,10 @@ A project set up before a table was added needs that table once. In this order, 
 
 Until then the rest of Dash syncs as before, and Dash refuses to make a folder or lock a note on a device that syncs. It can check the tables, but not the stream queries: without those, a folder or the text of a locked note disappears from the device after the next download, though Supabase has it.
 
-The `tags` table holds tag definitions (name, color). Tag membership is normalized in `entity_tags` — one row per `(entity_id, tag_id)` with an `entity_kind` (`task` | `bookmark` | `event` | `note`) — the single source of truth for tags across every app, and the join behind cross-app "everything under a tag" queries.
+### Tags and attachments
 
-Attachment ownership is explicit: each attachment belongs to either a page or a block. Use page-owned attachments for page-level assets like cover images, and block-owned attachments for embedded files inside note content.
+- `tags` holds each tag's name and color. `entity_tags` says what has it: one row per `(entity_id, tag_id)`, with an `entity_kind` of `task`, `bookmark`, `event`, `note` or `highlight`.
+- Each attachment belongs to a page or a block, never both. A banner belongs to the page, a file inside the text to its block.
 
 ## 3. Local Development
 

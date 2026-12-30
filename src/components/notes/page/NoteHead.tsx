@@ -114,9 +114,9 @@ export function NoteHead({
           )
         : null}
 
-      {/* The mirror gives the field its height, and carries the dot after the last word. */}
+      {/* The mirror gives the field its height, with room under the last line for a g or a y, and carries the dot after the last word. */}
       <div className="grid font-heading text-[38px] leading-[1.08] font-bold tracking-tight break-words sm:text-[50px]">
-        <span aria-hidden className="pointer-events-none col-start-1 row-start-1 whitespace-pre-wrap text-transparent [overflow-wrap:anywhere]">
+        <span aria-hidden className="pointer-events-none col-start-1 row-start-1 pb-[0.12em] whitespace-pre-wrap text-transparent [overflow-wrap:anywhere]">
           {titleDraft || "Untitled"}
           {/* Takes no width, so it can't push the last word to another line than the field's. */}
           {titleDraft ? <span className="-mr-[0.3em] text-app">.</span> : null}

@@ -211,7 +211,7 @@ function PropertyRow({
                   >
                     {icon}
                   </PopoverTrigger>
-                  <PopoverContent className="w-auto rounded-2xl p-2" side="bottom" align="start">
+                  <PopoverContent className="w-auto p-2" side="bottom" align="start">
                     <IconPicker value={config.icon} onSelect={setIcon} onClear={() => setIcon(undefined)} />
                   </PopoverContent>
                 </Popover>

@@ -71,6 +71,8 @@ type ManageNamedColorItemsDialogProps<TItem extends ManagedColorItem> = {
   existingLabel: string;
   placeholder: string;
   itemTypeLabel: string;
+  /** What stays behind when one is deleted, for the question that asks first. */
+  deleteNote?: string;
   colors: readonly string[];
   defaultColor: string;
   items: TItem[];
@@ -95,6 +97,7 @@ type ManageNamedColorItemsDialogProps<TItem extends ManagedColorItem> = {
 function ItemRow<TItem extends ManagedColorItem>({
   item,
   itemTypeLabel,
+  deleteNote,
   colors,
   getDotClass,
   getItemClass,
@@ -106,6 +109,7 @@ function ItemRow<TItem extends ManagedColorItem>({
 }: {
   item: TItem | ManagedColorDraft;
   itemTypeLabel: string;
+  deleteNote?: string;
   colors: readonly string[];
   getDotClass: (color: string) => string;
   getItemClass: (color: string) => string;
@@ -226,7 +230,7 @@ function ItemRow<TItem extends ManagedColorItem>({
           <AlertDialogHeader>
             <AlertDialogTitle>Delete &ldquo;{item.name}&rdquo;?</AlertDialogTitle>
             <AlertDialogDescription>
-              This removes it for good. It can&rsquo;t be undone.
+              {deleteNote ? `${deleteNote} ` : ""}It can&rsquo;t be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -251,6 +255,7 @@ export function ManageNamedColorItemsDialog<TItem extends ManagedColorItem>({
   existingLabel,
   placeholder,
   itemTypeLabel,
+  deleteNote,
   colors,
   defaultColor,
   items,
@@ -553,6 +558,7 @@ export function ManageNamedColorItemsDialog<TItem extends ManagedColorItem>({
                   key={item.id}
                   item={item}
                   itemTypeLabel={itemTypeLabel}
+                  deleteNote={deleteNote}
                   colors={colors}
                   getDotClass={getDotClass}
                   getItemClass={getItemClass}

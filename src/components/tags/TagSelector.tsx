@@ -191,8 +191,11 @@ function TagPicker({
     else if (!hasReachedLimit) onSelectedTagIdsChange([...selectedTagIds, tagId]);
   };
 
-  const itemClass =
-    "min-h-10 gap-3 rounded-xl! px-2.5 max-sm:min-h-[46px] max-sm:text-base [&>svg:last-child]:hidden";
+  const itemClass = cn(
+    "min-h-10 gap-3 rounded-xl! px-2.5 max-sm:min-h-[46px] max-sm:text-base [&>svg:last-child]:hidden",
+    // The row Enter would pick. On a phone nothing says so until you type, and it looks chosen.
+    !newName && "max-sm:data-selected:bg-transparent",
+  );
 
   return (
     <Command filter={byName} label="Tags" className="bg-transparent p-0 [&_[data-slot=command-input-wrapper]]:p-0 max-sm:[&_[data-slot=input-group]]:h-[50px]!">

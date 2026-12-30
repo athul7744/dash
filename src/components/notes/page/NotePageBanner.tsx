@@ -15,6 +15,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Check, ImagePlus, Loader2, Move, Trash2, Upload, X } from "lucide-react";
 
 import { useToast } from "@/components/toast/ToastProvider";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useAttachmentUrl } from "@/hooks/use-attachment-url";
@@ -261,7 +262,7 @@ function BannerSourcePopover({
         <button
           type="button"
           disabled={busy}
-          className="inline-flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent disabled:opacity-60"
+          className="inline-flex h-9 items-center gap-2 rounded-xl px-2 text-left text-sm transition-colors hover:bg-accent disabled:opacity-60 max-sm:h-11 max-sm:text-[15px]"
           onClick={() => {
             void (async () => {
               const [file] = await pickImageFiles();
@@ -286,15 +287,11 @@ function BannerSourcePopover({
             onChange={(event) => setUrlDraft(event.target.value)}
             placeholder="Paste an image link"
             aria-label="Banner image URL"
-            className="h-8 text-sm"
+            className="max-sm:h-11 max-sm:px-4 sm:h-9 sm:text-sm"
           />
-          <button
-            type="submit"
-            disabled={busy || !urlDraft.trim()}
-            className="h-8 shrink-0 rounded-md bg-muted px-2.5 text-xs font-medium transition-colors hover:bg-accent disabled:opacity-50"
-          >
+          <Button type="submit" variant="secondary" disabled={busy || !urlDraft.trim()}>
             Use
-          </button>
+          </Button>
         </form>
 
         {images.length > 0 ? (

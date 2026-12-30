@@ -114,7 +114,7 @@ export function HighlightDialog({ open, onOpenChange, date, event = null }: High
                 {format(day, "d MMM yyyy")}
                 <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
               </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="end">
+              <PopoverContent data-app="year" className="w-auto p-0" align="end">
                 <Calendar
                   mode="single"
                   selected={day}
@@ -137,7 +137,7 @@ export function HighlightDialog({ open, onOpenChange, date, event = null }: High
                   {emoji ? <SpriteIcon name={emoji} size={16} /> : <span className="text-muted-foreground">None</span>}
                   <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
                 </PopoverTrigger>
-                <PopoverContent className="w-auto rounded-2xl p-2" align="end">
+                <PopoverContent data-app="year" className="w-auto p-2" align="end">
                   <IconPicker
                     value={emoji}
                     onSelect={(icon) => setDraft((d) => ({ ...d, emoji: icon }))}

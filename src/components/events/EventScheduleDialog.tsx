@@ -66,10 +66,11 @@ export function EventScheduleDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent data-app="events" className="gap-3 sm:max-w-md">
+      <DialogContent data-app="events" className="grid-rows-[auto_minmax(0,1fr)_auto] gap-3 max-sm:overflow-hidden sm:max-h-[85dvh] sm:max-w-md">
         <DialogTitle>Schedule</DialogTitle>
 
-        <div>
+        {/* Only the fields scroll, so Done is always in reach. */}
+        <div className="-mx-1 min-h-0 overflow-y-auto overscroll-contain px-1">
           {/* Open when there's nothing to say yet. */}
           <ScheduleFields value={s} onChange={save} defaultOpen={!s}>
             {s ? (
@@ -168,11 +169,12 @@ export function EventScheduleDialog({
               </div>
             </>
           ) : null}
+
+          <p className="pt-3 text-[13px] text-muted-foreground">
+            {s ? "Makes a task each time round. Saves as you go." : "No schedule yet: it only keeps a log and makes no tasks."}
+          </p>
         </div>
 
-        <p className="text-[13px] text-muted-foreground">
-          {s ? "Makes a task each time round. Saves as you go." : "No schedule yet: it only keeps a log and makes no tasks."}
-        </p>
         <DialogFooter>
           <Button onClick={() => onOpenChange(false)}>Done</Button>
         </DialogFooter>

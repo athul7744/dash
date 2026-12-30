@@ -31,6 +31,8 @@ function DialogOverlay({
   return (
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
+      // One dialog over another dims it too, or the two read as one surface.
+      forceRender
       className={cn(
         "fixed inset-0 isolate z-50 bg-black/40 duration-200 dark:bg-black/70 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
         className
@@ -89,7 +91,7 @@ function DialogContent({
             render={
               <Button
                 variant="ghost"
-                className="absolute top-3 right-3 rounded-full text-muted-foreground sm:top-4 sm:right-4"
+                className="absolute top-2.5 right-2.5 rounded-full text-muted-foreground focus-visible:border-transparent max-sm:size-11 sm:top-4 sm:right-4"
                 size="icon-sm"
               />
             }

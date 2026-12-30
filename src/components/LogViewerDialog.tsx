@@ -94,8 +94,8 @@ export function LogViewerDialog({ open, onOpenChange }: LogViewerDialogProps) {
         </div>
 
         <DialogFooter>
-          <Button variant="outline" disabled={logs.length === 0} onClick={() => void copy()}>{copied ? "Copied" : "Copy"}</Button>
           <DialogClose render={<Button variant="outline" />}>Close</DialogClose>
+          <Button disabled={logs.length === 0} onClick={() => void copy()}>{copied ? "Copied" : "Copy"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

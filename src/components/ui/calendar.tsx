@@ -202,7 +202,7 @@ function Calendar({
           defaultClassNames.range_end
         ),
         today: cn(
-          "rounded-(--cell-radius) bg-app-tint text-app ring-1 ring-inset ring-app/60 data-[selected=true]:rounded-none",
+          "rounded-(--cell-radius) bg-app-tint text-app ring-1 ring-inset ring-app/60 data-[selected=true]:bg-transparent data-[selected=true]:ring-0",
           defaultClassNames.today
         ),
         outside: cn(

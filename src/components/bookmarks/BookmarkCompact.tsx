@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Pencil, Star } from "lucide-react";
 
 import { SelectedTagPills } from "@/components/tags/SelectedTagPills";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { bookmarkHost, toggleFavorite } from "@/lib/bookmarks/bookmarks";
 import { cn } from "@/lib/shared/utils";
@@ -33,6 +33,7 @@ function CompactActions({ busy, onRefetch, ...item }: BookmarkItemProps & { busy
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Edit bookmark</DialogTitle>
+            <DialogDescription>Press the title to change it. The icons and the menu do the rest.</DialogDescription>
           </DialogHeader>
           <BookmarkCard {...item} />
         </DialogContent>

@@ -81,8 +81,9 @@ export function ManageActivitiesDialog({ children, open, onOpenChange, hideTrigg
       createLabel="New activity"
       emptyLabel="No activities yet."
       existingLabel="Yours"
-      placeholder="Name"
+      placeholder="New activity"
       itemTypeLabel="activity"
+      deleteNote="Hours you tracked with it stay, but lose its color."
       colors={ACTIVITY_COLORS}
       defaultColor="teal"
       items={activities}

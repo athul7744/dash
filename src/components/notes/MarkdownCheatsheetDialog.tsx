@@ -75,26 +75,29 @@ export function MarkdownCheatsheetDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="grid-rows-[auto_minmax(0,1fr)] max-sm:overflow-hidden max-sm:pb-0 sm:max-h-[min(85dvh,46rem)] sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Markdown shortcuts</DialogTitle>
-          <DialogDescription>Type these as you write. No need to reach for the mouse.</DialogDescription>
+          <DialogDescription>Type these as you write.</DialogDescription>
         </DialogHeader>
 
-        <div className="gap-x-8 sm:columns-2">
-          {GROUPS.map((group) => (
-            <section key={group.title} className="mb-5 break-inside-avoid">
-              <h3 className="mb-1.5 font-heading text-[17px] leading-tight font-bold">{group.title}</h3>
-              <ul>
-                {group.items.map((item) => (
-                  <li key={item.label} className="flex min-h-9 items-center justify-between gap-3 border-b border-border py-1.5 text-sm last:border-b-0">
-                    <span className="min-w-0">{item.label}</span>
-                    <kbd className="shrink-0 rounded-[7px] bg-muted px-2 py-0.5 font-mono text-xs leading-4 text-foreground/85">{item.keys}</kbd>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
+        {/* Only the list scrolls, so the title and Close stay put. */}
+        <div className="-mx-1 min-h-0 overflow-y-auto overscroll-contain px-1">
+          <div className="gap-x-8 sm:columns-2">
+            {GROUPS.map((group) => (
+              <section key={group.title} className="mb-5 break-inside-avoid">
+                <h3 className="mb-1.5 font-heading text-[17px] leading-tight font-bold">{group.title}</h3>
+                <ul>
+                  {group.items.map((item) => (
+                    <li key={item.label} className="flex min-h-9 items-center justify-between gap-3 border-b border-border py-1.5 text-sm last:border-b-0">
+                      <span className="min-w-0">{item.label}</span>
+                      <kbd className="shrink-0 rounded-[7px] bg-muted px-2 py-0.5 font-mono text-xs leading-4 text-foreground/85">{item.keys}</kbd>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
         </div>
       </DialogContent>
     </Dialog>

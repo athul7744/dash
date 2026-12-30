@@ -112,7 +112,7 @@ function FillYearForm({ activities, onFilled, onDone }: { activities: readonly A
       toast({ kind: "done", message: `Added ${count.toLocaleString()} hours of ${chosen.name} to ${year}.` });
     } catch (error) {
       logger.error("Filling the year failed:", error);
-      toast({ kind: "failed", message: "Couldn't fill the year. Nothing was added." });
+      toast({ kind: "failed", message: "Couldn't fill the year. No hours were added." });
       setBusy(false);
     }
   };

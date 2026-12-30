@@ -46,6 +46,12 @@ it("fills only empty hours, however a saved one is spelt", async () => {
   expect(db.all("SELECT DISTINCT user_id, duration_minutes FROM time_logs")).toEqual([{ user_id: "u1", duration_minutes: 60 }]);
 });
 
+it("leaves a tracked hour of 1 January alone, spelt with a space", async () => {
+  log("first", "Work", "2026-01-01 00:00:00Z");
+  log("next-year", "Work", "2027-01-01 00:00:00Z");
+  expect(await emptyHours(2026, [0])).toHaveLength(364);
+});
+
 it("undoes only what it added, and leaves an hour repainted since", async () => {
   log("mine", "Sleep", "2026-05-05T23:00:00.000Z");
   const { undo, redo, count } = await fillYear("Sleep", 2026, NIGHT);

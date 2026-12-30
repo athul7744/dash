@@ -23,6 +23,7 @@ import { useNoteBlocks, type NoteBlockRow } from "@/hooks/use-notes";
 
 import { useSingleBlockEditor, type SingleBlockEditorHandlers } from "./useSingleBlockEditor";
 import { BlockMenuLayer } from "./BlockMenuLayer";
+import { LinkMenuLayer } from "./LinkMenuLayer";
 import { TableToolbarLayer } from "./TableToolbarLayer";
 import { SlashMenuLayer } from "./SlashMenuLayer";
 import type { SlashScope } from "@/components/notes/NoteBlockEditorSlash";
@@ -135,6 +136,7 @@ function SingleBlockEditorInner({
         <EditorContent editor={editor} />
       </div>
       {isLocked ? null : <BlockMenuLayer editor={editor} />}
+      <LinkMenuLayer editor={editor} containerRef={surfaceRef} />
       {isLocked ? null : <TableToolbarLayer editor={editor} containerRef={surfaceRef} />}
       {enableSlash && !isLocked ? <SlashMenuLayer editor={editor} containerRef={surfaceRef} scope={slashScope} /> : null}
       {isLocked ? null : <RefMenuLayer editor={editor} excludeId={pageId} />}

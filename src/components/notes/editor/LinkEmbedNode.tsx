@@ -15,9 +15,13 @@
 
 import { Node, mergeAttributes } from "@tiptap/core";
 import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from "@tiptap/react";
-import { Check, Copy, ExternalLink, Link2, Pencil, Trash2 } from "lucide-react";
+import { Copy, Ellipsis, Link2, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 
+import { LinkForm } from "@/components/notes/editor/LinkForm";
+import { copyLink } from "@/components/notes/editor/LinkMenuLayer";
+import { useToast } from "@/components/toast/ToastProvider";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useImageSource } from "@/hooks/use-image-source";
 import { BLOCK_CONTENT_GROUP } from "@/lib/notes/editor/block-schema";
 import { refetchLinkEmbed } from "@/lib/notes/editor/link-embed-insert";
@@ -38,22 +42,10 @@ function LinkEmbedCard({ node, deleteNode, updateAttributes, editor, getPos }: R
   const attrs = parseLinkEmbedAttrs(node.attrs);
   const { url, title, description, host } = attrs;
   const image = useImageSource(attrs.image);
-  const [copied, setCopied] = useState(false);
+  const { toast } = useToast();
+  // Held here so opening it draws the card again, and with it what a locked note leaves out.
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState({ url, title });
-  const [saving, setSaving] = useState(false);
-
-  const copy = () => {
-    void navigator.clipboard?.writeText(url).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1200);
-    });
-  };
-
-  const openEditor = () => {
-    setDraft({ url, title });
-    setEditing(true);
-  };
 
   /**
    * The thumbnail has to be stored against a real block, and the card's own
@@ -70,125 +62,88 @@ function LinkEmbedCard({ node, deleteNode, updateAttributes, editor, getPos }: R
     }
   };
 
-  const save = async () => {
-    if (saving) return;
-    const nextUrl = draft.url.trim();
-    if (!isEmbeddableUrl(nextUrl)) return;
-
-    const addressChanged = nextUrl !== url;
+  const save = async (draft: { url: string; text: string }) => {
     const blockId = owningBlockId();
-    setSaving(true);
-    try {
-      // Only a changed address is worth a round trip; a relabel is local.
-      const refetch = addressChanged ? await refetchLinkEmbed(nextUrl, blockId) : null;
-      const next = mergeLinkEmbedEdit(attrs, { url: nextUrl, title: draft.title }, refetch);
-      updateAttributes(next);
-      if (refetch?.stored) await insertAttachmentRow(refetch.stored);
+    // Only a changed address is worth a round trip; a relabel is local.
+    const refetch = draft.url !== url ? await refetchLinkEmbed(draft.url, blockId) : null;
+    const next = mergeLinkEmbedEdit(attrs, { url: draft.url, title: draft.text }, refetch);
+    updateAttributes(next);
+    setEditing(false);
+    if (refetch?.stored) await insertAttachmentRow(refetch.stored);
 
-      // Leave the block owning just this card's thumbnail. Not only the one id
-      // being replaced: a card edited before this cleaned up still carries those
-      // earlier versions, and nothing else will ever reclaim them — the orphan
-      // sweep only looks for files with no row, and the rail won't delete a
-      // block-owned file because that would strand the block pointing at it.
-      if (blockId && next.image) await keepOnlyBlockAttachment(blockId, next.image);
-      // A new address with no picture of its own: the block should now own none.
-      else if (blockId && attrs.image) await deleteEntityAttachments(blockId);
-      setEditing(false);
-    } finally {
-      setSaving(false);
-    }
+    // Leave the block owning just this card's thumbnail. Not only the one id
+    // being replaced: a card edited before this cleaned up still carries those
+    // earlier versions, and nothing else will ever reclaim them — the orphan
+    // sweep only looks for files with no row, and the rail won't delete a
+    // block-owned file because that would strand the block pointing at it.
+    if (blockId && next.image) await keepOnlyBlockAttachment(blockId, next.image);
+    // A new address with no picture of its own: the block should now own none.
+    else if (blockId && attrs.image) await deleteEntityAttachments(blockId);
   };
 
   if (editing) {
     return (
-      <NodeViewWrapper className="note-link-embed" contentEditable={false}>
-        <form
-          className="note-link-embed-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save();
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.preventDefault();
-              event.stopPropagation();
-              setEditing(false);
-            }
-          }}
-        >
-          <input
-            autoFocus
-            type="text"
-            value={draft.url}
-            onChange={(event) => setDraft((d) => ({ ...d, url: event.target.value }))}
-            placeholder="https://…"
-            aria-label="Web address"
-            disabled={saving}
-          />
-          <input
-            type="text"
-            value={draft.title}
-            onChange={(event) => setDraft((d) => ({ ...d, title: event.target.value }))}
-            placeholder="Title"
-            aria-label="Card title"
-            disabled={saving}
-          />
-          <div className="note-link-embed-form-actions">
-            <button type="button" onClick={() => setEditing(false)} disabled={saving}>
-              Cancel
-            </button>
-            <button type="submit" disabled={saving || !isEmbeddableUrl(draft.url)}>
-              {saving ? "Saving…" : "Save"}
-            </button>
-          </div>
-        </form>
+      <NodeViewWrapper className="note-link-embed rounded-[18px] border border-border bg-card p-3.5" contentEditable={false}>
+        <LinkForm link={{ url, text: title }} textName="Title" canSave={isEmbeddableUrl} onSave={save} onCancel={() => setEditing(false)} />
       </NodeViewWrapper>
     );
   }
 
   return (
-    <NodeViewWrapper className="note-link-embed" contentEditable={false}>
-      {/* A card's own actions. The editor's link toolbar can't serve one: that
-          edits a link *mark*, and a card is a node — there is no mark to change,
-          and removing it means removing the block. */}
-      <div className="note-link-embed-actions not-in-picture">
-        <button
-          type="button"
-          title="Open in browser"
-          aria-label="Open in browser"
-          onClick={() => window.open(url, "_blank", "noopener,noreferrer")}
+    <NodeViewWrapper
+      className="note-link-embed relative flex overflow-hidden rounded-[18px] border border-border bg-card font-sans transition-colors hover:bg-accent/40 max-sm:flex-col-reverse sm:min-h-26"
+      contentEditable={false}
+    >
+      <div className="flex min-w-0 flex-1 flex-col gap-1 pt-1.5 pr-1.5 pb-3.5 pl-4">
+        <div className="flex h-11 items-center gap-1.5 text-[13px] text-muted-foreground sm:h-8">
+          <Link2 className="size-3.5 shrink-0" aria-hidden />
+          <span className="min-w-0 flex-1 truncate">{host || url}</span>
+          <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
+            {/* Above the link, which covers the card. */}
+            <DropdownMenuTrigger aria-label="Link actions" className="not-in-picture relative z-1 grid size-11 shrink-0 place-items-center rounded-full outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:size-8">
+              <Ellipsis className="size-4" aria-hidden />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-44">
+              <DropdownMenuItem onClick={() => void copyLink(url, toast)}>
+                <Copy aria-hidden />
+                Copy link
+              </DropdownMenuItem>
+              {editor.isEditable ? (
+                <>
+                  <DropdownMenuItem onClick={() => setEditing(true)}>
+                    <Pencil aria-hidden />
+                    Edit
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem variant="destructive" onClick={() => deleteNode()}>
+                    <Trash2 aria-hidden />
+                    Delete
+                  </DropdownMenuItem>
+                </>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+        {/* The whole card opens the page; the link is only its title, so the menu can sit beside it. */}
+        <a
+          href={url}
+          target="_blank"
+          rel="noreferrer noopener"
+          title={url}
+          className="line-clamp-2 pr-2.5 text-base leading-snug font-semibold text-foreground! no-underline! outline-none after:absolute after:inset-0 after:rounded-[18px] focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
         >
-          <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-        </button>
-        <button type="button" title="Copy link" aria-label="Copy link" onClick={copy}>
-          {copied ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
-        </button>
-        <button type="button" title="Edit link" aria-label="Edit link" className="note-edit-only" onClick={openEditor}>
-          <Pencil className="h-3.5 w-3.5" aria-hidden />
-        </button>
-        <button type="button" title="Remove card" aria-label="Remove card" className="note-edit-only" onClick={() => deleteNode()}>
-          <Trash2 className="h-3.5 w-3.5" aria-hidden />
-        </button>
+          {title || host || url}
+        </a>
+        {description ? <span className="line-clamp-2 pr-2.5 text-[13px] leading-normal text-muted-foreground">{description}</span> : null}
       </div>
-      {/* The anchor is the whole card. `contentEditable={false}` above means the
-          editor treats it as one unit, so a plain link here behaves. */}
-      <a href={url} target="_blank" rel="noreferrer noopener" className="note-link-embed-card" title={url}>
-        <span className="note-link-embed-body">
-          <span className="note-link-embed-host">
-            <Link2 className="h-3 w-3 shrink-0" aria-hidden />
-            {host || url}
-          </span>
-          <span className="note-link-embed-title">{title || host || url}</span>
-          {description ? <span className="note-link-embed-description">{description}</span> : null}
+      {image.url ? (
+        // Decorative: the title and description already say what the card is. As wide as a
+        // web page's own picture, so its words aren't cut off.
+        <span className="relative shrink-0 bg-muted max-sm:aspect-[1.91] sm:w-44">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={image.url} alt="" loading="lazy" className="absolute inset-0 size-full! max-w-none! rounded-none! object-cover" />
         </span>
-        {image.url ? (
-          // Decorative: the title and description already say what the card is.
-          <span className="note-link-embed-thumb">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={image.url} alt="" loading="lazy" />
-          </span>
-        ) : null}
-      </a>
+      ) : null}
     </NodeViewWrapper>
   );
 }
@@ -239,7 +194,6 @@ export const LinkEmbedNode = Node.create({
         "data-description": attrs.description,
         "data-image": attrs.image ?? "",
         "data-host": attrs.host,
-        class: "note-link-embed-card",
         target: "_blank",
         rel: "noreferrer noopener",
       }),

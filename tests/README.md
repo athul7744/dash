@@ -180,6 +180,7 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 - `block-persister.test.ts` / `block-persister.dom.test.ts` — hydrate/flush/decompose + remote reconcile.
 - `ink.dom.test.ts` — colored words, highlights and callouts: to a row and back unchanged, read by a schema that knows neither, made and changed from the menus, in and out as Markdown, and every color readable in both themes.
 - `block-style-menu.dom.test.tsx` — the Style entry: shows what the block has, a color and a callout replace each other, None clears either, and a to-do gets the colors only.
+- `link-menu.dom.test.tsx` — the bar by a link (edit, unlink, only open and copy when locked), a link card's menu, and that a finger on a card never brings up the keyboard.
 - `block-commands.dom.test.ts` — native Enter/Backspace/Delete/Tab/indent/outdent/move across every block type (paragraph, heading, task, quote, code, divider, multi-item), incl. undo, typing under a selected block, and chips never being selectable.
 - `block-normalize.dom.test.ts` — the one-content-node-per-block invariant (splits accidental "frankenblocks").
 - `slash-single.dom.test.ts` — slash detection (a line's start or after a space, never in a path or code) + apply: conversions that keep the line's words, dates inside it, and tables and dividers below it.

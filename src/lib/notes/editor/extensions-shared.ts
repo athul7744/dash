@@ -36,7 +36,6 @@ import { CalloutQuote, TextColor, TextHighlight } from "@/components/notes/NoteB
 import { BlockColor } from "@/components/notes/NoteBlockEditorColor";
 import {
   BlockColorShortcut,
-  LinkOpenControls,
   MarkdownLink,
   NotesArrowReplacement,
   NotesHorizontalRule,
@@ -126,7 +125,6 @@ export function buildSharedExtensions(codeBlock: TiptapNode): Extensions {
     // Cross-cutting behavior.
     BlockColor,
     MarkdownLink,
-    LinkOpenControls,
     NotesArrowReplacement,
     TaskShortcut,
     BlockColorShortcut,

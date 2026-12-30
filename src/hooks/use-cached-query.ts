@@ -26,7 +26,7 @@
  * that produced them.
  */
 
-import { useEffect, useMemo } from "react";
+import { useEffect } from "react";
 import { useQuery } from "@powersync/react";
 
 /**
@@ -79,7 +79,7 @@ export type CachedQueryResult<T> = {
  * usually need no cache, except when they gate the whole screen (event detail).
  */
 export function useCachedQuery<T>(sql: string, params: readonly unknown[] = [], options?: { reportFetching: boolean }): CachedQueryResult<T> {
-  const key = useMemo(() => `${sql}\u0000${JSON.stringify(params)}`, [sql, params]);
+  const key = `${sql}\u0000${JSON.stringify(params)}`;
 
   // `useQuery` compares parameters by value, so a fresh array each render is
   // fine; it re-subscribes only when the query or the values actually change.

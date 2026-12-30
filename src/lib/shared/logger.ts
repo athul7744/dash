@@ -5,16 +5,13 @@ export const LOG_LIMIT = 200;
 const STORAGE_KEY = 'keep-logs';
 
 /** Settings decides; until it has, the build does. */
-function readEnabled(): boolean {
-  try {
-    const chosen = window.localStorage.getItem(STORAGE_KEY);
-    if (chosen) return chosen === 'on';
-  } catch {
-    /* no window, or storage is blocked */
-  }
-  return process.env.NEXT_PUBLIC_ENABLE_LOG_VIEW === 'true';
+let logViewerEnabled = process.env.NEXT_PUBLIC_ENABLE_LOG_VIEW === 'true';
+try {
+  const chosen = window.localStorage.getItem(STORAGE_KEY);
+  if (chosen) logViewerEnabled = chosen === 'on';
+} catch {
+  /* no window, or storage is blocked */
 }
-let logViewerEnabled = readEnabled();
 
 export type LogLevel = 'info' | 'warn' | 'error';
 

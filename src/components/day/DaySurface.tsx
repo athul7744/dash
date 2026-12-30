@@ -161,7 +161,7 @@ export function DaySurface() {
   const journalPageId = userId ? systemPageId(userId, "journal", dateKey) : null;
   const hasJournalEntry = useJournalEntryDays(days).has(dateKey);
   const linkedJournals = useLinkedTargets(
-    useMemo(() => (userId ? [systemPageId(userId, "journal", dateKey)] : []), [userId, dateKey]),
+    useMemo(() => (journalPageId ? [journalPageId] : []), [journalPageId]),
   );
   const linkedFrom = useBacklinks(journalPageId);
 
@@ -296,7 +296,7 @@ export function DaySurface() {
             date={date}
             placeholder="Write about this day…"
             hasEntry={hasJournalEntry}
-            isLinked={!!userId && linkedJournals.has(systemPageId(userId, "journal", dateKey))}
+            isLinked={!!journalPageId && linkedJournals.has(journalPageId)}
           />
         </Section>
 

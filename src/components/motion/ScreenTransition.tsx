@@ -3,15 +3,15 @@
 import { ViewTransition, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 
-/** One item of an app's list: /day/2026-01-05, /events/<id>. The tracker's views are not. */
-const isInside = (pathname: string) => pathname.split("/").filter(Boolean).length > 1 && !pathname.startsWith("/tracker/");
-
 /**
  * Fades one screen into the next. A screen inside an app comes in from the right and
  * leaves that way. Used from a `template.tsx`, which Next mounts anew for each screen.
  */
 export function ScreenTransition({ children }: { children: ReactNode }) {
-  const motion = isInside(usePathname()) ? "screen-inside" : "screen";
+  const pathname = usePathname();
+  // Inside is one item of an app's list: /day/2026-01-05, /events/<id>. The tracker's views are not.
+  const inside = pathname.split("/").filter(Boolean).length > 1 && !pathname.startsWith("/tracker/");
+  const motion = inside ? "screen-inside" : "screen";
   return (
     <ViewTransition enter={motion} exit={motion} default="none">
       {children}

@@ -11,7 +11,7 @@
     "test:node": "vitest run",
     "test:dom": "vitest run --config vitest.dom.config.ts",
     "test:watch": "vitest",
-    "generate:icons": "node scripts/generate-icon-sprite.mjs"
+    "generate:icons": "node scripts/generate-icons.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.4.1",

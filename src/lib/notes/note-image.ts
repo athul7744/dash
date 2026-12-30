@@ -19,29 +19,6 @@ export function pictureScale(width: number, height: number): number | null {
   return scale < 1 ? null : scale;
 }
 
-/** The app's icons point into a separate file, which a picture can't load, so their shapes come in. */
-async function bringInIcons(root: HTMLElement): Promise<void> {
-  const files = new Map<string, Document>();
-  for (const use of root.querySelectorAll("use")) {
-    const [file, id] = (use.getAttribute("href") ?? "").split("#");
-    if (!file || !id) continue;
-    let sprite = files.get(file);
-    if (!sprite) {
-      sprite = new DOMParser().parseFromString(await (await fetch(file)).text(), "image/svg+xml");
-      files.set(file, sprite);
-    }
-    const symbol = sprite.getElementById(id);
-    if (!symbol) continue;
-    const shape = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    const viewBox = symbol.getAttribute("viewBox");
-    if (viewBox) shape.setAttribute("viewBox", viewBox);
-    shape.setAttribute("width", "32");
-    shape.setAttribute("height", "32");
-    for (const child of symbol.childNodes) shape.appendChild(document.importNode(child, true));
-    use.replaceWith(shape);
-  }
-}
-
 function copyOf(sheet: HTMLElement): HTMLElement {
   const copy = sheet.cloneNode(true) as HTMLElement;
   // A field's text isn't in its markup.
@@ -82,7 +59,6 @@ export async function pictureOfNote(sheet: HTMLElement): Promise<Blob> {
     if (label.scrollWidth <= label.clientWidth) label.style.overflow = "visible";
   }
   try {
-    await bringInIcons(copy);
     const width = copy.offsetWidth;
     const height = copy.offsetHeight;
     const pixelRatio = pictureScale(width, height);

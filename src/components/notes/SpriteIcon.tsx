@@ -1,8 +1,8 @@
 import { cn } from "@/lib/shared/utils";
 
 /**
- * Renders a Fluent Emoji icon from the SVG sprite in /icons/fluent-emoji.svg.
- * For emoji strings (detected by high codepoint), renders the emoji directly.
+ * A Fluent Emoji by name, from its own file in /icons/emoji. An emoji character is
+ * drawn as it is, by the device.
  */
 export function SpriteIcon({
   name,
@@ -23,15 +23,8 @@ export function SpriteIcon({
   }
 
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 32 32"
-      className={cn("shrink-0", className)}
-      aria-hidden="true"
-    >
-      <use href={`/icons/fluent-emoji.svg#${name}`} />
-    </svg>
+    // eslint-disable-next-line @next/next/no-img-element -- a small local SVG has nothing to optimize
+    <img src={emojiSrc(name)} alt="" width={size} height={size} decoding="sync" draggable={false} className={cn("shrink-0", className)} style={{ width: size, height: size }} />
   );
 }
 
@@ -39,3 +32,5 @@ export function SpriteIcon({
 export function isEmoji(value: string): boolean {
   return value.length > 0 && value.codePointAt(0)! > 255;
 }
+
+export const emojiSrc = (name: string) => `/icons/emoji/${name}.svg`;

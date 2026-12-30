@@ -59,7 +59,7 @@ describe("the sign-in check's matcher", () => {
     "/icon-192x192.png",
     "/icon.svg",
     "/favicon.ico",
-    "/icons/fluent-emoji.svg",
+    "/icons/emoji/airplane.svg",
     "/manifest.json",
     "/robots.txt",
     "/sw.js",

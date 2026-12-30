@@ -70,6 +70,8 @@ function publicAssets(dir = path.join(process.cwd(), "public"), prefix = ""): { 
   const skip = new Set(["sw.js", "sw.js.map"]);
   return readdirSync(dir).flatMap((name) => {
     if (prefix === "" && skip.has(name)) return [];
+    // Too many to fetch at install: `sw.ts` keeps the ones that are shown.
+    if (`${prefix}${name}` === "icons/emoji") return [];
     const full = path.join(dir, name);
     if (statSync(full).isDirectory()) return publicAssets(full, `${prefix}${name}/`);
     return [{

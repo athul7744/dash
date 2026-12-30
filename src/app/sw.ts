@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import { defaultCache } from "@serwist/next/worker";
 import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
-import { ExpirationPlugin, Serwist, StaleWhileRevalidate } from "serwist";
+import { CacheFirst, ExpirationPlugin, Serwist, StaleWhileRevalidate } from "serwist";
 
 import { OFFLINE_SHELLS, offlineShellFor } from "@/lib/shared/offline-shells";
 import { refuseRedirectedPrecache } from "@/lib/shared/precache-guard";
@@ -42,6 +42,10 @@ const serwist = new Serwist({
     })),
   },
   runtimeCaching: [
+    {
+      matcher: ({ url: { pathname }, sameOrigin }) => sameOrigin && pathname.startsWith("/icons/emoji/"),
+      handler: new CacheFirst({ cacheName: "emoji" }),
+    },
     // Serve the app shell + RSC payloads cache-first for instant launch and
     // instant in-app navigation. This is a single-user local-first app — data
     // comes from local SQLite, routes are statically prerendered — so a slightly

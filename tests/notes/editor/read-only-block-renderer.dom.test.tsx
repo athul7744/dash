@@ -9,6 +9,7 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
+import { ReadOnlyBlockRenderer } from "@/components/notes/ReadOnlyBlockRenderer";
 import { serializeNoteDocument } from "@/lib/notes/notes-content";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -21,7 +22,6 @@ function content(nodes: unknown[]): string {
 }
 
 async function render(blocks: Array<{ id: string; parent_block_id: string | null; sort_rank: string; type: string; content: string }>) {
-  const { ReadOnlyBlockRenderer } = await import("@/components/notes/ReadOnlyBlockRenderer");
   const container = document.createElement("div");
   document.body.appendChild(container);
   let root: Root | null = null;

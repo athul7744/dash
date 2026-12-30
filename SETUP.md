@@ -110,6 +110,45 @@ CREATE TABLE public.moods (
   UNIQUE (user_id, value)
 );
 
+-- Folders for notes: a tree by parent_id
+CREATE TABLE public.folders (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  color TEXT,
+  parent_id UUID REFERENCES public.folders(id) ON DELETE SET NULL,
+  sort_rank TEXT,
+  created_at TIMESTAMPTZ DEFAULT now(),
+  updated_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- Keys that encrypt items, each encrypted under the user's password. The server
+-- never sees the password or a key it could use.
+CREATE TABLE public.encryption_keys (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  purpose TEXT NOT NULL,
+  wrapped_key TEXT NOT NULL,
+  kdf TEXT NOT NULL, -- JSON, kept as text so it comes back exactly as written
+  version INTEGER NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT now(),
+  updated_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- The encrypted text of an item, such as a locked note. `item_id` has no foreign
+-- key: the app deletes these with their item. A key that still has text can't be
+-- deleted, since nothing else opens that text; deleting the user deletes both.
+CREATE TABLE public.encrypted_items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  item_type TEXT NOT NULL,
+  item_id UUID NOT NULL,
+  key_id UUID NOT NULL REFERENCES public.encryption_keys(id) ON DELETE NO ACTION,
+  version INTEGER NOT NULL,
+  data TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
 -- Notes pages table
 CREATE TABLE public.pages (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -118,7 +157,8 @@ CREATE TABLE public.pages (
   properties JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  deleted_at TIMESTAMPTZ -- soft-delete marker (trash); NULL = live
+  deleted_at TIMESTAMPTZ, -- soft-delete marker (trash); NULL = live
+  folder_id UUID REFERENCES public.folders(id) ON DELETE SET NULL -- NULL = in no folder
 );
 
 -- Notes blocks table
@@ -195,6 +235,9 @@ ALTER TABLE public.time_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.activity_types ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.daily_ratings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.moods ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.folders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.encryption_keys ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.encrypted_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.blocks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.edges ENABLE ROW LEVEL SECURITY;
@@ -226,6 +269,18 @@ CREATE POLICY "Users can CRUD own moods" ON public.moods
   FOR ALL USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);
 
+CREATE POLICY "Users can CRUD own folders" ON public.folders
+  FOR ALL USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "Users can CRUD own encryption_keys" ON public.encryption_keys
+  FOR ALL USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "Users can CRUD own encrypted_items" ON public.encrypted_items
+  FOR ALL USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
 CREATE POLICY "Users can CRUD own pages" ON public.pages
   FOR ALL USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);
@@ -252,6 +307,12 @@ CREATE POLICY "Users can CRUD own property_definitions" ON public.property_defin
 
 -- Indexes
 CREATE INDEX idx_time_logs_user_start ON time_logs (user_id, start_timestamp);
+CREATE INDEX idx_folders_user ON folders (user_id);
+CREATE INDEX idx_folders_parent ON folders (parent_id);
+CREATE INDEX idx_pages_folder ON pages (folder_id);
+CREATE INDEX idx_encryption_keys_user ON encryption_keys (user_id);
+CREATE INDEX idx_encrypted_items_item ON encrypted_items (user_id, item_type, item_id);
+CREATE INDEX idx_encrypted_items_key ON encrypted_items (key_id);
 CREATE INDEX idx_pages_user_title ON pages (user_id, title);
 CREATE INDEX idx_blocks_page_sort_rank ON blocks (page_id, sort_rank);
 CREATE INDEX idx_blocks_parent ON blocks (parent_block_id);
@@ -265,12 +326,13 @@ CREATE INDEX idx_attachments_user_path ON attachments (user_id, file_path);
 -- Table privileges for the browser client. RLS still restricts each user to their own rows.
 GRANT SELECT, INSERT, UPDATE, DELETE ON
   public.tasks, public.tags, public.time_logs, public.activity_types,
-  public.daily_ratings, public.moods, public.pages, public.blocks, public.edges,
-  public.entity_tags, public.attachments, public.property_definitions
+  public.daily_ratings, public.moods, public.folders, public.pages, public.blocks, public.edges,
+  public.entity_tags, public.attachments, public.property_definitions,
+  public.encryption_keys, public.encrypted_items
 TO authenticated;
 
 -- Publication for PowerSync replication
-CREATE PUBLICATION powersync FOR TABLE public.tasks, public.tags, public.time_logs, public.activity_types, public.daily_ratings, public.moods, public.pages, public.blocks, public.edges, public.entity_tags, public.attachments, public.property_definitions;
+CREATE PUBLICATION powersync FOR TABLE public.tasks, public.tags, public.time_logs, public.activity_types, public.daily_ratings, public.moods, public.folders, public.pages, public.blocks, public.edges, public.entity_tags, public.attachments, public.property_definitions, public.encryption_keys, public.encrypted_items;
 ```
 
 ### File storage bucket
@@ -393,11 +455,14 @@ streams:
       - SELECT * FROM daily_ratings WHERE daily_ratings.user_id = auth.user_id()
       - SELECT * FROM moods WHERE moods.user_id = auth.user_id()
       - SELECT * FROM property_definitions WHERE property_definitions.user_id = auth.user_id()
+      - SELECT * FROM folders WHERE folders.user_id = auth.user_id()
+      - SELECT * FROM encryption_keys WHERE encryption_keys.user_id = auth.user_id()
 
   # Bucket B: High Churn Content (Compacts perfectly with CLEAR because operations churn out)
   user_content:
     auto_subscribe: true
     queries:
+      - SELECT * FROM encrypted_items WHERE encrypted_items.user_id = auth.user_id()
       - SELECT * FROM pages WHERE pages.user_id = auth.user_id()
       - SELECT * FROM blocks WHERE blocks.user_id = auth.user_id()
       - SELECT * FROM edges WHERE edges.user_id = auth.user_id()
@@ -410,6 +475,20 @@ streams:
 4. Note your **PowerSync Instance URL**
 
 This needs to stay aligned with the tables created in the Supabase SQL Editor. If you add or rename synced tables later, update both the publication and the PowerSync stream queries together.
+
+### Update a project
+
+A project set up before a table was added needs that table once. In this order, so no row reaches the server before PowerSync sends it back:
+
+1. Run the newer files in [`supabase/migrations`](supabase/migrations), oldest first, in the Supabase SQL Editor. Each can be run twice without harm.
+2. Replace the PowerSync stream queries with the ones above, and deploy them.
+
+| Added | File | Needed for |
+| --- | --- | --- |
+| `folders`, `pages.folder_id` | `20261230_create_folders.sql` | Folders in Notes |
+| `encryption_keys`, `encrypted_items` | `20261230_create_encrypted_items.sql` | Locked notes |
+
+Until then the rest of Dash syncs as before, and Dash refuses to make a folder or lock a note on a device that syncs. It can check the tables, but not the stream queries: without those, a folder or the text of a locked note disappears from the device after the next download, though Supabase has it.
 
 The `tags` table holds tag definitions (name, color). Tag membership is normalized in `entity_tags` — one row per `(entity_id, tag_id)` with an `entity_kind` (`task` | `bookmark` | `event` | `note`) — the single source of truth for tags across every app, and the join behind cross-app "everything under a tag" queries.
 

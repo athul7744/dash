@@ -75,7 +75,8 @@ export function isForeignKeyViolation(error: { code?: string | null } | null | u
 
 /**
  * Upload order for a batch's upserts: a parent table before any table that
- * references it (`pages` → `blocks` → `attachments`, `tags` → `entity_tags`).
+ * references it (`folders` → `pages` → `blocks` → `attachments`, `tags` → `entity_tags`,
+ * `encryption_keys` → `encrypted_items`).
  *
  * The connector groups a batch's ops by table, which loses the order the writes
  * were made in — so without this a child row can reach the server before its
@@ -84,6 +85,9 @@ export function isForeignKeyViolation(error: { code?: string | null } | null | u
  * `tags` and lose every tag an import created.
  */
 export const PUT_TABLE_ORDER = [
+  "encryption_keys",
+  "encrypted_items",
+  "folders",
   "pages",
   "blocks",
   "tags",
@@ -100,6 +104,9 @@ export const DELETE_TABLE_ORDER = [
   "blocks",
   "tags",
   "pages",
+  "folders",
+  "encrypted_items",
+  "encryption_keys",
 ] as const;
 
 /** Sort tables by a preferred order, with anything unlisted last and alphabetical. */

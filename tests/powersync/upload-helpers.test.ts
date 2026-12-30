@@ -109,6 +109,16 @@ describe("orderTables", () => {
     expect(orderTables(["tags", "entity_tags"], PUT_TABLE_ORDER)).toEqual(["tags", "entity_tags"]);
   });
 
+  it("sends a folder before the notes in it, and deletes it after them", () => {
+    expect(orderTables(["blocks", "pages", "folders"], PUT_TABLE_ORDER)).toEqual(["folders", "pages", "blocks"]);
+    expect(orderTables(["folders", "pages"], DELETE_TABLE_ORDER)).toEqual(["pages", "folders"]);
+  });
+
+  it("sends a key before the text it opens, and deletes it after", () => {
+    expect(orderTables(["blocks", "encrypted_items", "encryption_keys"], PUT_TABLE_ORDER)).toEqual(["encryption_keys", "encrypted_items", "blocks"]);
+    expect(orderTables(["encryption_keys", "encrypted_items", "pages"], DELETE_TABLE_ORDER)).toEqual(["pages", "encrypted_items", "encryption_keys"]);
+  });
+
   it("reverses the order for deletes, so a child goes before its parent", () => {
     const order = orderTables(["pages", "blocks", "attachments", "tags", "entity_tags"], DELETE_TABLE_ORDER);
     expect(order.indexOf("attachments")).toBeLessThan(order.indexOf("blocks"));

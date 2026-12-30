@@ -33,17 +33,39 @@ const CRUD_BATCH_LIMIT = 1000;
 
 /** Rows per upsert request — a batch of a thousand blocks is several MB of JSON. */
 const UPSERT_CHUNK = 200;
+/** Each row is a whole note, up to a megabyte. */
+const ENCRYPTED_CHUNK = 10;
 
 /** Ids per delete request: PostgREST puts `id=in.(…)` in the URL, which has limits. */
 const DELETE_CHUNK = 100;
 
-/** Foreign keys between synced tables: a column, and the table it points into. */
+/**
+ * Foreign keys between synced tables: a column, and the table it points into. A row
+ * whose parent is gone from this device is dropped. `encrypted_items` is left out:
+ * it is in `MUST_ARRIVE`, so it never comes this far.
+ */
 const PARENTS: Record<string, [column: string, table: string][]> = {
   tasks: [['parent_id', 'tasks']],
+  folders: [['parent_id', 'folders']],
+  pages: [['folder_id', 'folders']],
   blocks: [['page_id', 'pages'], ['parent_block_id', 'blocks']],
   entity_tags: [['tag_id', 'tags']],
   attachments: [['page_id', 'pages'], ['block_id', 'blocks']],
 };
+
+/**
+ * Links the server clears when what they point at is deleted (ON DELETE SET NULL).
+ * A note filed in a folder that another device deleted is still a note: it goes up
+ * without the link, as the server would have left it.
+ */
+const LOOSE_LINKS: Record<string, string> = { folders: 'parent_id', pages: 'folder_id' };
+
+/**
+ * Tables whose rows are never set aside when the server refuses them. The deletes
+ * after such a row remove the plain text it replaces, so carrying on would leave the
+ * server with neither. Uploading stops until the cause is put right.
+ */
+const MUST_ARRIVE = new Set(['encryption_keys', 'encrypted_items']);
 
 /** Columns that are JSONB in Supabase but stored as TEXT in PowerSync. */
 export const JSON_COLUMNS: Record<string, Set<string>> = {
@@ -134,10 +156,10 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
       for (const table of orderTables(Object.keys(putOps), PUT_TABLE_ORDER)) {
         const records = [...putOps[table].values()];
         log.info(`BATCH PUT ${table}: ${records.length} record(s)`);
-        for (const part of chunk(records, UPSERT_CHUNK)) {
+        for (const part of chunk(records, table === 'encrypted_items' ? ENCRYPTED_CHUNK : UPSERT_CHUNK)) {
           const { error } = await this.client.from(table).upsert(part);
           if (!error) continue;
-          if (!isFatalResponseCode(error.code)) throw new UploadError(`PUT ${table} failed: ${error.message}`, error.code);
+          if (MUST_ARRIVE.has(table) || !isFatalResponseCode(error.code)) throw new UploadError(`PUT ${table} failed: ${error.message}`, error.code);
           // An upsert fails whole, so one bad row takes the good ones with it.
           refused.push(...(await this.upsertOneByOne(database, table, part)));
         }
@@ -159,7 +181,11 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
       // Execute PATCH operations individually (partial updates can't be easily batched)
       for (const op of patchOps) {
         log.info(`PATCH ${op.table}/${op.id}`, Object.keys(op.data).join(", "));
-        const { error } = await this.client.from(op.table).update(op.data).eq('id', op.id);
+        let { error } = await this.client.from(op.table).update(op.data).eq('id', op.id);
+        const loose = LOOSE_LINKS[op.table];
+        if (isForeignKeyViolation(error) && loose && op.data[loose]) {
+          ({ error } = await this.client.from(op.table).update({ ...op.data, [loose]: null }).eq('id', op.id));
+        }
         if (!error) continue;
         if (!isFatalResponseCode(error.code)) throw new UploadError(`PATCH ${op.table}/${op.id} failed: ${error.message}`, error.code);
         refused.push({ op, reason: error.message });
@@ -189,7 +215,8 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
    * A row can point at another in the same batch (a subtask at its task), so rows
    * refused for a missing parent are tried again as long as others get through.
    * One whose parent is gone from this device too is an orphan of a delete, and is
-   * dropped: there is nothing left for it to belong to.
+   * dropped: there is nothing left for it to belong to. A row in `LOOSE_LINKS`
+   * outlives its parent, so it is sent without the link first.
    */
   private async upsertOneByOne(database: AbstractPowerSyncDatabase, table: string, records: Record<string, unknown>[]) {
     const refused: { op: CollapsibleOp; reason: string }[] = [];
@@ -207,7 +234,25 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
       const own = (PARENTS[table] ?? []).filter(([, parent]) => parent === table).map(([column]) => column);
       const again = ({ record }: { record: Record<string, unknown> }) => progressed && own.some((column) => record[column]);
       waiting = orphans.filter(again).map(({ record }) => record);
-      for (const { record, reason } of orphans.filter((orphan) => !again(orphan))) {
+      const loose = LOOSE_LINKS[table];
+      const stuck = orphans.filter((orphan) => !again(orphan));
+      const stuckIds = new Set(stuck.map(({ record }) => record.id));
+      const left: typeof stuck = [];
+      for (const orphan of stuck) {
+        const { record } = orphan;
+        // Not one whose folder is itself stuck here: that folder may yet go up.
+        if (loose && record[loose] && !stuckIds.has(record[loose])) {
+          const { error } = await this.client.from(table).upsert({ ...record, [loose]: null });
+          if (!error) continue;
+          if (!isFatalResponseCode(error.code)) throw new UploadError(`PUT ${table} failed: ${error.message}`, error.code);
+        }
+        left.push(orphan);
+      }
+      if (left.length < stuck.length && own.includes(loose)) {
+        waiting = [...waiting, ...left.map(({ record }) => record)];
+        continue;
+      }
+      for (const { record, reason } of left) {
         if (await this.parentIsHere(database, table, record)) refused.push({ op: { kind: 'put', table, id: String(record.id), data: record }, reason });
         else log.warn(`Dropping orphaned ${table} row ${String(record.id)}: its parent was deleted`);
       }

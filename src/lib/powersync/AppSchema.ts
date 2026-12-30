@@ -79,14 +79,58 @@ export const moodsTable = new Table({
   created_at: column.text
 });
 
-export const pagesTable = new Table({
+/** A key that encrypts items, itself encrypted under a password. Never holds the key or the password as they are. */
+export const encryptionKeysTable = new Table({
   user_id: column.text,
-  title: column.text,
-  properties: column.text, // stored as JSON string
+  purpose: column.text, // what it is for, e.g. 'notes'
+  wrapped_key: column.text, // base64
+  kdf: column.text, // JSON: how the password becomes the key that opens this one
+  version: column.integer,
   created_at: column.text,
-  updated_at: column.text,
-  deleted_at: column.text // soft-delete marker (trash); NULL = live
+  updated_at: column.text
 });
+
+/**
+ * An item's private content, encrypted. A save adds a row and deletes the one it was
+ * based on, so two devices saving at once leave two rows and lose nothing.
+ */
+export const encryptedItemsTable = new Table(
+  {
+    user_id: column.text,
+    item_type: column.text, // e.g. 'note'
+    item_id: column.text, // no foreign key: the app deletes these with their item
+    key_id: column.text, // encryption_keys.id
+    version: column.integer, // the format of `data`
+    data: column.text, // base64
+    created_at: column.text
+  },
+  { indexes: { item: ['item_type', 'item_id'] } }
+);
+
+/** Where notes live: a tree by `parent_id`. A note is in one folder or in none. */
+export const foldersTable = new Table({
+  user_id: column.text,
+  name: column.text,
+  color: column.text, // a color name from TAG_COLORS
+  parent_id: column.text, // another folder; NULL = top level
+  sort_rank: column.text,
+  created_at: column.text,
+  updated_at: column.text
+});
+
+export const pagesTable = new Table(
+  {
+    user_id: column.text,
+    title: column.text,
+    properties: column.text, // stored as JSON string
+    created_at: column.text,
+    updated_at: column.text,
+    deleted_at: column.text, // soft-delete marker (trash); NULL = live
+    folder_id: column.text // the folder a note is in; NULL = none
+  },
+  // An open folder's notes, and those in every folder or none, newest first.
+  { indexes: { folder: ['folder_id', 'updated_at'], updated: ['updated_at'] } }
+);
 
 export const blocksTable = new Table(
   {
@@ -164,6 +208,9 @@ export const rejectedUploadsTable = new Table(
   { localOnly: true }
 );
 
+/** What this device remembers for itself, such as which locked notes it has cleared the old copies of. */
+export const deviceStateTable = new Table({ value: column.text }, { localOnly: true });
+
 export const AppSchema = new Schema({
   tasks: tasksTable,
   tags: tagsTable,
@@ -171,13 +218,17 @@ export const AppSchema = new Schema({
   activity_types: activityTypesTable,
   daily_ratings: dailyRatingsTable,
   moods: moodsTable,
+  folders: foldersTable,
+  encryption_keys: encryptionKeysTable,
+  encrypted_items: encryptedItemsTable,
   pages: pagesTable,
   blocks: blocksTable,
   edges: edgesTable,
   entity_tags: entityTagsTable,
   attachments: attachmentsTable,
   property_definitions: propertyDefinitionsTable,
-  rejected_uploads: rejectedUploadsTable
+  rejected_uploads: rejectedUploadsTable,
+  device_state: deviceStateTable
 });
 
 export type Database = (typeof AppSchema)['types'];

@@ -24,9 +24,12 @@ export function SpriteIcon({
 
   return (
     // eslint-disable-next-line @next/next/no-img-element -- a small local SVG has nothing to optimize
-    <img src={emojiSrc(name)} alt="" width={size} height={size} decoding="sync" draggable={false} className={cn("shrink-0", className)} style={{ width: size, height: size }} />
+    <img src={emojiSrc(name)} onLoad={showAtOnce} alt="" width={size} height={size} decoding="sync" draggable={false} className={cn("shrink-0", className)} style={{ width: size, height: size }} />
   );
 }
+
+/** React holds a change of screen until its new images have loaded, up to 0.8s, unless they have an `onLoad`. */
+const showAtOnce = () => {};
 
 /** Returns true if the string is a Unicode emoji rather than a lucide icon name. */
 export function isEmoji(value: string): boolean {

@@ -4,7 +4,7 @@
 
 import { readdirSync } from "node:fs";
 
-import { isEmoji } from "@/components/notes/SpriteIcon";
+import { SpriteIcon, isEmoji } from "@/components/notes/SpriteIcon";
 import { findIcons } from "@/components/notes/IconPickerPanel";
 
 const names = (search: string) => findIcons(search).map((icon) => icon.n);
@@ -12,6 +12,11 @@ const names = (search: string) => findIcons(search).map((icon) => icon.n);
 it("has a file for every icon it offers", () => {
   const files = new Set(readdirSync("public/icons/emoji"));
   expect(findIcons("").filter((icon) => !isEmoji(icon.n) && !files.has(`${icon.n}.svg`))).toEqual([]);
+});
+
+it("never makes a change of screen wait for an icon to load", () => {
+  // React waits for a new image unless it has an `onLoad` or is lazy.
+  expect(SpriteIcon({ name: "rocket" }).props.onLoad).toBeTypeOf("function");
 });
 
 it("puts an icon with that name before one that is only about it", () => {

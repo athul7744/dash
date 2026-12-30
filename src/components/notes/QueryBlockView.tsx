@@ -223,12 +223,17 @@ export function QueryBlockView({
                         size={12}
                         className="h-3 w-3 opacity-60"
                       />
-                      <SortableHeader
-                        label={getPropertyName(colId, definitions)}
-                        propertyId={colId}
-                        sort={config.sort}
-                        onSort={(sort) => updateConfig({ ...config, sort })}
-                      />
+                      {colId === "__tags__" ? (
+                        // A note can have several tags, so there is nothing to sort by.
+                        <span className="truncate text-[13px] font-medium text-muted-foreground">Tags</span>
+                      ) : (
+                        <SortableHeader
+                          label={getPropertyName(colId, definitions)}
+                          propertyId={colId}
+                          sort={config.sort}
+                          onSort={(sort) => updateConfig({ ...config, sort })}
+                        />
+                      )}
                     </div>
                   );
                 })}

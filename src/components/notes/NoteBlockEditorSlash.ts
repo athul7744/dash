@@ -3,6 +3,7 @@ import { Calendar, CalendarDays, CalendarPlus, CircleCheckBig, Code2, Database, 
 
 import { DATE_TOKEN_NODE_TYPE, formatDateLabel, getRelativeDate } from "@/lib/notes/date-tokens";
 import { CALLOUTS, CALLOUT_KINDS, type CalloutKind } from "@/lib/notes/editor/callout";
+import { INK_COLORS, inkName, type InkColor } from "@/lib/notes/editor/ink";
 import { TASK_EMBED_NODE_TYPE } from "@/lib/notes/editor/task-embed";
 import { encodeQueryConfig } from "@/lib/notes/query-block-content";
 import { filterSlashCommands, groupSlashCommands, type SlashCommandSection } from "@/lib/notes/slash-command-filter";
@@ -409,95 +410,20 @@ function setBlockColor(editor: Editor, color: string | null) {
   }
 }
 
+const OTHER_NAMES: Partial<Record<InkColor, string[]>> = { gray: ["grey"], purple: ["violet"] };
+
 export const colorSlashCommands: SlashCommand[] = [
-  {
-    id: "color-gray",
+  ...INK_COLORS.map((color): SlashCommand => ({
+    id: `color-${color}`,
     section: "color",
-    title: "Gray",
-    description: "Gray background.",
-    shortcut: "/gray",
+    title: inkName(color),
+    description: `A ${color} background.`,
+    shortcut: `/${color}`,
     icon: Paintbrush,
-    keywords: ["color", "background", "gray", "grey"],
+    keywords: ["color", "background", color, ...(OTHER_NAMES[color] ?? [])],
     createContent: () => emptyDocument(),
-    execute: (editor) => setBlockColor(editor, "gray"),
-  },
-  {
-    id: "color-brown",
-    section: "color",
-    title: "Brown",
-    description: "Brown background.",
-    shortcut: "/brown",
-    icon: Paintbrush,
-    keywords: ["color", "background", "brown"],
-    createContent: () => emptyDocument(),
-    execute: (editor) => setBlockColor(editor, "brown"),
-  },
-  {
-    id: "color-orange",
-    section: "color",
-    title: "Orange",
-    description: "Orange background.",
-    shortcut: "/orange",
-    icon: Paintbrush,
-    keywords: ["color", "background", "orange"],
-    createContent: () => emptyDocument(),
-    execute: (editor) => setBlockColor(editor, "orange"),
-  },
-  {
-    id: "color-yellow",
-    section: "color",
-    title: "Yellow",
-    description: "Yellow background.",
-    shortcut: "/yellow",
-    icon: Paintbrush,
-    keywords: ["color", "background", "yellow"],
-    createContent: () => emptyDocument(),
-    execute: (editor) => setBlockColor(editor, "yellow"),
-  },
-  {
-    id: "color-green",
-    section: "color",
-    title: "Green",
-    description: "Green background.",
-    shortcut: "/green",
-    icon: Paintbrush,
-    keywords: ["color", "background", "green"],
-    createContent: () => emptyDocument(),
-    execute: (editor) => setBlockColor(editor, "green"),
-  },
-  {
-    id: "color-blue",
-    section: "color",
-    title: "Blue",
-    description: "Blue background.",
-    shortcut: "/blue",
-    icon: Paintbrush,
-    keywords: ["color", "background", "blue"],
-    createContent: () => emptyDocument(),
-    execute: (editor) => setBlockColor(editor, "blue"),
-  },
-  {
-    id: "color-purple",
-    section: "color",
-    title: "Purple",
-    description: "Purple background.",
-    shortcut: "/purple",
-    icon: Paintbrush,
-    keywords: ["color", "background", "purple", "violet"],
-    createContent: () => emptyDocument(),
-    execute: (editor) => setBlockColor(editor, "purple"),
-  },
-  {
-    id: "color-pink",
-    section: "color",
-    title: "Pink",
-    description: "Pink background.",
-    shortcut: "/pink",
-    icon: Paintbrush,
-    keywords: ["color", "background", "pink", "red"],
-    createContent: () => emptyDocument(),
-    execute: (editor) => setBlockColor(editor, "pink"),
-  },
+    execute: (editor) => setBlockColor(editor, color),
+  })),
   {
     id: "color-none",
     section: "color",

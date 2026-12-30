@@ -8,7 +8,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
 import { BLOCK_NODE_TYPE, DEFAULT_BLOCK_TYPE, TASK_BLOCK_TYPE } from "@/lib/notes/editor/block-document";
 import { parseDateToken } from "@/lib/notes/date-tokens";
-import { BLOCK_COLORS } from "@/components/notes/NoteBlockEditorColor";
+import { INK_COLORS } from "@/lib/notes/editor/ink";
 import { TASK_LINE_NODE } from "@/components/notes/editor/TaskLineNode";
 
 // ---------------------------------------------------------------------------
@@ -279,7 +279,7 @@ export const NotesImage = Image.extend({
 // Block color shortcut  —  !<color> / !none
 // ---------------------------------------------------------------------------
 
-const blockColorRegex = new RegExp(`^!(${Object.keys(BLOCK_COLORS).join("|")}|none|nocolor)\\s$`, "i");
+const blockColorRegex = new RegExp(`^!(${INK_COLORS.join("|")}|none|nocolor)\\s$`, "i");
 
 /**
  * Typed block-color trigger (no markdown standard): `!blue `, `!none `, … at the

@@ -9,8 +9,12 @@
 
 import type { JSONContent } from "@tiptap/core";
 
-export const INK_COLORS = ["gray", "brown", "red", "orange", "yellow", "green", "blue", "purple", "pink"] as const;
+import type { ItemColor } from "@/lib/shared/item-colors";
+
+/** The colours in a note, for words, highlights and whole blocks: the item colours that can be told apart as text. */
+export const INK_COLORS = ["gray", "brown", "red", "orange", "yellow", "lime", "green", "teal", "cyan", "blue", "indigo", "purple", "pink"] as const satisfies readonly ItemColor[];
 export type InkColor = (typeof INK_COLORS)[number];
+export const inkName = (color: InkColor) => color[0].toUpperCase() + color.slice(1);
 export type InkKind = "text" | "highlight";
 
 export const INK_MARKS: Record<InkKind, string> = { text: "textColor", highlight: "textHighlight" };

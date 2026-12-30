@@ -32,19 +32,6 @@ import { createTask } from "@/lib/tasks/create-task";
 import { AnchoredMenu, EDITOR_MENU_HEADING, EDITOR_MENU_ITEM, type MenuAnchor } from "./menu-position";
 import { TaskPrompt } from "./TaskPrompt";
 
-// Swatch fill per block-color command — the saturated hues from the
-// `.block-color-*` rules in globals.css (readable on both themes).
-const COLOR_SWATCH: Record<string, string> = {
-  gray: "oklch(0.75 0.02 250)",
-  brown: "oklch(0.65 0.08 50)",
-  orange: "oklch(0.78 0.12 55)",
-  yellow: "oklch(0.85 0.12 90)",
-  green: "oklch(0.72 0.12 155)",
-  blue: "oklch(0.68 0.10 240)",
-  purple: "oklch(0.68 0.12 295)",
-  pink: "oklch(0.72 0.12 345)",
-};
-
 export function SlashMenuLayer({
   editor,
   containerRef,
@@ -410,10 +397,7 @@ export function SlashMenuLayer({
                     command.id === "color-none" ? (
                       <span className="size-4 shrink-0 rounded-full border border-dashed border-muted-foreground/60" />
                     ) : (
-                      <span
-                        className="size-4 shrink-0 rounded-full border border-black/10 dark:border-white/20"
-                        style={{ backgroundColor: COLOR_SWATCH[command.id.replace("color-", "")] }}
-                      />
+                      <span data-ink={command.id.replace("color-", "")} className="size-4 shrink-0 rounded-full bg-(--ink)" />
                     )
                   ) : (
                     <Icon className="size-4 shrink-0 text-muted-foreground" />

@@ -5,7 +5,8 @@ import { EDITOR_MENU_ACTION, EDITOR_MENU_DELETE, EDITOR_MENU_HEADING, EDITOR_MEN
 import { CALLOUT_ICONS } from "@/components/notes/NoteBlockEditorSlash";
 import type { BlockStyle } from "@/lib/notes/editor/block-commands";
 import { CALLOUTS, CALLOUT_KINDS } from "@/lib/notes/editor/callout";
-import { BLOCK_COLORS, type BlockColorKey } from "@/components/notes/NoteBlockEditorColor";
+import { INK_COLORS, inkName } from "@/lib/notes/editor/ink";
+import { cn } from "@/lib/shared/utils";
 
 const ACTION_ICONS: Record<BlockContextMenuActionId, typeof ArrowUp> = {
   "move-up": ArrowUp,
@@ -25,17 +26,7 @@ const TEXT_STYLE_ICONS: Record<BlockContextMenuTextStyle, typeof ArrowUp> = {
   "heading-5": Heading5,
 };
 
-const COLOR_DOT_CLASSES: Record<BlockColorKey, string> = {
-  gray: "bg-[oklch(0.7_0.01_250)]",
-  brown: "bg-[oklch(0.55_0.08_50)]",
-  orange: "bg-[oklch(0.7_0.15_55)]",
-  yellow: "bg-[oklch(0.8_0.15_90)]",
-  green: "bg-[oklch(0.65_0.15_150)]",
-  blue: "bg-[oklch(0.6_0.15_240)]",
-  purple: "bg-[oklch(0.6_0.15_300)]",
-  pink: "bg-[oklch(0.65_0.15_345)]",
-};
-
+const STYLE_CELL = "flex size-11 items-center justify-center rounded-xl outline-none hover:bg-accent focus:bg-accent aria-checked:bg-accent sm:size-9";
 const CHIP = "flex h-11 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-popover-foreground outline-none hover:bg-accent focus:bg-accent aria-checked:bg-accent sm:h-8";
 
 type StyleMenuProps = {
@@ -56,12 +47,15 @@ export function BlockStyleMenu({ current, canCallout, onSelect }: StyleMenuProps
   });
   return (
     <div role="menu" aria-label="Style">
-      <div className="grid w-fit grid-cols-8">
-        {(Object.keys(BLOCK_COLORS) as BlockColorKey[]).map((color) => (
-          <button key={color} {...item({ color }, current?.color === color)} aria-label={BLOCK_COLORS[color].label} title={BLOCK_COLORS[color].label} className="flex size-10 items-center justify-center rounded-xl outline-none hover:bg-accent focus:bg-accent aria-checked:bg-accent sm:size-8">
-            <span className={`size-[18px] rounded-full ${COLOR_DOT_CLASSES[color]}`} />
+      <div className="grid w-fit grid-cols-7">
+        {INK_COLORS.map((color) => (
+          <button key={color} {...item({ color }, current?.color === color)} aria-label={inkName(color)} title={inkName(color)} className={STYLE_CELL}>
+            <span data-ink={color} className="size-[18px] rounded-full bg-(--ink)" />
           </button>
         ))}
+        <button {...item(null, current === null)} aria-label="None" title="None" className={cn(STYLE_CELL, "text-muted-foreground")}>
+          <X className="size-[18px]" aria-hidden />
+        </button>
       </div>
       <div className="flex max-w-[320px] flex-wrap items-center">
         {canCallout &&
@@ -74,10 +68,6 @@ export function BlockStyleMenu({ current, canCallout, onSelect }: StyleMenuProps
               </button>
             );
           })}
-        <button {...item(null, current === null)} className={CHIP}>
-          <X className="size-4 text-muted-foreground" aria-hidden />
-          None
-        </button>
       </div>
     </div>
   );
@@ -139,7 +129,7 @@ export function BlockContextMenuContent({ textStyle, style, moves, onTextStyle, 
         {styling.icon}
         Style
         <span className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">
-          {style?.color ? <span className={`size-3.5 rounded-full ${COLOR_DOT_CLASSES[style.color]}`} /> : null}
+          {style?.color ? <span data-ink={style.color} className="size-3.5 rounded-full bg-(--ink)" /> : null}
           {style?.callout ? CALLOUTS[style.callout].label : null}
           <ChevronRight aria-hidden />
         </span>

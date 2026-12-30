@@ -15,7 +15,7 @@
  * original block keeps its id/edges and the new one gets a fresh id.
  */
 
-import type { BlockColorKey } from "@/components/notes/NoteBlockEditorColor";
+import type { InkColor } from "@/lib/notes/editor/ink";
 import type { CalloutKind } from "@/lib/notes/editor/callout";
 import type { EditorState, Transaction } from "@tiptap/pm/state";
 import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
@@ -623,7 +623,7 @@ export function typeBelowBlock(state: EditorState, dispatch: Dispatch, text: str
 }
 
 /** A block is coloured or is a callout, never both. */
-export type BlockStyle = { color: BlockColorKey; callout?: undefined } | { callout: CalloutKind; color?: undefined };
+export type BlockStyle = { color: InkColor; callout?: undefined } | { callout: CalloutKind; color?: undefined };
 
 export function blockStyle(block: PMNode): BlockStyle | null {
   const { callout, color } = block.firstChild?.attrs ?? {};

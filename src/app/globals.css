@@ -1764,25 +1764,33 @@ html[data-tabbing] .note-image-selected :is(img, .note-image-placeholder) {
   font-size: 0.85em;
 }
 
-/* Coloured words and highlights (`lib/notes/editor/ink.ts`). */
-[data-ink="gray"], [data-highlight="gray"] { --ink: #5c5c68; --mark: #dcdce2; }
-.dark [data-ink="gray"], .dark [data-highlight="gray"] { --ink: #a3a3ad; }
-[data-ink="brown"], [data-highlight="brown"] { --ink: #85552f; --mark: #ecd9c6; }
-.dark [data-ink="brown"], .dark [data-highlight="brown"] { --ink: #d0a07a; }
-[data-ink="red"], [data-highlight="red"] { --ink: #b91c1c; --mark: #ffcccc; }
-.dark [data-ink="red"], .dark [data-highlight="red"] { --ink: #f87171; }
-[data-ink="orange"], [data-highlight="orange"] { --ink: #a8430a; --mark: #ffd9b0; }
-.dark [data-ink="orange"], .dark [data-highlight="orange"] { --ink: #fb923c; }
-[data-ink="yellow"], [data-highlight="yellow"] { --ink: #7d5900; --mark: #ffea85; }
-.dark [data-ink="yellow"], .dark [data-highlight="yellow"] { --ink: #facc15; }
-[data-ink="green"], [data-highlight="green"] { --ink: #15703b; --mark: #bdf0cd; }
-.dark [data-ink="green"], .dark [data-highlight="green"] { --ink: #4ade80; }
-[data-ink="blue"], [data-highlight="blue"] { --ink: #1d5bd6; --mark: #c9dfff; }
-.dark [data-ink="blue"], .dark [data-highlight="blue"] { --ink: #7ab2ff; }
-[data-ink="purple"], [data-highlight="purple"] { --ink: #7c3aed; --mark: #e2d4ff; }
-.dark [data-ink="purple"], .dark [data-highlight="purple"] { --ink: #b69cff; }
-[data-ink="pink"], [data-highlight="pink"] { --ink: #b51c65; --mark: #ffd0e4; }
-.dark [data-ink="pink"], .dark [data-highlight="pink"] { --ink: #f472b6; }
+/* The colours of words, highlights and whole blocks (`lib/notes/editor/ink.ts`). */
+[data-ink="gray"], [data-highlight="gray"], .block-color-gray { --ink: #5c5c68; --mark: #dcdce2; }
+.dark [data-ink="gray"], .dark [data-highlight="gray"], .dark .block-color-gray { --ink: #a3a3ad; }
+[data-ink="brown"], [data-highlight="brown"], .block-color-brown { --ink: #85552f; --mark: #ecd9c6; }
+.dark [data-ink="brown"], .dark [data-highlight="brown"], .dark .block-color-brown { --ink: #d0a07a; }
+[data-ink="red"], [data-highlight="red"], .block-color-red { --ink: #b91c1c; --mark: #ffcccc; }
+.dark [data-ink="red"], .dark [data-highlight="red"], .dark .block-color-red { --ink: #f87171; }
+[data-ink="orange"], [data-highlight="orange"], .block-color-orange { --ink: #a8430a; --mark: #ffd9b0; }
+.dark [data-ink="orange"], .dark [data-highlight="orange"], .dark .block-color-orange { --ink: #fb923c; }
+[data-ink="yellow"], [data-highlight="yellow"], .block-color-yellow { --ink: #7d5900; --mark: #ffea85; }
+.dark [data-ink="yellow"], .dark [data-highlight="yellow"], .dark .block-color-yellow { --ink: #facc15; }
+[data-ink="lime"], [data-highlight="lime"], .block-color-lime { --ink: #4a7010; --mark: #ddf2ae; }
+.dark [data-ink="lime"], .dark [data-highlight="lime"], .dark .block-color-lime { --ink: #a3e635; }
+[data-ink="green"], [data-highlight="green"], .block-color-green { --ink: #15703b; --mark: #bdf0cd; }
+.dark [data-ink="green"], .dark [data-highlight="green"], .dark .block-color-green { --ink: #4ade80; }
+[data-ink="teal"], [data-highlight="teal"], .block-color-teal { --ink: #0f6e66; --mark: #b5eee4; }
+.dark [data-ink="teal"], .dark [data-highlight="teal"], .dark .block-color-teal { --ink: #2dd4bf; }
+[data-ink="cyan"], [data-highlight="cyan"], .block-color-cyan { --ink: #0e6f8a; --mark: #bcecf8; }
+.dark [data-ink="cyan"], .dark [data-highlight="cyan"], .dark .block-color-cyan { --ink: #22d3ee; }
+[data-ink="blue"], [data-highlight="blue"], .block-color-blue { --ink: #1d5bd6; --mark: #c9dfff; }
+.dark [data-ink="blue"], .dark [data-highlight="blue"], .dark .block-color-blue { --ink: #7ab2ff; }
+[data-ink="indigo"], [data-highlight="indigo"], .block-color-indigo { --ink: #4f46e5; --mark: #d9dbff; }
+.dark [data-ink="indigo"], .dark [data-highlight="indigo"], .dark .block-color-indigo { --ink: #939dff; }
+[data-ink="purple"], [data-highlight="purple"], .block-color-purple { --ink: #7c3aed; --mark: #e2d4ff; }
+.dark [data-ink="purple"], .dark [data-highlight="purple"], .dark .block-color-purple { --ink: #b69cff; }
+[data-ink="pink"], [data-highlight="pink"], .block-color-pink { --ink: #b51c65; --mark: #ffd0e4; }
+.dark [data-ink="pink"], .dark [data-highlight="pink"], .dark .block-color-pink { --ink: #f472b6; }
 /* In the dark a highlight is a wash of its own ink. */
 .dark :is([data-ink], [data-highlight]) { --mark: color-mix(in oklab, var(--ink) 28%, transparent); }
 [data-ink] { color: var(--ink); }
@@ -1831,6 +1839,7 @@ html[data-tabbing] .note-image-selected :is(img, .note-image-placeholder) {
 [class*="block-color-"] {
   border-radius: 14px;
   padding: 0.7rem 0.9rem;
+  background: color-mix(in oklab, var(--mark) 55%, var(--color-background));
 }
 /* The same box as a callout, so the grip goes down to the first line in both. */
 [class*="block-color-"] > .note-block-grip,
@@ -1847,23 +1856,7 @@ html[data-tabbing] .note-image-selected :is(img, .note-image-placeholder) {
   box-shadow: none !important;
 }
 
-.block-color-gray { background: oklch(0.945 0.006 250); }
-.block-color-brown { background: oklch(0.935 0.028 55); }
-.block-color-orange { background: oklch(0.945 0.045 65); }
-.block-color-yellow { background: oklch(0.96 0.065 95); }
-.block-color-green { background: oklch(0.95 0.05 155); }
-.block-color-blue { background: oklch(0.945 0.035 245); }
-.block-color-purple { background: oklch(0.94 0.035 300); }
-.block-color-pink { background: oklch(0.945 0.035 350); }
-
-.dark .block-color-gray { background: oklch(0.20 0.006 250); }
-.dark .block-color-brown { background: oklch(0.20 0.018 55); }
-.dark .block-color-orange { background: oklch(0.21 0.028 55); }
-.dark .block-color-yellow { background: oklch(0.22 0.028 90); }
-.dark .block-color-green { background: oklch(0.20 0.021 155); }
-.dark .block-color-blue { background: oklch(0.20 0.021 245); }
-.dark .block-color-purple { background: oklch(0.20 0.025 300); }
-.dark .block-color-pink { background: oklch(0.20 0.025 345); }
+.dark [class*="block-color-"] { background: color-mix(in oklab, var(--ink) 20%, var(--color-background)); }
 /* ── Horizontal scroller affordance ──
    Scrollbars are hidden app-wide, so this fade is the only cue that a row has
    more to show. Both bands track the scroller's own scroll position: a band is

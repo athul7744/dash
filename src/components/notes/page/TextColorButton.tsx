@@ -63,7 +63,7 @@ export function TextColorButton({
             <p aria-hidden className="px-2 pb-0.5 text-xs font-medium text-muted-foreground">
               {label}
             </p>
-            <div className="grid grid-cols-5">
+            <div className="grid grid-cols-7">
               {INK_COLORS.map((color) => (
                 <button key={color} type="button" aria-label={`${label} ${color}`} title={color} aria-pressed={ink[kind] === color} onClick={() => pick(kind, color)} className={cn(SWATCH, "capitalize", ink[kind] === color && "bg-accent")}>
                   <span {...{ [kind === "text" ? "data-ink" : "data-highlight"]: color }} className="grid size-7 place-items-center rounded-lg font-heading text-lg leading-none font-bold">

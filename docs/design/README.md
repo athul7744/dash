@@ -2,7 +2,7 @@
 
 The boards Dash's look is built from: 22 phone screens, 7 desktop screens, 4 in light mode, and two sheets that apply to all of them. Open any file in a browser. They need no build and no server, only a connection for the fonts.
 
-Everything in them is made up. The boards are still pictures in HTML: links between boards work, buttons do not.
+The boards are still pictures in HTML: links between boards work, buttons do not.
 
 ## What wins
 

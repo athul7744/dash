@@ -6,18 +6,19 @@ import { Download, File as FileIcon, Plus, Trash2 } from "lucide-react";
 import { OccurrenceLog } from "@/components/events/OccurrenceLog";
 import { dispatchOpenEntity } from "@/components/links/EntityRefNode";
 import { LocalGraphPanel } from "@/components/notes/graph/LocalGraphPanel";
-import { EntityTile } from "@/components/shell/EntityTile";
 import { SectionLabel } from "@/components/shell/SectionLabel";
 import { useAttachmentUrl } from "@/hooks/use-attachment-url";
 import { useOccurrences } from "@/hooks/use-events";
 import type { useBacklinks } from "@/hooks/use-links";
-import type { LinkedNoteReferenceRow, NoteAttachmentRow } from "@/hooks/use-notes";
-import { REF_KIND_APP, REF_KIND_ICON, type RefKind } from "@/lib/links/tokens";
+import type { LinkedNoteReferenceRow, NoteAttachmentRow, NoteBlockRow } from "@/hooks/use-notes";
 import { readPageBanner, writePageBanner } from "@/lib/notes/banner";
+import { countWords, wordCountLabel } from "@/lib/notes/word-count";
 import { nearScreen } from "@/lib/shared/near-screen";
 import { formatRelativeTime } from "@/lib/shared/utils";
 import { attachFile, deleteAttachment, MAX_ATTACHMENT_BYTES } from "@/lib/storage/attachments";
 
+import { LinkedRow } from "./LinkedRow";
+import { NoteMentions } from "./NoteMentions";
 import { LINKED_FROM_ID } from "./NoteOutline";
 import { attachmentLabel, getPageDescription } from "./utils";
 
@@ -35,7 +36,8 @@ export type NoteFootProps = {
   attachments: NoteAttachmentRow[];
   isLoadingAttachments: boolean;
   createdAt: string | null;
-  blockCount: number;
+  blocks: Pick<NoteBlockRow, "content">[];
+  isLocked?: boolean;
   onOpenPage: (pageId: string) => void;
 };
 
@@ -44,15 +46,20 @@ export type NoteFootProps = {
  * graph, its files, and what was logged against it. A section with nothing to
  * show isn't there, except the way to add a file.
  */
-export const NoteFoot = memo(function NoteFoot({ pageId, title, pageProperties, linkedReferences, linkedItems, attachments, isLoadingAttachments, createdAt, blockCount, onOpenPage }: NoteFootProps) {
+export const NoteFoot = memo(function NoteFoot({ pageId, title, pageProperties, linkedReferences, linkedItems, attachments, isLoadingAttachments, createdAt, blocks, isLocked = false, onOpenPage }: NoteFootProps) {
+  const words = useMemo(() => wordCountLabel(countWords(blocks.map((block) => block.content))), [blocks]);
+
   return (
     <footer aria-label="About this note" className="not-in-picture mt-9 border-t border-border">
       <LinkedFromSection pageId={pageId} title={title} references={linkedReferences} items={linkedItems} onOpenPage={onOpenPage} />
-      <FilesSection pageId={pageId} pageProperties={pageProperties} attachments={attachments} isLoading={isLoadingAttachments} />
+      <WhenNear>
+        <NoteMentions pageId={pageId} title={title} onOpenPage={onOpenPage} />
+      </WhenNear>
+      <FilesSection pageId={pageId} pageProperties={pageProperties} attachments={attachments} isLoading={isLoadingAttachments} isLocked={isLocked} />
       <LoggedHereSection pageId={pageId} />
       <p className="mt-5 text-[13px] text-muted-foreground">
         {createdAt ? `Created ${createdAt}. ` : null}
-        {blockCount} {blockCount === 1 ? "block" : "blocks"}.
+        {blocks.length} {blocks.length === 1 ? "block" : "blocks"}.{words ? ` ${words}.` : null}
       </p>
     </footer>
   );
@@ -97,61 +104,11 @@ function LinkedFromSection({ pageId, title, references, items, onOpenPage }: { p
             ) : null}
           </div>
         ) : null}
-        <WhenNear className="empty:hidden min-w-0 lg:flex-1">
+        <WhenNear className={`empty:hidden min-w-0 lg:flex-1 ${count > 0 ? "" : "mt-7"}`}>
           <LocalGraphPanel pageId={pageId} onNavigateToPage={onOpenPage} />
         </WhenNear>
       </div>
     </section>
-  );
-}
-
-function LinkedRow({
-  kind,
-  label,
-  trailing,
-  snippet,
-  highlight,
-  onOpen,
-}: {
-  kind: RefKind;
-  label: string;
-  trailing?: string | null;
-  snippet?: string | null;
-  highlight?: string;
-  onOpen: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="group flex w-full items-start gap-3 border-t border-border py-3 text-left outline-none first:border-t-0 focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <EntityTile app={REF_KIND_APP[kind]} icon={REF_KIND_ICON[kind]} size={32} />
-      <span className="min-w-0 flex-1 self-center">
-        <span className="flex items-baseline gap-2">
-          <span className="min-w-0 flex-1 truncate text-[15px] font-semibold group-hover:underline">{label}</span>
-          {trailing ? <span className="shrink-0 text-[13px] text-muted-foreground">{trailing}</span> : null}
-        </span>
-        {snippet ? (
-          <span className="mt-0.5 line-clamp-2 font-serif text-[15px] leading-[1.45] text-muted-foreground">
-            <Highlighted text={snippet} term={highlight} />
-          </span>
-        ) : null}
-      </span>
-    </button>
-  );
-}
-
-/** The snippet with this note's own name picked out, so the link is easy to find in it. */
-function Highlighted({ text, term }: { text: string; term?: string }) {
-  const at = term ? text.toLocaleLowerCase().indexOf(term.toLocaleLowerCase()) : -1;
-  if (!term || at < 0) return text;
-  return (
-    <>
-      {text.slice(0, at)}
-      <span className="text-app">{text.slice(at, at + term.length)}</span>
-      {text.slice(at + term.length)}
-    </>
   );
 }
 
@@ -181,7 +138,7 @@ function WhenNear({ className, children }: { className?: string; children: React
 
 // ─── Files ───────────────────────────────────────────────────────────────────
 
-function FilesSection({ pageId, pageProperties, attachments, isLoading }: { pageId: string; pageProperties: Record<string, unknown>; attachments: NoteAttachmentRow[]; isLoading: boolean }) {
+function FilesSection({ pageId, pageProperties, attachments, isLoading, isLocked }: { pageId: string; pageProperties: Record<string, unknown>; attachments: NoteAttachmentRow[]; isLoading: boolean; isLocked: boolean }) {
   const banner = readPageBanner(pageProperties);
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -217,6 +174,7 @@ function FilesSection({ pageId, pageProperties, attachments, isLoading }: { page
                 key={attachment.id}
                 attachment={attachment}
                 isBanner={attachment.id === banner?.attachmentId}
+                isLocked={isLocked}
                 onDelete={() => {
                   void deleteAttachment(attachment);
                   // Otherwise the page keeps pointing at a file that is gone.
@@ -228,7 +186,7 @@ function FilesSection({ pageId, pageProperties, attachments, isLoading }: { page
         </>
       ) : null}
       <input ref={inputRef} type="file" multiple className="hidden" onChange={(event) => void addFiles(event)} aria-label="Files to add" tabIndex={-1} />
-      {!isLoading ? (
+      {!isLoading && !isLocked ? (
         <button
           type="button"
           disabled={busy}
@@ -244,7 +202,7 @@ function FilesSection({ pageId, pageProperties, attachments, isLoading }: { page
   );
 }
 
-function FileRow({ attachment, isBanner, onDelete }: { attachment: NoteAttachmentRow; isBanner: boolean; onDelete: () => void }) {
+function FileRow({ attachment, isBanner, isLocked, onDelete }: { attachment: NoteAttachmentRow; isBanner: boolean; isLocked: boolean; onDelete: () => void }) {
   const url = useAttachmentUrl(attachment);
   const isImage = (attachment.mime_type ?? "").startsWith("image/");
   const label = attachment.file_name || attachmentLabel(attachment.file_path);
@@ -265,14 +223,14 @@ function FileRow({ attachment, isBanner, onDelete }: { attachment: NoteAttachmen
         </span>
       )}
       <span className="min-w-0 flex-1 truncate text-[15px] font-medium" title={label}>{label}</span>
-      <span className="shrink-0 text-[13px] text-muted-foreground">{status}</span>
+      {status ? <span className="shrink-0 text-[13px] text-muted-foreground">{status}</span> : null}
       <span className="-mr-2 flex">
         {url ? (
           <a href={url} target="_blank" rel="noreferrer" download={label} title="Open" aria-label={`Open ${label}`} className={`${action} hover:text-foreground`}>
             <Download className="size-[17px]" aria-hidden />
           </a>
         ) : null}
-        {!inline ? (
+        {!inline && !isLocked ? (
           <button type="button" onClick={onDelete} title="Delete" aria-label={`Delete ${label}`} className={`${action} hover:text-red-700 dark:hover:text-red-300`}>
             <Trash2 className="size-[17px]" aria-hidden />
           </button>

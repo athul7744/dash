@@ -54,7 +54,7 @@ vi.mock("@/components/notes/page/NotesEditorContent", () => ({
 // A note that links here is among the references already, so it isn't counted twice.
 vi.mock("@/hooks/use-links", () => ({ useBacklinks: () => [{ kind: "note", id: "n", label: "N" }, { kind: "task", id: "t", label: "T" }, { kind: "quote", id: "q", label: "Q" }] }));
 vi.mock("@/components/notes/page/NoteFoot", () => ({
-  NoteFoot: ({ blockCount }: { blockCount: number }) => React.createElement("div", { "data-testid": "foot" }, blockCount),
+  NoteFoot: ({ blocks }: { blocks: unknown[] }) => React.createElement("div", { "data-testid": "foot" }, blocks.length),
 }));
 vi.mock("@/components/notes/NotesPageSkeleton", () => ({
   NotesEditorMainSkeleton: () => React.createElement("div", { "data-testid": "skeleton" }),

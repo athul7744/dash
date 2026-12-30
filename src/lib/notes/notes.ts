@@ -6,6 +6,7 @@ import { reconcileEntityRefs, REF_TYPE_SQL, type TitleIndex } from "@/lib/links/
 import { createNoteDocumentFromText, extractNoteText, normalizeNotePageTitle, serializeNoteDocument } from "@/lib/notes/notes-content";
 import { decomposeDoc, stampBlockIds } from "@/lib/notes/editor/block-document";
 import { diffBlocks } from "@/lib/notes/editor/block-diff";
+import { linkMentionIn } from "@/lib/notes/mentions";
 import { systemPageId, type SystemPageKind } from "@/lib/notes/system-pages";
 import { setEntityTags } from "@/lib/tags/entity-tags";
 import { db } from "@/lib/powersync/db";
@@ -110,6 +111,31 @@ export async function reconcileNoteBlockEdges(
   titleIndex?: TitleIndex,
 ) {
   await reconcileEntityRefs(blockId, [extractPlainText(content)], ctx ?? db, titleIndex);
+}
+
+/** Save a block's text if it still reads `from`, with its links and its page's date. False when it changed meanwhile. */
+async function replaceBlockContent(blockId: string, from: string, to: string): Promise<boolean> {
+  return db.writeTransaction(async (tx) => {
+    const [row] = await tx.getAll<{ page_id: string; content: string | null }>("SELECT page_id, content FROM blocks WHERE id = ?", [blockId]);
+    if (row?.content !== from) return false;
+    await tx.execute(`UPDATE blocks SET content = ?, updated_at = ${SQL_UTC_NOW_EXPRESSION} WHERE id = ?`, [to, blockId]);
+    await reconcileNoteBlockEdges(blockId, JSON.parse(to), tx);
+    await tx.execute(`UPDATE pages SET updated_at = ${SQL_UTC_NOW_EXPRESSION} WHERE id = ?`, [row.page_id]);
+    return true;
+  });
+}
+
+/** Make the first plain mention of `page` in a block a link to it. Null when it has none, or changed meanwhile. */
+export async function linkNoteMention(blockId: string, page: { id: string; title: string }): Promise<{ before: string; after: string } | null> {
+  const [row] = await db.getAll<{ content: string | null }>("SELECT content FROM blocks WHERE id = ?", [blockId]);
+  const before = row?.content;
+  const after = before ? linkMentionIn(before, page) : null;
+  return before && after && (await replaceBlockContent(blockId, before, after)) ? { before, after } : null;
+}
+
+/** Undo that, unless the block has been edited since. */
+export async function unlinkNoteMention(blockId: string, { before, after }: { before: string; after: string }): Promise<void> {
+  await replaceBlockContent(blockId, after, before);
 }
 
 async function createNotePage(input: CreatePageInput = {}) {

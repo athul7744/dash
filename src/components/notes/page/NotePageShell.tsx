@@ -461,7 +461,8 @@ export function NotePageShell({
                 attachments={attachments}
                 isLoadingAttachments={isLoadingAttachments}
                 createdAt={createdTimestamp?.absolute ?? null}
-                blockCount={displayBlocks.length}
+                blocks={displayBlocks}
+                isLocked={isLocked}
                 onOpenPage={onNavigateToPage}
               />
             ) : null

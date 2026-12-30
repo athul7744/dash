@@ -61,14 +61,14 @@ function copyOf(sheet: HTMLElement): HTMLElement {
   copy.querySelectorAll(".is-folded-away").forEach((part) => part.classList.remove("is-folded-away"));
   copy.querySelectorAll(".note-find").forEach((part) => part.classList.remove("note-find", "note-find-current"));
   copy.querySelectorAll("[contenteditable]").forEach((part) => part.removeAttribute("contenteditable"));
-  // The copy would start its entrance again, from nothing.
-  copy.querySelectorAll<HTMLElement>("*").forEach((part) => {
-    part.style.animation = "none";
-    part.style.transition = "none";
-  });
   copy.setAttribute("aria-hidden", "true");
   copy.inert = true;
   copy.style.cssText = `position:fixed;top:0;left:-10000px;box-sizing:border-box;width:${sheet.offsetWidth + EDGE * 2}px;padding:${EDGE}px;background:${getComputedStyle(document.body).backgroundColor}`;
+  // The copy would start its entrance again, from nothing: a blank picture.
+  for (const part of [copy, ...copy.querySelectorAll<HTMLElement>("*")]) {
+    part.style.animation = "none";
+    part.style.transition = "none";
+  }
   return copy;
 }
 
@@ -77,6 +77,10 @@ export async function pictureOfNote(sheet: HTMLElement): Promise<Blob> {
   const copy = copyOf(sheet);
   // Beside the note, so it takes the same colours and type.
   sheet.parentElement!.appendChild(copy);
+  // The picture's letters come out a hair wider, which would cut a label that just fits.
+  for (const label of copy.querySelectorAll<HTMLElement>(".truncate")) {
+    if (label.scrollWidth <= label.clientWidth) label.style.overflow = "visible";
+  }
   try {
     await bringInIcons(copy);
     const width = copy.offsetWidth;

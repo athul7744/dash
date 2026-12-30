@@ -4,7 +4,7 @@ const drawn = vi.hoisted(() => ({ html: "", animation: "" }));
 vi.mock("html-to-image", () => {
   const draw = async (node: HTMLElement) => {
     drawn.html = node.outerHTML;
-    drawn.animation = node.querySelector<HTMLElement>(".body")!.style.animation;
+    drawn.animation = [node, node.querySelector<HTMLElement>(".body")!].map((part) => part.style.animation).join();
     return new Blob(["x"], { type: "image/png" });
   };
   return { toBlob: draw, toPng: draw, toCanvas: draw };
@@ -23,6 +23,7 @@ it("draws the note without its controls, selection or entrance, and leaves the p
   expect(drawn.html).toContain("Words");
   expect(drawn.html).not.toContain("Add icon");
   expect(drawn.html).not.toContain("ProseMirror-selectednode");
-  expect(drawn.animation).toContain("none");
+  // The page itself too: still at the start of its fade, it would be drawn as nothing.
+  expect(drawn.animation).toBe("none,none");
   expect(document.body.innerHTML).toBe(before);
 });

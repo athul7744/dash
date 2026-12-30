@@ -1327,6 +1327,13 @@ body[data-display-font="bricolage"] {
   font-size: 1.125rem;
   line-height: 1.6;
 }
+/* A task's card in a note keeps its own type: its fields are editors too. */
+.note-sheet .note-task-embed .ProseMirror,
+.note-sheet .note-task-embed .ProseMirror p {
+  font: inherit;
+  color: inherit;
+  text-decoration: inherit;
+}
 .note-sheet .note-block { --note-first-line: 1.8rem; }
 .note-sheet .note-block:has(> .note-block-content > h1) { --note-first-line: 2.1rem; margin-top: 1.25rem; }
 .note-sheet .note-block:has(> .note-block-content > h2) { --note-first-line: 1.95rem; margin-top: 1.125rem; }

@@ -1,8 +1,9 @@
 import type { Editor, JSONContent } from "@tiptap/core";
-import { Calendar, CalendarDays, CalendarPlus, Code2, Database, Heading1, Heading2, Heading3, Heading4, Heading5, ImageIcon, Info, Lightbulb, Link2, ListTodo, Minus, OctagonAlert, Paintbrush, Quote, Sigma, SquareArrowOutUpRight, Table2, TextCursorInput, TriangleAlert, Type, type LucideIcon } from "lucide-react";
+import { Calendar, CalendarDays, CalendarPlus, CircleCheckBig, Code2, Database, Heading1, Heading2, Heading3, Heading4, Heading5, ImageIcon, Info, Lightbulb, Link2, ListTodo, Minus, OctagonAlert, Paintbrush, Quote, Sigma, SquareArrowOutUpRight, Table2, TextCursorInput, TriangleAlert, Type, type LucideIcon } from "lucide-react";
 
 import { DATE_TOKEN_NODE_TYPE, formatDateLabel, getRelativeDate } from "@/lib/notes/date-tokens";
 import { CALLOUTS, CALLOUT_KINDS, type CalloutKind } from "@/lib/notes/editor/callout";
+import { TASK_EMBED_NODE_TYPE } from "@/lib/notes/editor/task-embed";
 import { encodeQueryConfig } from "@/lib/notes/query-block-content";
 import { filterSlashCommands, groupSlashCommands, type SlashCommandSection } from "@/lib/notes/slash-command-filter";
 export type { SlashCommandSection } from "@/lib/notes/slash-command-filter";
@@ -21,7 +22,7 @@ export type SlashCommand = {
   blockType?: string;
   /** Marks a command handled specially by the menu UI (e.g. opening a picker)
    *  instead of inserting `createContent` directly. */
-  custom?: "date-picker" | "image-picker" | "link-embed" | "link";
+  custom?: "date-picker" | "image-picker" | "link-embed" | "link" | "task";
 };
 
 export const CALLOUT_ICONS: Record<CalloutKind, LucideIcon> = { note: Info, tip: Lightbulb, important: OctagonAlert, warning: TriangleAlert };
@@ -201,13 +202,25 @@ export const slashCommands: SlashCommand[] = [
     createContent: () => ({ type: "doc", content: [{ type: "blockquote", attrs: { callout: kind }, content: [{ type: "paragraph" }] }] }),
   })),
   {
+    id: "task",
+    section: "structure",
+    title: "Task",
+    description: "A task that is in Tasks too: a new one, or one you have.",
+    shortcut: "/task",
+    icon: CircleCheckBig,
+    keywords: ["task", "embed", "due", "reminder"],
+    custom: "task",
+    // The prompt replaces the slash text with the task; nothing to insert here.
+    createContent: () => emptyDocument(),
+  },
+  {
     id: "task-list",
     section: "structure",
-    title: "Task List",
-    description: "Checklist block with one item.",
+    title: "To-do",
+    description: "A checkbox that stays in this note.",
     shortcut: "/todo",
     icon: ListTodo,
-    keywords: ["task", "todo", "checklist", "checkbox"],
+    keywords: ["to-do", "todo", "checklist", "checkbox", "task list"],
     blockType: "task",
     createContent: () => emptyTaskDocument(),
   },
@@ -497,6 +510,15 @@ export const colorSlashCommands: SlashCommand[] = [
     execute: (editor) => setBlockColor(editor, null),
   },
 ];
+
+/** The task command once a task is chosen: it puts that one in the note. */
+export function embedTaskCommand(command: SlashCommand, task: { id: string; title: string }): SlashCommand {
+  return {
+    ...command,
+    custom: undefined,
+    createContent: () => ({ type: "doc", content: [{ type: TASK_EMBED_NODE_TYPE, attrs: { taskId: task.id, label: task.title } }] }),
+  };
+}
 
 /** Which slash commands a menu offers. "dates" is date actions only: the journal, table cells and quotes. */
 export type SlashScope = "all" | "dates";

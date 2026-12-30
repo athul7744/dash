@@ -14,6 +14,7 @@ import type { Transaction } from "@tiptap/pm/state";
 
 import {
   createDateDocument,
+  embedTaskCommand,
   getFilteredSlashCommands,
   getGroupedSlashCommands,
   type SlashCommand,
@@ -25,8 +26,11 @@ import { isBareUrl, pasteUrlAsLink } from "@/lib/notes/editor/markdown-paste";
 import { applySlashCommand, getSlashContext, type SlashContext } from "@/lib/notes/editor/slash-single";
 import { useToast } from "@/components/toast/ToastProvider";
 import { Calendar } from "@/components/ui/calendar";
+import { logger } from "@/lib/shared/logger";
+import { createTask } from "@/lib/tasks/create-task";
 
 import { AnchoredMenu, EDITOR_MENU_HEADING, EDITOR_MENU_ITEM, type MenuAnchor } from "./menu-position";
+import { TaskPrompt } from "./TaskPrompt";
 
 // Swatch fill per block-color command — the saturated hues from the
 // `.block-color-*` rules in globals.css (readable on both themes).
@@ -59,8 +63,8 @@ export function SlashMenuLayer({
   // that inserts the chosen date into the block the slash was typed in.
   const [datePicker, setDatePicker] = useState<{ command: SlashCommand; ctx: SlashContext; anchor: MenuAnchor } | null>(null);
   const datePickerRef = useRef<HTMLDivElement | null>(null);
-  // Open when the user chooses "Link" or "Link preview": a URL field anchored at
-  // the caret, which puts the address in the line, or a card for it in the note.
+  // Open when the user chooses "Link", "Link preview" or "Task": a field anchored at
+  // the caret, which puts the address in the line, or a card or a task in the note.
   const [linkPrompt, setLinkPrompt] = useState<{ command: SlashCommand; ctx: SlashContext; anchor: MenuAnchor } | null>(null);
   const [linkUrl, setLinkUrl] = useState("");
   const [fetchingLink, setFetchingLink] = useState(false);
@@ -162,7 +166,7 @@ export function SlashMenuLayer({
         });
         return;
       }
-      // Both links ask for the address first. The slash text stays put (doc
+      // Both links ask for the address first, and a task for which one. The slash text stays put (doc
       // unchanged) so `ctx` is still valid when one is given.
       if (command.custom) {
         setLinkPrompt({ command, ctx, anchor: caret ?? { left: 0, top: 0, bottom: 0 } });
@@ -201,6 +205,21 @@ export function SlashMenuLayer({
       editor.commands.focus();
     }
   }, [editor, linkPrompt, linkUrl, fetchingLink, toast]);
+
+  const putTask = async (task: { id: string; title: string } | { title: string }) => {
+    if (!editor || !linkPrompt || fetchingLink) return;
+    setFetchingLink(true);
+    try {
+      const id = "id" in task ? task.id : await createTask({ title: task.title });
+      applySlashCommand(editor, embedTaskCommand(linkPrompt.command, { id, title: task.title }), linkPrompt.ctx);
+      setLinkPrompt(null);
+    } catch (error) {
+      logger.error("Failed to add a task to a note", error);
+      toast({ kind: "failed", message: "Couldn't add the task. Try again." });
+    } finally {
+      setFetchingLink(false);
+    }
+  };
 
   const pickDate = useCallback(
     (date: Date | undefined) => {
@@ -299,6 +318,14 @@ export function SlashMenuLayer({
     return (
       <AnchoredMenu innerRef={datePickerRef} anchor={datePicker.anchor} containerRef={containerRef} data-slash-date-picker="true" className="z-50">
         <Calendar mode="single" autoFocus onSelect={pickDate} />
+      </AnchoredMenu>
+    );
+  }
+
+  if (linkPrompt?.command.custom === "task") {
+    return (
+      <AnchoredMenu innerRef={linkPromptRef} anchor={linkPrompt.anchor} containerRef={containerRef} data-slash-task-prompt="true" data-app="tasks" className="z-50 w-80 p-2">
+        <TaskPrompt busy={fetchingLink} onCreate={(title) => void putTask({ title })} onPick={(task) => void putTask(task)} />
       </AnchoredMenu>
     );
   }

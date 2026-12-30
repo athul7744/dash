@@ -50,6 +50,8 @@ interface TaskCardProps {
   onNewCancel?: () => void;
   /** The draft's row is written; the list shows it from here on. */
   onNewSaved?: () => void;
+  /** Off inside a note, which is itself one of the links. */
+  showLinks?: boolean;
 }
 
 /** A bare icon control on the card: 36px to look at on a phone, 44px to press. */
@@ -108,7 +110,7 @@ function SubtaskProgress({ done, total, barRef }: { done: number; total: number;
   );
 }
 
-export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNewSaved }: TaskCardProps) {
+export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNewSaved, showLinks = true }: TaskCardProps) {
   const db = usePowerSync();
   const persistedTaskState = task.state ?? "pending";
   // Local, editable copies of the persisted fields; each re-syncs when its prop
@@ -547,7 +549,7 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNe
             </div>
           </div>
 
-          {!isTrashed && !isNew ? <LinkedFrom targetId={task.id} className="mt-1.5" /> : null}
+          {showLinks && !isTrashed && !isNew ? <LinkedFrom targetId={task.id} className="mt-1.5" /> : null}
         </div>
       </div>
 

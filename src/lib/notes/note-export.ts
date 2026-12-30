@@ -12,6 +12,7 @@ import type { JSONContent } from "@tiptap/core";
 import { ENTITY_REF_NODE_TYPE } from "@/lib/links/tokens";
 import { DATE_TOKEN_NODE_TYPE } from "@/lib/notes/date-tokens";
 import { BLOCK_NODE_TYPE } from "@/lib/notes/editor/block-document";
+import { TASK_EMBED_NODE_TYPE } from "@/lib/notes/editor/task-embed";
 import { LINK_EMBED_NODE_TYPE, linkEmbedLabel, parseLinkEmbedAttrs } from "@/lib/notes/link-embed";
 import { serializeNoteDocumentToMarkdown } from "@/lib/notes/notes-content";
 
@@ -52,6 +53,7 @@ function plain(node: JSONContent): string {
     case "image":
       return node.attrs?.alt ?? "";
     case ENTITY_REF_NODE_TYPE:
+    case TASK_EMBED_NODE_TYPE:
       return node.attrs?.label ?? "";
     case DATE_TOKEN_NODE_TYPE:
       return node.attrs?.date ?? "";

@@ -11,7 +11,7 @@ describe("assignable item colors", () => {
     expect(TAG_COLORS).toEqual(ITEM_COLORS);
     expect(ACTIVITY_COLORS).toEqual(ITEM_COLORS);
     expect(MOOD_COLORS).toEqual(ITEM_COLORS);
-    expect(ITEM_COLORS).toHaveLength(23);
+    expect(ITEM_COLORS).toHaveLength(32);
     expect(ITEM_COLORS).toEqual(expect.arrayContaining(["olive", "blush", "red", "gray"]));
 
     for (const color of ITEM_COLORS) {

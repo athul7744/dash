@@ -65,6 +65,7 @@ vi.mock("@/components/shell/AppBar", () => ({ MoreMenu: () => null }));
 import { OPEN_ENTITY_EVENT } from "@/components/links/EntityRefNode";
 import { TagsSurface } from "@/components/tags/TagsSurface";
 import { ToastProvider } from "@/components/toast/ToastProvider";
+import { ITEM_COLORS } from "@/lib/shared/item-colors";
 
 let db: TestDatabase;
 const changed = () => act(() => { window.dispatchEvent(new Event("test:data")); });
@@ -269,7 +270,7 @@ describe("the edit sheet", () => {
 
   it("saves a color at once", async () => {
     const sheet = await edit();
-    expect(within(sheet).getAllByRole("button", { name: /^Select tag color/ })).toHaveLength(23);
+    expect(within(sheet).getAllByRole("button", { name: /^Select tag color/ })).toHaveLength(ITEM_COLORS.length);
     fireEvent.click(within(sheet).getByRole("button", { name: "Select tag color lime" }));
     await waitFor(() => expect(row().color).toBe("lime"));
   });

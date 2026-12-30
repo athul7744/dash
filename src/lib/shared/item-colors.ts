@@ -13,10 +13,30 @@ export const ITEM_COLOR_PALETTE = {
     tag: "bg-orange-100 text-orange-700 dark:bg-orange-800 dark:text-orange-200 border border-orange-200 dark:border-orange-700",
     cell: "bg-[#fb923c] text-[#0c0c0f]",
   },
+  peach: {
+    dot: "bg-[#fed7aa]", hex: "#fed7aa",
+    tag: "bg-orange-50 text-orange-700 dark:bg-orange-900 dark:text-orange-200 border border-orange-200 dark:border-orange-700",
+    cell: "bg-[#fed7aa] text-[#0c0c0f]",
+  },
+  rust: {
+    dot: "bg-[#c2410c]", hex: "#c2410c",
+    tag: "bg-orange-200 text-orange-900 dark:bg-orange-950 dark:text-orange-200 border border-orange-300 dark:border-orange-800",
+    cell: "bg-[#c2410c] text-white",
+  },
+  brown: {
+    dot: "bg-[#92400e]", hex: "#92400e",
+    tag: "bg-amber-200 text-amber-900 dark:bg-amber-950 dark:text-amber-200 border border-amber-300 dark:border-amber-800",
+    cell: "bg-[#92400e] text-white",
+  },
   yellow: {
     dot: "bg-[#facc15]", hex: "#facc15",
     tag: "bg-yellow-100 text-yellow-700 dark:bg-yellow-800 dark:text-yellow-200 border border-yellow-200 dark:border-yellow-700",
     cell: "bg-[#facc15] text-[#0c0c0f]",
+  },
+  mustard: {
+    dot: "bg-[#a16207]", hex: "#a16207",
+    tag: "bg-yellow-200 text-yellow-900 dark:bg-yellow-950 dark:text-yellow-200 border border-yellow-300 dark:border-yellow-800",
+    cell: "bg-[#a16207] text-white",
   },
   lime: {
     dot: "bg-[#a3e635]", hex: "#a3e635",
@@ -38,6 +58,11 @@ export const ITEM_COLOR_PALETTE = {
     tag: "bg-emerald-100 text-emerald-700 dark:bg-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-700",
     cell: "bg-[#34d399] text-[#0c0c0f]",
   },
+  mint: {
+    dot: "bg-[#a7f3d0]", hex: "#a7f3d0",
+    tag: "bg-emerald-50 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-700",
+    cell: "bg-[#a7f3d0] text-[#0c0c0f]",
+  },
   teal: {
     dot: "bg-[#2dd4bf]", hex: "#2dd4bf",
     tag: "bg-teal-100 text-teal-700 dark:bg-teal-800 dark:text-teal-200 border border-teal-200 dark:border-teal-700",
@@ -58,6 +83,11 @@ export const ITEM_COLOR_PALETTE = {
     tag: "bg-blue-100 text-blue-700 dark:bg-blue-800 dark:text-blue-200 border border-blue-200 dark:border-blue-700",
     cell: "bg-[#3b82f6] text-[#0c0c0f]",
   },
+  cobalt: {
+    dot: "bg-[#1d4ed8]", hex: "#1d4ed8",
+    tag: "bg-blue-200 text-blue-900 dark:bg-blue-950 dark:text-blue-200 border border-blue-300 dark:border-blue-800",
+    cell: "bg-[#1d4ed8] text-white",
+  },
   indigo: {
     dot: "bg-[#818cf8]", hex: "#818cf8",
     tag: "bg-indigo-100 text-indigo-700 dark:bg-indigo-800 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-700",
@@ -68,6 +98,11 @@ export const ITEM_COLOR_PALETTE = {
     tag: "bg-violet-100 text-violet-700 dark:bg-violet-800 dark:text-violet-200 border border-violet-200 dark:border-violet-700",
     cell: "bg-[#a78bfa] text-[#0c0c0f]",
   },
+  lavender: {
+    dot: "bg-[#ddd6fe]", hex: "#ddd6fe",
+    tag: "bg-violet-50 text-violet-700 dark:bg-violet-900 dark:text-violet-200 border border-violet-200 dark:border-violet-700",
+    cell: "bg-[#ddd6fe] text-[#0c0c0f]",
+  },
   purple: {
     dot: "bg-[#7c3aed]", hex: "#7c3aed",
     tag: "bg-purple-100 text-purple-700 dark:bg-purple-800 dark:text-purple-200 border border-purple-200 dark:border-purple-700",
@@ -77,6 +112,11 @@ export const ITEM_COLOR_PALETTE = {
     dot: "bg-[#e879f9]", hex: "#e879f9",
     tag: "bg-fuchsia-100 text-fuchsia-700 dark:bg-fuchsia-800 dark:text-fuchsia-200 border border-fuchsia-200 dark:border-fuchsia-700",
     cell: "bg-[#e879f9] text-[#0c0c0f]",
+  },
+  plum: {
+    dot: "bg-[#a21caf]", hex: "#a21caf",
+    tag: "bg-fuchsia-200 text-fuchsia-900 dark:bg-fuchsia-950 dark:text-fuchsia-200 border border-fuchsia-300 dark:border-fuchsia-800",
+    cell: "bg-[#a21caf] text-white",
   },
   pink: {
     dot: "bg-[#f472b6]", hex: "#f472b6",
@@ -92,6 +132,11 @@ export const ITEM_COLOR_PALETTE = {
     dot: "bg-[#fb7185]", hex: "#fb7185",
     tag: "bg-rose-100 text-rose-700 dark:bg-rose-800 dark:text-rose-200 border border-rose-200 dark:border-rose-700",
     cell: "bg-[#fb7185] text-[#0c0c0f]",
+  },
+  crimson: {
+    dot: "bg-[#be123c]", hex: "#be123c",
+    tag: "bg-rose-200 text-rose-900 dark:bg-rose-950 dark:text-rose-200 border border-rose-300 dark:border-rose-800",
+    cell: "bg-[#be123c] text-white",
   },
   red: {
     dot: "bg-[#ef4444]", hex: "#ef4444",

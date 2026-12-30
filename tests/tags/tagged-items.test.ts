@@ -70,6 +70,13 @@ describe("how much each tag holds", () => {
   });
 });
 
+it("previews a note by its first line, not one nested in it that ranks the same", async () => {
+  block("nested", "text", "n-1", { text: "inside" }, { parent_block_id: "z-first", sort_rank: "0|hzzzzz:" });
+  block("z-first", "text", "n-1", { text: "first" }, { sort_rank: "0|hzzzzz:" });
+  const [note] = await all<{ preview_content: string }>(taggedRowsQuery("note", ["read"]));
+  expect(JSON.parse(note.preview_content)).toEqual({ text: "first" });
+});
+
 describe("what does not count", () => {
   const hidden = async (kind: "task" | "note" | "bookmark" | "highlight" | "event", id: string) => {
     expect(await ids(taggedRowsQuery(kind, ["work"]))).not.toContain(id);

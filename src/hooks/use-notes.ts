@@ -84,7 +84,7 @@ const NOTE_PAGE_COLUMNS = [
 
 const NOTE_PAGE_SELECT = [
   "SELECT id, user_id, title, properties, created_at, updated_at,",
-  "  (SELECT content FROM blocks WHERE page_id = pages.id ORDER BY sort_rank ASC LIMIT 1) AS preview_content",
+  "  (SELECT content FROM blocks WHERE page_id = pages.id AND parent_block_id IS NULL ORDER BY sort_rank ASC LIMIT 1) AS preview_content",
   "FROM pages",
 ].join(" ");
 

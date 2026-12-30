@@ -102,7 +102,7 @@ const ROWS_SQL: Record<TaggedKind, string> = {
       CASE WHEN t.state = 'completed' THEN NULL ELSE COALESCE(NULLIF(t.due_date, ''), '9999') END,
       COALESCE(t.completed_at, t.created_at) DESC, t.id`,
   note: `SELECT m.id AS id, p.title AS title, p.properties AS properties, p.updated_at AS updated_at,
-      (SELECT content FROM blocks WHERE page_id = p.id ORDER BY sort_rank ASC LIMIT 1) AS preview_content,
+      (SELECT content FROM blocks WHERE page_id = p.id AND parent_block_id IS NULL ORDER BY sort_rank ASC LIMIT 1) AS preview_content,
       ${TAG_IDS}
     FROM (:matched) m JOIN pages p ON p.id = m.id
     ORDER BY p.updated_at DESC, p.id`,

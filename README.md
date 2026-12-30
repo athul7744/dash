@@ -85,8 +85,18 @@ Linking isn't limited to notes. Type `[[` in any item — a task (or subtask), b
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/folder-desktop.webp" width="76%" alt="The Trips folder, with a folder inside it and its notes, one of them locked, on a desktop">
+  <img src="docs/screenshots/folder-phone.webp" width="22%" alt="The Trips folder, with a folder inside it and its notes, one of them locked, on a phone">
+</p>
+
+<p align="center">
   <img src="docs/screenshots/note-desktop.webp" width="76%" alt="A trip note with a banner, tags, colored text and a callout, on a desktop">
   <img src="docs/screenshots/note-phone.webp" width="22%" alt="A trip note with a banner, tags, colored text and a callout, on a phone">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/locked-note-desktop.webp" width="76%" alt="A locked note, showing its title and tag and asking for the password, on a desktop">
+  <img src="docs/screenshots/locked-note-phone.webp" width="22%" alt="A locked note, showing its title and tag and asking for the password, on a phone">
 </p>
 
 <p align="center">

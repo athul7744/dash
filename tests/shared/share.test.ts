@@ -4,6 +4,7 @@ import {
   buildSharedTaskTitle,
   readIncomingSharePayload,
   resolveSharedLink,
+  sanitizeNextPath,
   type IncomingSharePayload,
 } from "@/lib/shared/share";
 import { extractFirstUrl } from "@/lib/tasks/tasks";
@@ -13,6 +14,17 @@ const payload = (over: Partial<IncomingSharePayload> = {}): IncomingSharePayload
   text: "",
   url: "",
   ...over,
+});
+
+describe("where a sign-in may lead", () => {
+  it("keeps a page of the app, with its query", () => {
+    expect(sanitizeNextPath("/tasks?new=1")).toBe("/tasks?new=1");
+  });
+
+  // A browser reads a backslash as a slash, and drops tabs and line breaks.
+  it.each([null, "", "https://other.test", "//other.test", "/\\other.test", "/\t/other.test", "/\n/other.test", "javascript:alert(1)", "/login?next=/"])("goes home instead of to %j", (next) => {
+    expect(sanitizeNextPath(next)).toBe("/");
+  });
 });
 
 describe("extractFirstUrl", () => {

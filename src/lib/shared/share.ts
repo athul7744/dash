@@ -67,9 +67,12 @@ export function buildSharedTaskTitle(
   return clampTaskTitle(parts.join("\n\n").trim() || "Shared item");
 }
 
+/**
+ * Only a page of this app may follow a sign-in. The address is parsed as a browser
+ * parses it, since `/\other.site` and `/<tab>/other.site` lead to another site too.
+ */
 export function sanitizeNextPath(next: string | null, fallback = "/"): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/login")) {
-    return fallback;
-  }
-  return next;
+  if (!next?.startsWith("/") || next.startsWith("/login")) return fallback;
+  const here = "http://app.invalid";
+  return URL.canParse(next, here) && new URL(next, here).origin === here ? next : fallback;
 }

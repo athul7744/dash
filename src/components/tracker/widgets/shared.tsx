@@ -100,6 +100,9 @@ export function HatchedEmpty({ label, className }: { label?: string; className?:
 
 /* ── Wheel list overlay ─────────────────────────────────────────── */
 
+/** Over a card's chart while it shows a list. A press anywhere on it closes it. */
+export const OVERLAY = "absolute z-10 overflow-hidden animate-in fade-in-0 duration-200";
+
 interface WheelOverlayProps {
   items: { name: string; hours: number; color: string; percentage: number }[];
   onClose: () => void;
@@ -108,7 +111,7 @@ interface WheelOverlayProps {
 export function WheelOverlay({ items, onClose }: WheelOverlayProps) {
   return (
     <div
-      className="absolute inset-0 flex items-center justify-center rounded-[18px] overflow-hidden z-10"
+      className={cn(OVERLAY, "inset-0 flex items-center justify-center rounded-[18px]")}
       onClick={onClose}
     >
       <div className="absolute inset-0 bg-card/85" />
@@ -127,12 +130,12 @@ interface ActivityItemProps {
 
 export function ActivityItem({ name, color, value }: ActivityItemProps) {
   return (
-    <div className="flex items-center justify-between text-sm">
-      <div className="flex items-center gap-1.5">
+    <div className="flex items-center justify-between gap-2 text-sm">
+      <div className="flex min-w-0 items-center gap-1.5">
         <span className="size-2.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
-        <span className="text-foreground font-medium">{name}</span>
+        <span className="truncate font-medium text-foreground">{name}</span>
       </div>
-      <span className="text-muted-foreground tabular-nums">{value}</span>
+      <span className="shrink-0 text-muted-foreground tabular-nums">{value}</span>
     </div>
   );
 }

@@ -44,12 +44,15 @@ export function DailyStacks({ days, data, colorMap, categoryMap }: WidgetProps) 
     });
   }, [days, data, colorMap, categoryMap, excludeSleep, today]);
 
+  // A day with nothing to list, as when sleep was all it had, counts as not picked.
+  const picked = selectedDay !== null && dailyData[selectedDay].segments.length > 0 ? dailyData[selectedDay] : null;
+
   const totalHours = dailyData.filter((d) => !d.isFuture).reduce((s, d) => s + d.total, 0);
 
   return (
     <div className="rounded-[18px] border border-border bg-card p-3 flex flex-col relative h-full min-h-[258px]">
-      <WidgetHeader icon={BarChart3} title="Daily" subtitle={totalHours > 0 ? `${totalHours}h` : undefined} className="relative z-20">
-          {selectedDay !== null && (
+      <WidgetHeader icon={BarChart3} title={picked?.day ?? "Daily"} subtitle={totalHours > 0 ? `${picked?.total ?? totalHours}h` : undefined} className="relative z-20">
+          {picked && (
             <DismissButton onClick={() => setSelectedDay(null)} />
           )}
           {totalHours > 0 && (
@@ -58,7 +61,7 @@ export function DailyStacks({ days, data, colorMap, categoryMap }: WidgetProps) 
       </WidgetHeader>
 
       <div className="flex-1">
-        <div className={cn("grid grid-cols-7 gap-[5px] items-end h-full min-h-[80px] transition-all duration-300 ease-in-out", selectedDay !== null && "opacity-15")}>
+        <div className={cn("grid grid-cols-7 gap-[5px] items-end h-full min-h-[80px] transition-all duration-300 ease-in-out", picked && "opacity-15")}>
           {dailyData.map((d, i) => (
             <button
               type="button"
@@ -72,7 +75,7 @@ export function DailyStacks({ days, data, colorMap, categoryMap }: WidgetProps) 
               {d.isFuture ? (
                 <span className="hatch w-full flex-1 rounded-md" />
               ) : d.total > 0 ? (
-                <div className="w-full flex flex-col-reverse rounded-md overflow-hidden" style={{ height: `${(d.total / 24) * 100}%`, minHeight: "6px", transition: "height 0.3s ease-in-out" }}>
+                <div className="bar-rise w-full flex flex-col-reverse rounded-md overflow-hidden" style={{ animationDelay: `${i * 30}ms`, height: `${(d.total / 24) * 100}%`, minHeight: "6px", transition: "height 0.3s ease-in-out" }}>
                   {d.segments.map((seg) => (
                     <div
                       key={seg.name}
@@ -91,8 +94,8 @@ export function DailyStacks({ days, data, colorMap, categoryMap }: WidgetProps) 
         </div>
 
         {/* Overlay list for selected day */}
-        {selectedDay !== null && dailyData[selectedDay].segments.length > 0 && (
-          <WheelOverlay items={dailyData[selectedDay].segments} onClose={() => setSelectedDay(null)} />
+        {picked && (
+          <WheelOverlay items={picked.segments} onClose={() => setSelectedDay(null)} />
         )}
       </div>
     </div>

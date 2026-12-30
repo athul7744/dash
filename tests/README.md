@@ -416,6 +416,9 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 - `tests/tracker/week-swipe.dom.test.tsx`
   Covers a swipe on the week going on or back by one, and a scroll, a short drag, the brushes, a painted day, text being edited and a second finger being left alone.
 
+- `tests/tracker/week-widgets.dom.test.tsx`
+  Covers what is picked in the cards under the week: it follows the data, moves from day to day, closes on a press, and never leaves a card dimmed with nothing picked.
+
 - `tests/tracker/hour-runs.test.ts`
   Covers `src/lib/tracker/hour-runs.ts`: joining neighbouring hours into blocks, the hours a fast drag skipped, whether a stroke fills or clears, and which hour is under a point.
 

@@ -37,6 +37,9 @@ export function SleepStats({ days, data, categoryMap }: WidgetProps) {
     return { dailySleep, totalHours, avg, min, max, daysTracked: withSleep.length };
   }, [days, data, categoryMap]);
 
+  // A day whose sleep was taken off can't be pressed again, so it lets go by itself.
+  const picked = selectedIdx !== null && stats?.dailySleep[selectedIdx]?.hours ? stats.dailySleep[selectedIdx] : null;
+
   if (!stats) {
     return (
       <div className="flex h-full flex-col rounded-[18px] border border-border bg-card p-4">
@@ -50,8 +53,8 @@ export function SleepStats({ days, data, categoryMap }: WidgetProps) {
     <div className="rounded-[18px] border border-border bg-card p-4 h-full">
       <WidgetHeader icon={Moon} title="Sleep" />
 
-      {selectedIdx !== null && stats.dailySleep[selectedIdx] ? (
-        <WidgetFigure value={stats.dailySleep[selectedIdx].hours} unit="hours" detail={stats.dailySleep[selectedIdx].day} />
+      {picked ? (
+        <WidgetFigure value={picked.hours} unit={picked.hours === 1 ? "hour" : "hours"} detail={picked.day} />
       ) : (
         <WidgetFigure value={stats.avg} unit="h average" detail={stats.min === stats.max ? `${stats.min}h every night` : `${stats.min} to ${stats.max}h a night`} />
       )}
@@ -59,7 +62,7 @@ export function SleepStats({ days, data, categoryMap }: WidgetProps) {
       {/* Mini bar chart for daily sleep */}
       <div className="grid h-[76px] grid-cols-7 gap-[5px]">
         {stats.dailySleep.map((d, i) => {
-          const isSelected = selectedIdx === i;
+          const isSelected = picked === d;
           return (
             <button
               type="button"
@@ -73,8 +76,8 @@ export function SleepStats({ days, data, categoryMap }: WidgetProps) {
             >
               <span className="flex w-full flex-1 items-end">
                 <span
-                  className={cn("w-full rounded-md bg-slate-500 transition-opacity", selectedIdx !== null && !isSelected && "opacity-40")}
-                  style={{ height: d.hours > 0 ? `${Math.min(100, Math.max((d.hours / 12) * 100, 8))}%` : 0 }}
+                  className={cn("bar-rise w-full rounded-md bg-slate-500 transition-[opacity,height] duration-300", picked && !isSelected && "opacity-40")}
+                  style={{ animationDelay: `${i * 30}ms`, height: d.hours > 0 ? `${Math.min(100, Math.max((d.hours / 12) * 100, 8))}%` : 0 }}
                 />
               </span>
               <span className={cn("text-xs leading-none", isSelected ? "font-semibold text-foreground" : "text-muted-foreground")}>{d.letter}</span>

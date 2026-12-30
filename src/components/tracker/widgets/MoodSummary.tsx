@@ -7,10 +7,10 @@ import { hourCellKey } from "@/lib/tracker/day-keys";
 import { cn } from "@/lib/shared/utils";
 import { WidgetProps, COLOR_HEX } from "./types";
 import { moodByValue, moodHex, moodRange, moodTier } from "@/lib/tracker/moods";
-import { WidgetHeader, WidgetFigure, ToggleButton, DismissButton, HatchedEmpty, ActivityItem } from "./shared";
+import { WidgetHeader, WidgetFigure, ToggleButton, DismissButton, HatchedEmpty, ActivityItem, OVERLAY } from "./shared";
 
 export function MoodSummary({ days, data, colorMap, categoryMap, ratings, moods }: WidgetProps) {
-  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [showInsights, setShowInsights] = useState(false);
   const range = moodRange(moods);
   const insights = useMemo(() => {
@@ -78,14 +78,15 @@ export function MoodSummary({ days, data, colorMap, categoryMap, ratings, moods 
 
   // Per-day detail for selected dot
   const dayDetail = useMemo(() => {
-    if (!selectedDay || !ratings) return null;
-    const score = ratings.get(selectedDay);
+    if (selectedDay === null || !ratings) return null;
+    const dateKey = format(days[selectedDay], "yyyy-MM-dd");
+    const score = ratings.get(dateKey);
     if (!score) return null;
 
     const counts: Record<string, number> = {};
     let sleepHours = 0;
     for (let h = 0; h < 24; h++) {
-      const key = hourCellKey(selectedDay, h);
+      const key = hourCellKey(dateKey, h);
       const cell = data.get(key);
       if (cell?.activityName) {
         if (categoryMap[cell.activityName] === "sleep") {
@@ -100,10 +101,7 @@ export function MoodSummary({ days, data, colorMap, categoryMap, ratings, moods 
       .slice(0, 3)
       .map(([name, hours]) => ({ name, hours, color: COLOR_HEX[colorMap[name]] || "#6b7280" }));
 
-    const day = days.find((d) => format(d, "yyyy-MM-dd") === selectedDay);
-    const dayName = day ? format(day, "EEEE") : selectedDay;
-
-    return { score, label: moodByValue(moods, score)?.label ?? "—", dayName, activities, sleepHours };
+    return { label: moodByValue(moods, score)?.label ?? "—", dayName: format(days[selectedDay], "EEEE"), activities, sleepHours };
   }, [selectedDay, ratings, data, days, colorMap, categoryMap, moods]);
 
   if (!insights || !ratings) {
@@ -131,10 +129,10 @@ export function MoodSummary({ days, data, colorMap, categoryMap, ratings, moods 
       )}
 
       <div className="mt-auto grid grid-cols-7 gap-[5px]">
-        {days.map((day) => {
+        {days.map((day, i) => {
           const dateKey = format(day, "yyyy-MM-dd");
           const mood = moodByValue(moods, ratings.get(dateKey));
-          const isSelected = selectedDay === dateKey;
+          const isSelected = dayDetail !== null && selectedDay === i;
           return (
             <button
               type="button"
@@ -143,10 +141,10 @@ export function MoodSummary({ days, data, colorMap, categoryMap, ratings, moods 
               aria-label={`${format(day, "EEEE")}: ${mood?.label ?? "not rated"}`}
               aria-pressed={isSelected}
               title={mood ? `${format(day, "EEE")}: ${mood.label}` : format(day, "EEE")}
-              onClick={() => setSelectedDay(isSelected ? null : dateKey)}
+              onClick={() => { setSelectedDay(isSelected ? null : i); setShowInsights(false); }}
               className={cn(
                 "flex min-w-0 flex-col items-center gap-[7px] rounded-md pt-2 outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-ring",
-                selectedDay !== null && !isSelected && "opacity-40",
+                dayDetail && !isSelected && "opacity-40",
               )}
             >
               <span
@@ -159,14 +157,13 @@ export function MoodSummary({ days, data, colorMap, categoryMap, ratings, moods 
         })}
       </div>
 
-      {/* Insights overlay — week insights + per-day detail */}
+      {/* The week's insights, or the picked day. A day leaves the dots free, to press another. */}
       {(showInsights || dayDetail) && (
         <div
-          className="absolute inset-x-0 top-12 bottom-0 flex flex-col rounded-b-[18px] overflow-hidden z-10"
+          className={cn(OVERLAY, "inset-x-0 top-12 flex flex-col bg-card", dayDetail ? "bottom-[62px]" : "bottom-0 rounded-b-[18px]")}
           onClick={() => { setShowInsights(false); setSelectedDay(null); }}
         >
-          <div className="absolute inset-0 bg-card/95" />
-          <div className="relative z-10 px-4 pt-1 pb-4 space-y-2 w-full overflow-y-auto flex-1" onClick={(e) => e.stopPropagation()}>
+          <div className={cn("w-full flex-1 overflow-y-auto px-4", dayDetail ? "space-y-0.5" : "space-y-2 pt-1 pb-4")}>
             {dayDetail ? (
               <>
                 <div className="text-sm font-semibold text-foreground mb-1">{dayDetail.dayName} · {dayDetail.label}</div>
@@ -193,6 +190,9 @@ export function MoodSummary({ days, data, colorMap, categoryMap, ratings, moods 
                 )}
                 {insights.sleepGood !== null && insights.sleepBad === null && (
                   <div className="text-sm text-muted-foreground">Slept {insights.sleepGood}h on good days</div>
+                )}
+                {!insights.bestDayActivity && insights.streak === 0 && insights.sleepGood === null && (
+                  <div className="text-sm text-muted-foreground">Nothing to tell yet. Log a few hours on the days you rate.</div>
                 )}
               </>
             )}

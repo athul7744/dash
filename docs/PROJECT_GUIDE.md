@@ -632,6 +632,7 @@ Important child components:
 - `src/components/tracker/widgets/*`
   - Weekly analytics and summaries. Below the full-width grid the Week view is a two-column region on desktop (`lg`): widgets on the left, the journal as a sticky column on the right; it stacks to one column on smaller screens.
   - Widget semantics (productive/passive split, sleep stats) are driven by each activity's `category`, threaded from the page as a name→category map — never inferred from the activity name
+  - The cards stay mounted from week to week, so a pick is kept as a day or a name and looked up in the data on each render. A pick with nothing to show counts as none
 
 - `src/components/journal/WeekJournalDiary.tsx`
   - The Week view's journal, in the right-hand column beside the widgets: one card with a row per day so far, each a `DailyJournalEntry` with its date, a link to that day, beside it (future days and entirely-future weeks are hidden). See [Journal](#journal).

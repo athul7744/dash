@@ -16,6 +16,5 @@ it("keeps the week's hours and productive share in the legend by day", () => {
   const legend = ["Productive3h (75%)", "Other0h", "Passive1h"];
   for (const entry of legend) expect(container.textContent).toContain(entry);
   fireEvent.click(screen.getByRole("button", { name: "By day" }));
-  expect(screen.queryByRole("button", { name: /Productive/ })).toBeNull();
   for (const entry of legend) expect(container.textContent).toContain(entry);
 });

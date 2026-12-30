@@ -59,7 +59,6 @@ export function WheelList({ items }: { items: WheelItem[] }) {
       ref={containerRef}
       className="relative w-full h-full overflow-y-auto px-3 scrollbar-none"
       style={{ scrollbarWidth: "none" }}
-      onClick={(e) => e.stopPropagation()}
     >
       {/* Top/bottom padding to allow first/last items to center */}
       <div style={{ height: containerHeight / 2 - itemHeight / 2 }} />
@@ -75,7 +74,7 @@ export function WheelList({ items }: { items: WheelItem[] }) {
         return (
           <div
             key={s.name}
-            className="flex items-center justify-between px-2 rounded-md"
+            className="flex items-center justify-between gap-2 px-2 rounded-md"
             style={{
               height: itemHeight,
               transform: `scale(${scale})`,
@@ -83,11 +82,11 @@ export function WheelList({ items }: { items: WheelItem[] }) {
               transition: "transform 0.15s ease-in-out, opacity 0.15s ease-in-out",
             }}
           >
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2">
               <span className="h-3 w-3 rounded-full shrink-0" style={{ backgroundColor: s.color }} />
-              <span className={cn("font-medium text-foreground", isCenter ? "text-base" : "text-sm")}>{s.name}</span>
+              <span className={cn("truncate font-medium text-foreground", isCenter ? "text-base" : "text-sm")}>{s.name}</span>
             </div>
-            <span className={cn("text-muted-foreground", isCenter ? "text-base" : "text-sm")}>{s.hours}h · {Math.round(s.percentage)}%</span>
+            <span className={cn("shrink-0 text-muted-foreground tabular-nums", isCenter ? "text-base" : "text-sm")}>{s.hours}h · {Math.round(s.percentage)}%</span>
           </div>
         );
       })}

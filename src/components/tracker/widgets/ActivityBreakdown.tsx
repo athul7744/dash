@@ -9,7 +9,7 @@ import { WidgetHeader, ToggleButton, WheelOverlay } from "./shared";
 
 export function ActivityBreakdown({ days, data, colorMap, categoryMap }: WidgetProps) {
   const [excludeSleep, setExcludeSleep] = useState(false);
-  const [selectedSlice, setSelectedSlice] = useState<{ name: string; hours: number } | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
   const [showList, setShowList] = useState(false);
   const today = startOfDay(new Date());
 
@@ -41,6 +41,9 @@ export function ActivityBreakdown({ days, data, colorMap, categoryMap }: WidgetP
       percentage: (hours / total) * 100,
     }));
   }, [activityHours, colorMap, categoryMap, excludeSleep]);
+
+  // Looked up each time: its hours change, and another week may not have it.
+  const selectedSlice = slices.find((slice) => slice.name === picked);
 
   const piePaths = useMemo(() => {
     if (slices.length === 0) return [];
@@ -79,7 +82,7 @@ export function ActivityBreakdown({ days, data, colorMap, categoryMap }: WidgetP
     <div className="rounded-[18px] border border-border bg-card p-3 flex flex-col relative h-full min-h-[258px]">
       <WidgetHeader icon={PieChart} title="Activity" className="relative z-20">
           {slices.length > 0 && (
-            <ToggleButton active={showList} onClick={() => { setShowList(!showList); setSelectedSlice(null); }} icon={List} label="Show as a list" iconOnly />
+            <ToggleButton active={showList} onClick={() => { setShowList(!showList); setPicked(null); }} icon={List} label="Show as a list" iconOnly />
           )}
           {sleepHours > 0 && (
             <ToggleButton active={excludeSleep} onClick={() => setExcludeSleep(!excludeSleep)} icon={Moon} label="Hide sleep" />
@@ -88,7 +91,7 @@ export function ActivityBreakdown({ days, data, colorMap, categoryMap }: WidgetP
 
       {/* Pie chart area */}
       <div className="flex-1 flex items-center justify-center">
-        {totalTracked === 0 ? (
+        {slices.length === 0 ? (
           <svg viewBox="0 0 100 100" className="h-52 w-52 sm:h-60 sm:w-60">
             <defs>
               <pattern id="hatch-activity" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
@@ -111,19 +114,19 @@ export function ActivityBreakdown({ days, data, colorMap, categoryMap }: WidgetP
                 fill={path.color}
                 stroke="var(--card)"
                 strokeWidth="0.5"
-                className="cursor-pointer hover:opacity-80"
+                className={cn("cursor-pointer", selectedSlice && selectedSlice.name !== path.name ? "opacity-35" : "hover:opacity-80")}
                 style={{ transition: "d 0.4s ease-in-out, opacity 0.3s ease-in-out, fill 0.3s ease-in-out" }}
-                onClick={(e) => { e.stopPropagation(); setSelectedSlice({ name: path.name, hours: path.hours }); setShowList(false); }}
+                onClick={() => { setPicked(picked === path.name ? null : path.name); setShowList(false); }}
               />
             ))}
-            <circle cx="50" cy="50" r="22" fill="var(--card)" className="cursor-pointer" onClick={() => { setSelectedSlice(null); setShowList(true); }} />
+            <circle cx="50" cy="50" r="22" fill="var(--card)" className="cursor-pointer" onClick={() => { setPicked(null); setShowList(!selectedSlice); }} />
             {selectedSlice ? (
               <>
                 <text x="50" y="47" textAnchor="middle" className="fill-foreground text-[6px] font-bold pointer-events-none tabular-nums">
                   {selectedSlice.hours}h
                 </text>
                 <text x="50" y="56" textAnchor="middle" className="fill-muted-foreground text-[6px] pointer-events-none">
-                  {selectedSlice.name}
+                  {selectedSlice.name.length > 12 ? `${selectedSlice.name.slice(0, 11)}…` : selectedSlice.name}
                 </text>
               </>
             ) : (

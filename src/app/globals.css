@@ -566,6 +566,19 @@ body[data-display-font="bricolage"] {
   from { opacity: 0; }
 }
 
+/* A chart's bars, once, as they first show. */
+.bar-rise, .bar-grow {
+  transform-origin: bottom left;
+  animation: barRise var(--motion-duration-slow) var(--motion-ease-standard) backwards;
+}
+.bar-grow { animation-name: barGrow; }
+@keyframes barRise {
+  from { transform: scaleY(0); }
+}
+@keyframes barGrow {
+  from { transform: scaleX(0); }
+}
+
 /* Smooth all property transitions by default on interactive elements */
 .transition-smooth {
   transition-property: background-color, border-color, color, box-shadow, opacity, transform;

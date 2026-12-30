@@ -3,13 +3,11 @@
 import { useRef } from "react";
 import type { TouchEvent } from "react";
 
-import { DURATION } from "@/lib/shared/motion";
+import { DURATION, still } from "@/lib/shared/motion";
 
 /** Sideways travel that counts, and what is needed to tell it from a scroll. */
 const COMMIT_PX = 60;
 const DECIDE_PX = 10;
-
-const still = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 /**
  * A sideways swipe with one finger: `onSwipe(1)` for the next, `onSwipe(-1)` for the

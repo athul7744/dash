@@ -13,9 +13,8 @@
  * leaves `transform` to Motion.
  */
 
-import { EASE } from "@/lib/shared/motion";
+import { EASE, still } from "@/lib/shared/motion";
 
-const still = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 const HOUSE = `cubic-bezier(${EASE.standard.join(",")})`;
 
 const MOVES = {

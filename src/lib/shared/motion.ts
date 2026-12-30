@@ -9,6 +9,9 @@
  * compatible with Motion's `variants` / `transition` props at each call site.
  */
 
+/** Whether the system asks for less movement. For code that moves things without Motion. */
+export const still = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+
 /** Seconds. Mirrors `--motion-duration-*` in globals.css. */
 export const DURATION = {
   fast: 0.12,

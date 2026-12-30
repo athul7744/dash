@@ -11,6 +11,7 @@ import { Drift } from "@/components/shell/Drift";
 import { dispatchOpenSettings } from "@/components/shell/open-settings";
 import { Button } from "@/components/ui/button";
 import { homeApp } from "@/lib/shared/destinations";
+import { still } from "@/lib/shared/motion";
 
 /**
  * Dash's layout, shared with its loading skeleton. Everything scrolls as one. The
@@ -56,7 +57,7 @@ export function DashFrame({ hero, children }: { hero: ReactNode; children: React
           <button
             type="button"
             aria-label="Show today's cards"
-            onClick={() => sections.current?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}
+            onClick={() => sections.current?.scrollIntoView({ behavior: still() ? "auto" : "smooth" })}
             className="mx-auto grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ChevronDown className="size-5" aria-hidden />

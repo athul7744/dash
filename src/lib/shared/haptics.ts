@@ -14,6 +14,8 @@
  * buzzes must also show what happened.
  */
 
+import { still } from "@/lib/shared/motion";
+
 /** Patterns, in milliseconds. Short enough to register as texture, not a buzz. */
 const PATTERNS = {
   /** A state changed: a task ticked, a cell painted. */
@@ -26,22 +28,12 @@ const PATTERNS = {
 
 export type HapticKind = keyof typeof PATTERNS;
 
-/**
- * Whether to stay quiet.
- *
- * There is no "reduce haptics" media query, so reduced-motion stands in for it:
- * someone who has asked the system for less movement is the same person who
- * doesn't want their phone twitching, and it means the escape hatch is one they
- * already have rather than another setting to find.
- */
-function silenced(): boolean {
-  if (typeof window === "undefined" || typeof navigator.vibrate !== "function") return true;
-  return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-}
-
 /** Buzz, if this device can and the user hasn't asked it not to. */
 export function haptic(kind: HapticKind = "tap"): void {
-  if (silenced()) return;
+  if (typeof window === "undefined" || typeof navigator.vibrate !== "function") return;
+  // There is no "reduce haptics" setting to ask for. Somebody who wants less movement
+  // doesn't want their phone twitching either.
+  if (still()) return;
   try {
     navigator.vibrate(PATTERNS[kind] as number | number[]);
   } catch {

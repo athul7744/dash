@@ -218,6 +218,9 @@ This folder holds the project's Vitest suites and lightweight test helpers.
 - `tests/shared/ranked-order.test.ts`
   Covers LexoRank ordering helpers for between-rank insertion, start/end ranks, and edge cases.
 
+- `tests/notes/notes-list-ahead.dom.test.tsx`
+  Covers the first visit to the list of notes: every query it draws from is among those read ahead, and nothing is kept while there are no notes.
+
 - `tests/shared/use-cached-query.dom.test.tsx`
   Covers the remembered-results cache behind screen-level lists: a first visit has nothing to show, what was read ahead shows on the first frame, a
   second paints the previous rows before the query returns, a real result always wins over a

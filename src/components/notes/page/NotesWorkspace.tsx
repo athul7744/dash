@@ -41,7 +41,7 @@ import { SEARCH_POPUP_CLOSE_ANIMATION_MS } from "@/components/ui/search-popup";
 import { useEdgeSwipe } from "@/hooks/use-edge-swipe";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useNewItemParam } from "@/hooks/use-new-item-param";
-import { useAllNotePages, useAllNotePagesWithPreview, useFavoriteNotePages, useRecentNotePages } from "@/hooks/use-notes";
+import { useAllNotePages, useAllNotePagesWithPreview, useFavoriteNotePages, useRecentNotePages, RECENT_PAGE_SIZE } from "@/hooks/use-notes";
 import { usePageNavStack } from "@/hooks/use-page-nav-stack";
 import { useSettled } from "@/hooks/use-settled";
 import { useAllTags } from "@/hooks/use-tags";
@@ -52,9 +52,7 @@ import { getApp } from "@/lib/shared/apps";
 
 const notesApp = getApp("notes");
 
-/** How many pages the list loads at a time as you scroll. */
-const RECENT_PAGE_SIZE = 16;
-/** The same while a tag is chosen: most of what loads is then filtered out. */
+/** How many the list loads at a time while a tag is chosen: most of what loads is then filtered out. */
 const RECENT_PAGE_SIZE_FILTERED = 128;
 
 /**

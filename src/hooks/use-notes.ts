@@ -121,11 +121,40 @@ const NOTE_PAGE_SELECT = [
 // Excludes trashed pages (deleted_at set) so they only appear in /trash.
 const NOTE_PAGE_WHERE = "WHERE json_extract(properties, '$.kind') IS NULL AND deleted_at IS NULL";
 
+const RECENT_PAGES_QUERY = [NOTE_PAGE_SELECT, NOTE_PAGE_WHERE, "ORDER BY updated_at DESC, created_at DESC", "LIMIT ?"].join(" ");
+const FAVORITE_PAGES_QUERY = [
+  NOTE_PAGE_SELECT,
+  NOTE_PAGE_WHERE,
+  "  AND json_extract(properties, '$.favorite') = 1",
+  "ORDER BY updated_at DESC, created_at DESC",
+].join(" ");
+const ALL_PAGES_QUERY = [NOTE_PAGE_COLUMNS, NOTE_PAGE_WHERE, "ORDER BY title COLLATE NOCASE ASC, updated_at DESC, created_at DESC"].join(" ");
+
+/** How many pages the list of notes loads at a time as you scroll. */
+export const RECENT_PAGE_SIZE = 16;
+
+/**
+ * Reads what the list of notes draws, once the app is up. Later visits have what the
+ * last one showed; without this the first would open on an empty page.
+ */
+export async function preloadNotesList(): Promise<void> {
+  const pages = await db.getAll<NotePageRow>(ALL_PAGES_QUERY);
+  // Before a first sync there are none yet, and "No notes yet" would show for a moment.
+  if (pages.length === 0) return;
+  const ids = pages.map((page) => page.id).sort();
+  await Promise.all([
+    preloadQuery(ALL_PAGES_QUERY, [], async () => pages),
+    ...([
+      [RECENT_PAGES_QUERY, [RECENT_PAGE_SIZE]],
+      [FAVORITE_PAGES_QUERY, []],
+      [tagLinksQuery(ids), ids],
+      [ALL_TAGS, []],
+    ] as [string, unknown[]][]).map(([sql, params]) => preloadQuery(sql, params, (query, args) => db.getAll(query, args))),
+  ]);
+}
+
 export function useRecentNotePages(limit = 8) {
-  const { data, isLoading } = useCachedQuery<NotePageRow>(
-    [NOTE_PAGE_SELECT, NOTE_PAGE_WHERE, "ORDER BY updated_at DESC, created_at DESC", "LIMIT ?"].join(" "),
-    [limit]
-  );
+  const { data, isLoading } = useCachedQuery<NotePageRow>(RECENT_PAGES_QUERY, [limit]);
 
   return {
     pages: data,
@@ -134,14 +163,7 @@ export function useRecentNotePages(limit = 8) {
 }
 
 export function useFavoriteNotePages() {
-  const { data, isLoading } = useCachedQuery<NotePageRow>(
-    [
-      NOTE_PAGE_SELECT,
-      NOTE_PAGE_WHERE,
-      "  AND json_extract(properties, '$.favorite') = 1",
-      "ORDER BY updated_at DESC, created_at DESC",
-    ].join(" "),
-  );
+  const { data, isLoading } = useCachedQuery<NotePageRow>(FAVORITE_PAGES_QUERY);
 
   return {
     pages: data,
@@ -157,9 +179,7 @@ export function useFavoriteNotePages() {
  * notes. Summaries come from `useAllNotePagesWithPreview`, on demand.
  */
 export function useAllNotePages() {
-  const { data, isLoading } = useCachedQuery<NotePageRow>(
-    [NOTE_PAGE_COLUMNS, NOTE_PAGE_WHERE, "ORDER BY title COLLATE NOCASE ASC, updated_at DESC, created_at DESC"].join(" ")
-  );
+  const { data, isLoading } = useCachedQuery<NotePageRow>(ALL_PAGES_QUERY);
 
   return {
     pages: data,

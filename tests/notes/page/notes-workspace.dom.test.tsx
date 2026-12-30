@@ -19,7 +19,7 @@ vi.mock("@/hooks/use-new-item-param", () => ({ useNewItemParam: () => {} }));
 vi.mock("@/hooks/use-notes", () => {
   const pages = ["a", "b"].map((id) => ({ id, title: `Note ${id}`, properties: "{}" }));
   const read = () => ({ pages, isLoading: false });
-  return { useAllNotePages: read, useAllNotePagesWithPreview: read, useRecentNotePages: read, useFavoriteNotePages: () => ({ pages, isLoading: mocks.loadingFavorites }) };
+  return { RECENT_PAGE_SIZE: 16, useAllNotePages: read, useAllNotePagesWithPreview: read, useRecentNotePages: read, useFavoriteNotePages: () => ({ pages, isLoading: mocks.loadingFavorites }) };
 });
 vi.mock("@/components/AppHeader", () => ({ AppHeader: ({ phoneTools }: { phoneTools?: ReactNode }) => <div>{phoneTools}</div> }));
 vi.mock("@/components/shell/MainButton", () => ({ MainButton: () => null }));

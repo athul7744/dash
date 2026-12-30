@@ -30,6 +30,15 @@ const GRIP_SVG =
   '<circle cx="9" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="18" r="1"/>' +
   '<circle cx="15" cy="6" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="18" r="1"/></svg>';
 
+/** What the space around a block goes by (`globals.css`). A colored line is a box like the rest. */
+function blockKind(first: PMNode | null): "text" | "heading" | "todo" | "rule" | "box" {
+  if (first?.type.name === "horizontalRule") return "rule";
+  if (first?.attrs.color) return "box";
+  if (first?.type.name === "paragraph") return "text";
+  if (first?.type.name === "heading") return "heading";
+  return first?.type.name === "taskLine" ? "todo" : "box";
+}
+
 function applyBlockStyles(dom: HTMLElement, node: PMNode) {
   const first = node.firstChild;
   const color = first?.attrs?.color as string | undefined;
@@ -39,6 +48,8 @@ function applyBlockStyles(dom: HTMLElement, node: PMNode) {
     if (c.startsWith("block-color-")) dom.classList.remove(c);
   });
   if (color) dom.classList.add(`block-color-${color}`);
+
+  dom.dataset.kind = blockKind(first);
 
   // Lets the outline find a heading in the page without asking the editor.
   dom.dataset.blockId = (node.attrs.blockId as string | null) ?? "";

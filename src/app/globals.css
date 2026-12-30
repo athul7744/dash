@@ -881,7 +881,6 @@ body[data-display-font="bricolage"] {
    stops, so cards in a list stay the same height. */
 .note-link-embed {
   position: relative;
-  margin: 0.5rem 0;
 }
 
 /* The card's own actions, over its top-right corner. Hidden until the card is
@@ -1005,7 +1004,7 @@ body[data-display-font="bricolage"] {
   min-height: 6.5rem;
   overflow: hidden;
   border: 1px solid color-mix(in oklab, var(--color-border) 65%, transparent);
-  border-radius: 0.75rem;
+  border-radius: 14px;
   background: color-mix(in oklab, var(--color-card) 50%, transparent);
   text-decoration: none;
   color: inherit;
@@ -1149,6 +1148,28 @@ body[data-display-font="bricolage"] {
   opacity: 0;
 }
 
+/* The space between blocks, by the block's `data-kind`. Margins that meet don't
+   add up, the larger one counts, so each kind says only what it needs around it:
+   text a little more than its own lines have, a box the same on both sides. A
+   heading and a divider have their own space besides. */
+.ProseMirror .note-block { margin-top: 0.375rem; }
+.ProseMirror .note-block[data-kind="box"] { margin-block: 0.75rem; }
+/* Lines of a list sit closer together. */
+.ProseMirror .note-block .note-block:is([data-kind="text"], [data-kind="todo"]),
+.ProseMirror .note-block[data-kind="todo"] + .note-block[data-kind="todo"] { margin-top: 0.25rem; }
+/* A divider counts as text to what is above it, and opens the part below. */
+.ProseMirror .note-block[data-kind="rule"]:has(+ .note-block[data-kind="heading"]) { padding-bottom: 0.375rem; }
+/* The first line nested under a box. A colored one has its lines inside it. */
+.ProseMirror .note-block[data-kind="box"]:not([class*="block-color-"]) > .note-block-content > :not(.note-block) + .note-block { margin-top: 0.75rem; }
+.ProseMirror :is(blockquote, th, td) > p + p { margin-top: 0.375rem; }
+/* An open note gives each heading level its own (`.note-sheet`). */
+.ProseMirror .note-block[data-kind="heading"] { margin-top: 1rem; }
+.ProseMirror > .note-block:first-child { margin-top: 0; }
+/* More than one thing in a single block, as in older notes. */
+.note-block-content > :not(.note-block, hr) + :not(.note-block, hr) { margin-top: 0.5rem; }
+/* A colored box's own padding is its space at the end. */
+[class*="block-color-"] > .note-block-content > :last-child { margin-bottom: 0 !important; }
+
 /* Block wrapper + hover-reveal grip (plain-DOM NodeView). */
 .note-block {
   position: relative;
@@ -1206,7 +1227,7 @@ body[data-display-font="bricolage"] {
 /* Blocks whose leading element isn't a single text line: pin the grip to the
    first row/line/rule instead of centering on a line-box. */
 .note-block:has(> .note-block-content > hr) > .note-block-grip {
-  top: 0.14rem; /* rule sits ~0.75rem down via padding-top */
+  top: calc(0.375rem - 0.625rem); /* centered on the rule, 0.375rem down */
 }
 .note-block:has(> .note-block-content > table) > .note-block-grip {
   top: 0.8rem; /* 0.5rem table margin + first-row cell padding */
@@ -1308,6 +1329,7 @@ body[data-display-font="bricolage"] {
    (their own rules win). Scoped to the editor content, so notes chrome
    (nav rail, overview, breadcrumbs) stays sans. */
 .notes-reading .ProseMirror p,
+.notes-reading .ProseMirror .note-task-text,
 .notes-reading .ProseMirror li {
   font-family: var(--font-serif), Georgia, serif;
   font-size: 1.02rem;
@@ -1323,6 +1345,7 @@ body[data-display-font="bricolage"] {
   padding-left: 0;
 }
 .note-sheet .ProseMirror p,
+.note-sheet .ProseMirror .note-task-text,
 .note-sheet .ProseMirror li {
   font-size: 1.125rem;
   line-height: 1.6;
@@ -1450,8 +1473,9 @@ body[data-display-font="bricolage"] {
   border: 0;
   height: auto;
   margin: 0;
-  padding-top: calc(0.75rem - 1px);
-  padding-bottom: 0.75rem;
+  /* With the space every block has above it, the same on both sides. */
+  padding-top: calc(0.375rem - 1px);
+  padding-bottom: 0.375rem;
 }
 
 .ProseMirror hr::after {
@@ -1481,9 +1505,8 @@ body[data-display-font="bricolage"] {
 
 .ProseMirror .code-block-wrapper {
   position: relative;
-  margin: 0.5rem 0;
   border: 1px solid color-mix(in oklab, var(--color-foreground) 12%, transparent);
-  border-radius: 0.5rem;
+  border-radius: 14px;
   background: color-mix(in oklab, var(--color-foreground) 6%, var(--color-background));
 }
 
@@ -1608,6 +1631,13 @@ body[data-display-font="bricolage"] {
   padding: 0.75rem 0.9rem;
 }
 
+/* Where code has no toolbar, as in the journal, it is its own box. */
+.ProseMirror .note-block-content > pre {
+  border: 1px solid color-mix(in oklab, var(--color-foreground) 12%, transparent);
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--color-foreground) 5%, transparent);
+}
+
 .ProseMirror pre code {
   border: 0;
   border-radius: 0;
@@ -1713,9 +1743,9 @@ body[data-display-font="bricolage"] {
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
-  margin: 0.5rem 0;
+  margin: 0;
   border: 1px solid color-mix(in oklab, var(--color-foreground) 12%, transparent);
-  border-radius: 0.5rem;
+  border-radius: 14px;
   overflow: hidden;
 }
 
@@ -1726,6 +1756,17 @@ body[data-display-font="bricolage"] {
   padding: 0.45rem 0.6rem;
   vertical-align: top;
   text-align: left;
+}
+
+/* Four columns or more would break words in half on a phone, so the table scrolls. */
+@media (max-width: 639px) {
+  .ProseMirror table:has(tr > :nth-child(4)) {
+    display: block;
+    overflow-x: auto;
+  }
+  .ProseMirror table:has(tr > :nth-child(4)) :is(th, td) {
+    min-width: 7.5rem;
+  }
 }
 
 .ProseMirror th:last-child,
@@ -1739,7 +1780,7 @@ body[data-display-font="bricolage"] {
 }
 
 .ProseMirror th {
-  background: color-mix(in oklab, var(--color-foreground) 4%, var(--color-background));
+  background: color-mix(in oklab, var(--color-foreground) 5%, transparent);
   font-weight: 600;
 }
 
@@ -1747,7 +1788,7 @@ body[data-display-font="bricolage"] {
   display: block;
   max-width: 100%;
   height: auto;
-  border-radius: 0.9rem;
+  border-radius: 14px;
 }
 
 /* ── Inline images ───────────────────────────────────────── */
@@ -1771,7 +1812,7 @@ body[data-display-font="bricolage"] {
   min-height: 8rem;
   overflow: hidden;
   border: 1px dashed color-mix(in oklab, var(--color-border) 80%, transparent);
-  border-radius: 0.9rem;
+  border-radius: 14px;
   background: color-mix(in oklab, var(--color-foreground) 3%, var(--color-background));
   color: var(--color-muted-foreground);
   font-size: 0.8125rem;
@@ -1864,7 +1905,7 @@ body[data-display-font="bricolage"] {
   overflow: hidden;
   height: 8rem;
   margin-bottom: 0.75rem;
-  border-radius: 0.9rem;
+  border-radius: 14px;
   background: color-mix(in oklab, var(--color-foreground) 4%, var(--color-background));
 }
 
@@ -1964,16 +2005,19 @@ body[data-display-font="bricolage"] {
 .math-block-node {
   display: block;
   cursor: pointer;
-  margin: 0.75rem 0;
   padding: 0.75rem 1rem;
   background: color-mix(in oklab, var(--color-foreground) 3%, var(--color-background));
   border: 1px solid color-mix(in oklab, var(--color-foreground) 8%, transparent);
-  border-radius: 0.5rem;
+  border-radius: 14px;
   text-align: center;
 }
 
 .math-block-node .math-rendered .katex-display {
   margin: 0;
+}
+/* One wider than the page scrolls on its own. */
+.math-block-node .math-rendered {
+  overflow: auto hidden;
 }
 
 .math-block-input {

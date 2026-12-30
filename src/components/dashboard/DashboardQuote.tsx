@@ -63,7 +63,7 @@ export function DashboardQuote({ variant = "card" }: { variant?: "card" | "hero"
   const showAnother = (button: Element) => {
     if (quotes.length < 2) return;
     const others = quotes.filter((q) => q.id !== current.id);
-    move(button.querySelector("svg"), "tumble");
+    move(button.querySelector("svg"), "round");
     setOverrideId(others[Math.floor(Math.random() * others.length)].id);
   };
 

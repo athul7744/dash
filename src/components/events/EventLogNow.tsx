@@ -14,7 +14,7 @@ import { FormHead } from "@/components/shell/FormHead";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { logOccurrence, updateOccurrence, type Occurrence } from "@/lib/events/events";
 import type { RefKind } from "@/lib/links/tokens";
-import { burst, move } from "@/lib/shared/flourish";
+import { logged } from "@/lib/shared/flourish";
 import { cn } from "@/lib/shared/utils";
 
 /** Stopwatch mark — the app's identity for "log a moment" (distinct from Plus/History). */
@@ -22,7 +22,8 @@ function StopwatchIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
       <circle cx="12" cy="13" r="8" />
-      <path d="M9 2h6M12 2v3M12 10v6M9 13h6" />
+      <path d="M9 2h6M12 2v3" />
+      <path data-hand d="M12 10v6M9 13h6" style={{ transformOrigin: "12px 13px" }} />
     </svg>
   );
 }
@@ -72,11 +73,7 @@ export function EventLogNow({ subjectId, subjectKind = "event", defaultPlace = "
   const asPopover = inCard && isDesktop;
   const triggerRef = useRef<HTMLButtonElement>(null);
   // Once the form is out of the way.
-  const celebrate = () =>
-    setTimeout(() => {
-      move(triggerRef.current?.querySelector("svg"), "wiggle");
-      burst(triggerRef.current);
-    }, 180);
+  const celebrate = () => setTimeout(() => logged(triggerRef.current), 180);
 
   const name = label ?? (variant === "main" ? "Log now" : "Log an event");
   // Logging is always the Events app's action, so it keeps that accent on a

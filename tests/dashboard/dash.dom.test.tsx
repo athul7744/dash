@@ -51,7 +51,7 @@ describe("DayRing", () => {
   it("fills logged hours in the activity's colour and leaves the rest plain", () => {
     const { container } = render(<DayRing {...today()}>Hello</DayRing>);
     const fills = [...container.querySelectorAll("path[data-activity]")].map((p) => p.getAttribute("fill"));
-    expect(fills).toEqual(["var(--color-slate-600)", "var(--muted)"]);
+    expect(fills).toEqual(["#475569", "var(--muted)"]);
     expect(screen.getByRole("img").getAttribute("aria-label")).toContain("8 of 24 hours logged");
   });
 
@@ -121,7 +121,7 @@ describe("the quote and bookmark cards", () => {
 describe("TodayTracking", () => {
   it("shows the total and each activity", () => {
     render(<TodayTracking today={today()} />);
-    expect(screen.getByText("Sleep 8h").className).toContain("bg-slate-600");
+    expect(screen.getByText("Sleep 8h").className).toContain("bg-[#475569]");
     expect(screen.queryByText("You haven't logged today.")).toBeNull();
   });
 

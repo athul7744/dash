@@ -11,7 +11,7 @@
  * inline text hole — cheap at scale, matching the block NodeView approach.
  */
 
-import { tickedBox } from "@/lib/shared/flourish";
+import { ticked } from "@/lib/shared/flourish";
 import { haptic } from "@/lib/shared/haptics";
 import { Node as TiptapNode, mergeAttributes } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
@@ -85,7 +85,7 @@ function createTaskLineView(props: NodeViewRendererProps) {
     if (!editor.isEditable) return;
     const pos = typeof getPos === "function" ? getPos() : null;
     if (pos == null) return;
-    tickedBox(checkbox, !node.attrs.checked);
+    ticked(checkbox, !node.attrs.checked);
     haptic();
     editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, checked: !node.attrs.checked }));
   });

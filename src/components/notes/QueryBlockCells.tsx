@@ -12,7 +12,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { DrawnCheck } from "@/components/motion/DrawnCheck";
-import { tickedBox } from "@/lib/shared/flourish";
+import { ticked } from "@/lib/shared/flourish";
 import { cn } from "@/lib/shared/utils";
 import { getTagColorClasses, getTagDotClass } from "@/lib/tasks/colors";
 import { TagSelector } from "@/components/tags/TagSelector";
@@ -89,7 +89,7 @@ function InlineCheckbox({ value, onChange }: { value: unknown; onChange: (v: unk
         checked ? "bg-emerald-600 border-emerald-600 text-white" : "border-border hover:border-foreground/40"
       )}
       onClick={(event) => {
-        tickedBox(event.currentTarget, !checked);
+        ticked(event.currentTarget, !checked);
         onChange(!checked);
       }}
     >

@@ -6,6 +6,7 @@ import { format, isToday, isYesterday } from "date-fns";
 import { Ellipsis, MapPin, Pencil, Trash2 } from "lucide-react";
 
 import { EventEditDialog } from "@/components/events/EventLogNow";
+import { FoldingRow, FoldingRows } from "@/components/motion/LeavingItems";
 import { EmptyState } from "@/components/shell/EmptyState";
 import { useToast } from "@/components/toast/ToastProvider";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -64,9 +65,13 @@ export function OccurrenceLog({ subjectId, placeSuggestions = [] }: { subjectId:
       {groups.map(([month, rows]) => (
         <section key={month} className="mb-4 last:mb-0">
           <h3 className="pb-1.5 text-[13px] text-muted-foreground">{month}</h3>
-          {rows.map((o) => (
-            <OccurrenceRow key={o.id} occurrence={o} onEdit={() => setEditing(o.id)} onDelete={() => remove(o)} />
-          ))}
+          <FoldingRows>
+            {rows.map((o) => (
+              <FoldingRow key={o.id} className="">
+                <OccurrenceRow occurrence={o} onEdit={() => setEditing(o.id)} onDelete={() => remove(o)} />
+              </FoldingRow>
+            ))}
+          </FoldingRows>
         </section>
       ))}
 

@@ -12,13 +12,13 @@ import { useHourPainting } from "@/hooks/use-hour-painting";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useAllTags } from "@/hooks/use-tags";
 import { summarizeDayHighlights } from "@/lib/highlights/highlights";
-import { move } from "@/lib/shared/flourish";
+import { felt, move } from "@/lib/shared/flourish";
 import { cn } from "@/lib/shared/utils";
 import { tagColors } from "@/lib/tasks/colors";
 import { ACTIVITY_CELL_CLASSES } from "@/lib/tracker/activities";
 import { hourCellKey, localDateKey } from "@/lib/tracker/day-keys";
 import { joinHours, type HourSlot } from "@/lib/tracker/hour-runs";
-import { moodByValue, moodDotClass, type Mood } from "@/lib/tracker/moods";
+import { moodByValue, moodDotClass, moodHex, type Mood } from "@/lib/tracker/moods";
 
 export interface GridCell {
   /** PowerSync row id, if a log exists for this cell */
@@ -481,7 +481,7 @@ function MoodSelect({
       value={score}
       onValueChange={(value: number | null) => {
         if (value == null) return;
-        move(triggerRef.current?.firstElementChild, "hop");
+        felt(triggerRef.current?.firstElementChild, moodHex(moodByValue(moods, value)));
         onRate?.(localDateKey(day), Number(value));
       }}
     >

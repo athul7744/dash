@@ -4,7 +4,7 @@ import { ArrowRight, Check } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { getApp } from "@/lib/shared/apps";
-import { burst } from "@/lib/shared/flourish";
+import { mark } from "@/lib/shared/flourish";
 import { captureResultHref, type CaptureResult } from "@/lib/shared/capture-actions";
 
 /** Where a capture went, and what to do next. */
@@ -24,15 +24,15 @@ export function CaptureSaved({
   replace?: boolean;
 }) {
   const app = getApp(result.appId);
-  const mark = useRef<HTMLSpanElement>(null);
+  const tile = useRef<HTMLSpanElement>(null);
   // This only ever appears in answer to a save.
   useEffect(() => {
-    const timer = setTimeout(() => burst(mark.current, { size: 1.5 }), 200);
+    const timer = setTimeout(() => mark(tile.current, "ring"), 200);
     return () => clearTimeout(timer);
   }, []);
   return (
     <div data-app={app.id} role="status" className="flex flex-col items-center gap-4 py-6 text-center">
-      <span ref={mark} className="grid size-[52px] place-items-center rounded-[15px] bg-app/20 text-app">
+      <span ref={tile} className="grid size-[52px] place-items-center rounded-[15px] bg-app/20 text-app">
         <Check className="icon-pop size-7" aria-hidden />
       </span>
       <div className="space-y-1">

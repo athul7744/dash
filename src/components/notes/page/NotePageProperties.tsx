@@ -34,7 +34,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { DrawnCheck } from "@/components/motion/DrawnCheck";
-import { tickedBox } from "@/lib/shared/flourish";
+import { ticked } from "@/lib/shared/flourish";
 import { cn } from "@/lib/shared/utils";
 
 import {
@@ -272,7 +272,7 @@ function PropertyValueEditor({
           <button
             type="button"
             onClick={(event) => {
-              tickedBox(event.currentTarget, localValue !== true);
+              ticked(event.currentTarget, localValue !== true);
               handleChange(localValue !== true);
             }}
             onFocus={() => setIsFocused(true)}

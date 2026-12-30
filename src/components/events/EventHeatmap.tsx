@@ -76,6 +76,7 @@ export function EventHeatmap({ dates, className }: { dates: string[]; className?
                   width={CELL}
                   height={CELL}
                   rx={2.5}
+                  className="transition-[fill,fill-opacity] duration-500"
                   fill={count > 0 ? "var(--app-accent)" : "var(--accent)"}
                   fillOpacity={count > 0 ? levelOpacity(count) : 1}
                 >

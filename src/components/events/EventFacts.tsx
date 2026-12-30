@@ -23,7 +23,7 @@ export function YearBars({ months, className }: { months: readonly number[]; cla
   return (
     <div role="img" aria-label={`Happened in ${active} of the last ${RECALL_MONTHS} months`} className={cn("flex gap-1", className)}>
       {months.map((n, i) => (
-        <span key={i} className={cn("h-4 flex-1 rounded-[5px]", n > 0 ? "bg-app" : "bg-accent")} />
+        <span key={i} className={cn("h-4 flex-1 rounded-[5px] transition-colors duration-500", n > 0 ? "bg-app" : "bg-accent")} />
       ))}
     </div>
   );

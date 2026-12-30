@@ -8,18 +8,16 @@ import { ArrowRight, Plus } from "lucide-react";
 import { v4 as uuidv4 } from "uuid";
 
 import { useToast } from "@/components/toast/ToastProvider";
-import { useCompletedToast } from "@/hooks/use-completed-toast";
+import { useCompleteTask } from "@/hooks/use-complete-task";
 import type { Task } from "@/lib/powersync/AppSchema";
 import { db } from "@/lib/powersync/db";
 import { getCurrentUserId } from "@/lib/shared/auth";
 import { stripRefs } from "@/lib/links/tokens";
 import { DURATION, EASE } from "@/lib/shared/motion";
 import { cn } from "@/lib/shared/utils";
-import { logger } from "@/lib/shared/logger";
-import { getDueDateInfo, setTaskState } from "@/lib/tasks/tasks";
-import { logLinkedEvents, recordTaskState, trackTaskCompletion } from "@/lib/tasks/undo-state";
+import { getDueDateInfo } from "@/lib/tasks/tasks";
 import { haptic } from "@/lib/shared/haptics";
-import { DONE_COLOR, burst, move } from "@/lib/shared/flourish";
+import { ticked } from "@/lib/shared/flourish";
 import { DrawnCheck } from "@/components/motion/DrawnCheck";
 
 import { TaskBones } from "./DashBones";
@@ -28,13 +26,13 @@ import { DASH_LINK, DashSection } from "./DashSection";
 type TaskRow = Task & { id: string };
 
 const MAX_VISIBLE = 5;
-/** How long a ticked task stays to be seen. Its write waits longer (`setTaskState`), so the row is still there. */
+/** How long a ticked task stays to be seen. Its write waits longer (`useCompleteTask`), so the row is still there. */
 const TICKED_MS = 600;
 
 export function TodayTasks() {
   const reduce = useReducedMotion();
   const { toast } = useToast();
-  const completedToast = useCompletedToast();
+  const completeTask = useCompleteTask();
   // Pending, top-level, dated tasks — bucketed in JS via getDueDateInfo so the
   // labels match the Tasks page exactly (local-midnight comparison avoids the
   // ISO/UTC off-by-one a raw SQL date() filter would introduce).
@@ -82,8 +80,7 @@ export function TodayTasks() {
   const complete = (task: TaskRow, button: Element) => {
     if (tickedIds.has(task.id)) return;
     haptic();
-    move(button.firstElementChild, "pop");
-    burst(button, { color: DONE_COLOR });
+    ticked(button.firstElementChild, true);
     const leave = () => {
       setCompletedIds((prev) => new Set(prev).add(task.id));
       setTickedIds(without(task.id));
@@ -93,22 +90,7 @@ export function TodayTasks() {
       setTickedIds((prev) => new Set(prev).add(task.id));
       leaving.current.set(task.id, setTimeout(leave, TICKED_MS));
     }
-    const undo = db
-      .getAll<Task>("SELECT * FROM tasks WHERE parent_id = ?", [task.id])
-      .then((subtasks) => {
-        const before = [task, ...subtasks].map((t) => recordTaskState(t));
-        const takeBack = trackTaskCompletion(task.id, before, logLinkedEvents(task.title));
-        for (const { id, state } of before) if (state !== "completed") setTaskState(id, "completed");
-        return takeBack;
-      });
-    undo.catch((error) => {
-      logger.error("Failed to complete a task", error);
-      showAgain(task.id);
-    });
-    completedToast(task.title, () => {
-      showAgain(task.id);
-      undo.then((run) => run()).catch((error) => logger.error("Failed to undo completing a task", error));
-    });
+    completeTask(task, () => showAgain(task.id));
   };
 
   const addTask = async (event: React.KeyboardEvent<HTMLInputElement>) => {

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
 import { DURATION, EASE } from "@/lib/shared/motion";
+import { cn } from "@/lib/shared/utils";
 
 /**
  * Fades cards out when they are deleted or filtered away, and in when they are added.
@@ -33,11 +34,12 @@ export function FoldingRows({ children }: { children: ReactNode }) {
   return <AnimatePresence initial={false}>{children}</AnimatePresence>;
 }
 
-export function FoldingRow({ children }: { children: ReactNode }) {
+/** `className` replaces the line between rows, for rows that draw their own. */
+export function FoldingRow({ children, className = "border-t border-border first:border-t-0" }: { children: ReactNode; className?: string }) {
   const reduce = useReducedMotion();
   return (
     <motion.div
-      className="overflow-hidden border-t border-border first:border-t-0"
+      className={cn("overflow-hidden", className)}
       initial={{ opacity: 0, height: 0 }}
       animate={{ opacity: 1, height: "auto" }}
       exit={{ opacity: 0, height: 0 }}

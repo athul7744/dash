@@ -20,7 +20,7 @@ export function UndoButton({ redo = false, enabled, floating = false, onClick }:
       title={label}
       disabled={!enabled}
       onClick={(event) => {
-        move(event.currentTarget.firstElementChild, "wiggle");
+        move(event.currentTarget.firstElementChild, redo ? "on" : "back");
         onClick();
       }}
       className={cn(

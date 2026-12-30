@@ -42,7 +42,7 @@ export function DashboardBookmarks({ variant = "card" }: { variant?: "card" | "h
   const showAnother = (button: Element) => {
     if (bookmarks.length < 2) return;
     const others = bookmarks.filter((b) => b.id !== current.id);
-    move(button.querySelector("svg"), "tumble");
+    move(button.querySelector("svg"), "round");
     setOverrideId(others[Math.floor(Math.random() * others.length)].id);
   };
 

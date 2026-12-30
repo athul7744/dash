@@ -19,7 +19,7 @@ import { readDraft, writeDraft } from "@/lib/shared/draft";
 import { cn } from "@/lib/shared/utils";
 import { cancelTaskStateWrite, setTaskState, PRIORITY_COLORS, PRIORITY_LEVELS } from "@/lib/tasks/tasks";
 import { haptic } from "@/lib/shared/haptics";
-import { DONE_COLOR, burst, move, moveEach } from "@/lib/shared/flourish";
+import { move, moveEach, ticked } from "@/lib/shared/flourish";
 import { DrawnCheck } from "@/components/motion/DrawnCheck";
 import { LinkedFrom } from "@/components/links/LinkedFrom";
 import { RefField } from "@/components/links/RefField";
@@ -68,8 +68,7 @@ function CheckButton({ done, label, small, onToggle }: { done: boolean; label: s
     <button
       type="button"
       onClick={(event) => {
-        move(event.currentTarget.firstElementChild, done ? "shrink" : "pop");
-        if (!done) burst(event.currentTarget, { color: DONE_COLOR, size: small ? 0.75 : 1 });
+        ticked(event.currentTarget.firstElementChild, !done);
         onToggle();
       }}
       aria-label={`${done ? "Reopen" : "Complete"} ${label}`}
@@ -286,7 +285,7 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNe
     markJustDone(t.id, newState === 'completed' && !reduce);
     if (newState === 'completed') {
       setTimeout(() => markJustDone(t.id, false), JUST_DONE_MS);
-      if (t.parent_id && finishedCount === combinedSubtasks.length - 1) moveEach(barRef.current, "hop");
+      if (t.parent_id && finishedCount === combinedSubtasks.length - 1) moveEach(barRef.current, "lift");
     }
 
     const before = t.parent_id ? [] : recordFamily(currentState);

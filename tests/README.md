@@ -37,7 +37,7 @@ Don't run `bun test`. It starts Bun's own runner, which has neither the `vi.mock
 | `search/` | What is indexed, how a search is read, filters, history search |
 | `shared/` | Code every app uses: capture, settings, trash, dates, colors, saving |
 | `shell/` | App bar, menus, sheets, toasts, the keyboard, sign-in |
-| `storage/` | Files: paths, sizes, previews, pictures from other sites |
+| `storage/` | Files: paths, sizes, previews, pictures from other sites, and what the sweep may delete |
 | `tags/` | Tag membership, editing tags, the tag pages |
 | `tasks/` | The list, cards, sorting, swiping, creating, undo |
 | `tracker/` | The hour grid, week and year views, moods, activities, date keys |

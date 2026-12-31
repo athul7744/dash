@@ -6,8 +6,9 @@
  *   - `uploadPending` pushes locally-cached bytes for `pending` rows, then marks
  *     them `synced`.
  *   - `resolveUrl` serves a row: local cache first, else download-and-cache.
- *   - `sweepOrphans` removes Storage objects with no live row — the guaranteed
- *     cascade-delete backstop, robust to offline and scattered delete sites.
+ *   - `sweepFiles` compares Storage with the rows. It removes files whose row is
+ *     gone, the backstop for a delete made offline, and has this device upload again
+ *     a file that Storage lost.
  *
  * One `db.onChange` watcher drives it (local writes and synced remote writes
  * both fire), plus an `online` listener. Writers are serialized so two runs never
@@ -17,6 +18,7 @@
 import { db } from "@/lib/powersync/db";
 import { getCurrentUserId } from "@/lib/shared/auth";
 import { logger as log } from "@/lib/shared/logger";
+import { createClient } from "@/lib/supabase/client";
 import type { AttachmentRecord } from "@/lib/powersync/AppSchema";
 import { bucket } from "./attachments";
 import { fileOpener } from "./file-openers";
@@ -135,44 +137,80 @@ export async function fileBytes(att: Pick<AttachmentRecord, "id" | "file_path">)
   }
 }
 
-// --- Orphan sweep (cascade-delete backstop) ---
+// --- Sweep: files without a row, rows without a file ---
 
-/** List every object under `{userId}/` (two levels: userId/entityId/file). */
-async function listUserObjects(userId: string): Promise<string[]> {
-  const b = bucket();
-  const entityDirs = await b.list(userId, { limit: 1000 });
-  if (entityDirs.error || !entityDirs.data) return [];
-  const paths: string[] = [];
-  for (const dir of entityDirs.data) {
-    // Storage returns folders as entries with a null id; recurse one level.
-    if (dir.id) {
-      paths.push(`${userId}/${dir.name}`);
-      continue;
-    }
-    const files = await b.list(`${userId}/${dir.name}`, { limit: 1000 });
-    if (files.error || !files.data) continue;
-    for (const f of files.data) if (f.id) paths.push(`${userId}/${dir.name}/${f.name}`);
+const LIST_PAGE = 1000;
+/** Rows asked about at once: their paths travel in the request's address. */
+const ASK_SIZE = 50;
+/** A file reaches the server before its row does, so a new one without a row is not old. */
+const ORPHAN_AGE_MS = 24 * 60 * 60_000;
+
+/** Everything under a folder. Throws rather than give part of it: what is missing here counts as lost. */
+async function listAll(folder: string) {
+  const all = [];
+  for (;;) {
+    const { data, error } = await bucket().list(folder, { limit: LIST_PAGE, offset: all.length });
+    if (error) throw error;
+    all.push(...data);
+    if (data.length < LIST_PAGE) return all;
   }
-  return paths;
 }
 
-async function sweepOrphans(): Promise<void> {
-  // Never sweep before the first sync — the local `attachments` table may still be
-  // empty while objects exist, and we'd wrongly delete live files.
+/** Every file under `{userId}/{entityId}/`, with when it was stored. */
+async function listUserFiles(userId: string): Promise<Map<string, number>> {
+  const files = new Map<string, number>();
+  for (const entity of await listAll(userId)) {
+    for (const file of await listAll(`${userId}/${entity.name}`)) {
+      if (file.id) files.set(`${userId}/${entity.name}/${file.name}`, Date.parse(file.created_at ?? ""));
+    }
+  }
+  return files;
+}
+
+/**
+ * Which of these files the server has a row for. It decides, not this device's rows:
+ * those can be days old, or behind another device that is adding or deleting right now.
+ */
+async function withServerRow(paths: string[]): Promise<Set<string>> {
+  const found = new Set<string>();
+  for (let i = 0; i < paths.length; i += ASK_SIZE) {
+    const { data, error } = await createClient().from("attachments").select("file_path").in("file_path", paths.slice(i, i + ASK_SIZE));
+    if (error) throw error;
+    for (const row of data) found.add(row.file_path as string);
+  }
+  return found;
+}
+
+async function sweepFiles(): Promise<void> {
   if (!firstSyncDone || !online()) return;
   const userId = await getCurrentUserId();
   if (!userId) return;
   lastSweepAt = Date.now();
 
-  const objects = await listUserObjects(userId);
-  if (objects.length === 0) return;
-  const liveRows = await db.getAll<{ file_path: string }>("SELECT file_path FROM attachments");
-  const orphans = orphanPaths(objects, liveRows.map((r) => r.file_path));
-  if (orphans.length === 0) return;
-  log.info(`Attachment sweep → removing ${orphans.length} orphaned file(s)`, orphans);
-  const { error } = await bucket().remove(orphans);
-  if (error) log.warn("Attachment sweep remove failed", error, orphans);
-  else log.info(`Attachment sweep removed ✓ ${orphans.length} file(s)`);
+  try {
+    const rows = await db.getAll<{ id: string; file_path: string; sync_state: string }>("SELECT id, file_path, sync_state FROM attachments WHERE file_path IS NOT NULL");
+    const files = await listUserFiles(userId);
+
+    // Lost: Storage should have them and doesn't. One deleted elsewhere has no row there, and stays gone.
+    const missing = rows.filter((row) => row.sync_state === "synced" && !files.has(row.file_path));
+    const wanted = await withServerRow(missing.map((row) => row.file_path));
+    for (const { id, file_path } of missing) {
+      if (!wanted.has(file_path) || !(await blobStore.has(id))) continue;
+      log.warn(`Attachment missing from storage, uploading again: ${file_path}`);
+      await db.execute("UPDATE attachments SET sync_state = 'pending' WHERE id = ?", [id]);
+    }
+
+    // Orphans: the row is gone, here and on the server.
+    const old = [...files].filter(([, storedAt]) => Date.now() - storedAt > ORPHAN_AGE_MS).map(([path]) => path);
+    const suspects = orphanPaths(old, rows.map((row) => row.file_path));
+    const orphans = orphanPaths(suspects, await withServerRow(suspects));
+    if (orphans.length === 0) return;
+    log.info(`Attachment sweep → removing ${orphans.length} orphaned file(s)`, orphans);
+    const { error } = await bucket().remove(orphans);
+    if (error) throw error;
+  } catch (error) {
+    log.warn("Attachment sweep failed (will retry)", error);
+  }
 }
 
 // --- Wiring ---
@@ -184,7 +222,7 @@ function scheduleUpload() {
 }
 function scheduleSweep() {
   if (Date.now() - lastSweepAt < SWEEP_MIN_INTERVAL_MS) return;
-  void enqueue(sweepOrphans);
+  void enqueue(sweepFiles);
 }
 
 function start() {
@@ -222,5 +260,5 @@ export async function syncAttachmentsAfterSync(): Promise<void> {
   }
   firstSyncDone = true;
   await enqueue(uploadPending);
-  void enqueue(sweepOrphans);
+  void enqueue(sweepFiles);
 }

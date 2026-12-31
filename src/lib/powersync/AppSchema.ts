@@ -144,7 +144,9 @@ export const blocksTable = new Table(
     deleted_at: column.text // soft-delete marker (trash); NULL = live
   },
   // Hot path: "all items of one app" (WHERE page_id = ? AND type = ?) and note-block loads by page.
-  { indexes: { page_type: ['page_id', 'type'] } }
+  // `updated` is for the search index, which looks for what changed after every edit: without it
+  // each look reads every block, saved articles included.
+  { indexes: { page_type: ['page_id', 'type'], updated: ['updated_at'] } }
 );
 
 export const edgesTable = new Table(

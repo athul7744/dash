@@ -1,18 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Ellipsis, Link2, Star, Trash2 } from "lucide-react";
+import { Bookmark, Ellipsis, Link2, Star, Trash2 } from "lucide-react";
 
 import { EventLogNow } from "@/components/events/EventLogNow";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { dispatchOpenEntity } from "@/components/links/EntityRefNode";
 import { LinkedFrom } from "@/components/links/LinkedFrom";
 import { RefField } from "@/components/links/RefField";
 import { quoteTextClass } from "@/components/quotes/look";
 import { ShareItem } from "@/components/shell/ShareItem";
 import { TaskLink } from "@/components/tasks/TaskLink";
+import { useCachedQuery } from "@/hooks/use-cached-query";
 import { useDebouncedSave } from "@/hooks/use-debounced-save";
-import { reconcileEntityRefs } from "@/lib/links/links";
-import { toggleFavorite, updateQuote, type Quote } from "@/lib/quotes/quotes";
+import { linkQuote, toggleFavorite, updateQuote, type Quote } from "@/lib/quotes/quotes";
+import { bookmarkHost, parseBookmarkContent } from "@/lib/bookmarks/bookmarks";
 import { useTrashAction } from "@/hooks/use-trash-action";
 import { quoteAsText } from "@/lib/shared/share-out";
 import { starred } from "@/lib/shared/flourish";
@@ -61,7 +63,7 @@ export function QuoteCard({ quote }: { quote: Quote }) {
 
   const persist = (nextText: string, nextAuthor: string, nextLink: string) => {
     void updateQuote(quote.id, { text: nextText, author: nextAuthor, link: nextLink });
-    void reconcileEntityRefs(quote.id, [nextText]);
+    void linkQuote(quote.id, nextText, quote.bookmarkId);
   };
 
   const scheduleSave = (nextText: string, nextAuthor: string, nextLink = link) =>
@@ -153,7 +155,25 @@ export function QuoteCard({ quote }: { quote: Quote }) {
         </DropdownMenu>
       </div>
 
+      {quote.bookmarkId ? <FromBookmark id={quote.bookmarkId} /> : null}
       <LinkedFrom targetId={quote.id} className="relative mt-1 pr-3 pb-2" />
     </article>
+  );
+}
+
+/** The bookmark a quote was taken from, by its name now. Nothing once it is deleted. */
+function FromBookmark({ id }: { id: string }) {
+  const { data } = useCachedQuery<{ content: string | null }>("SELECT content FROM blocks WHERE id = ? AND type = 'bookmark' AND deleted_at IS NULL", [id]);
+  if (!data[0]) return null;
+  const bookmark = parseBookmarkContent(data[0].content);
+  return (
+    <button
+      type="button"
+      onClick={() => dispatchOpenEntity("bookmark", id)}
+      className="relative mb-2 flex max-w-full items-center gap-1.5 rounded pr-3 text-[13px] text-foreground/70 outline-none transition-colors after:absolute after:-inset-y-3 after:inset-x-0 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:after:hidden"
+    >
+      <Bookmark className="size-3.5 shrink-0" aria-hidden />
+      <span className="truncate">From {bookmark.title || bookmarkHost(bookmark)}</span>
+    </button>
   );
 }

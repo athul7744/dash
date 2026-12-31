@@ -90,6 +90,8 @@ Flag a day as a highlight to find it again. The Year page lists every year on on
 
 Save quotes with an author and a link. Save links with their title, picture and site filled in for you, and mark them read. One quote and one unread bookmark come back each day, on the dashboard and on their own pages.
 
+The text of a saved page is kept with its bookmark. Read it in Dash with no connection, search it, and select a line to save it as a quote, linked to the bookmark.
+
 ### Events
 
 An event is anything you want a history of: servicing the car, watering a plant, calling a friend. Log it when it happens, and Dash works out how often it does and when it is next due.

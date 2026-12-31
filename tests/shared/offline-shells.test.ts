@@ -11,6 +11,7 @@ it.each([
   ["/notes/abc", "/notes/_"],
   ["/day/2026-12-27", "/day"],
   ["/events/abc", "/events/_"],
+  ["/read/abc", "/read/_"],
 ])("stands %s in with %s", (path, shell) => {
   expect(offlineShellFor(path)).toBe(shell);
 });

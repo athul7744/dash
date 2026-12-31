@@ -159,6 +159,7 @@ The header never waits for data. Draw loading states below the real one.
 - `src/app/tracker/page.tsx` + `src/app/tracker/[view]/page.tsx`: `/tracker/week`, `/tracker/activity` and `/tracker/mood`; `/tracker` redirects to the week (see [Tracker App Structure](#tracker-app-structure))
 - `src/app/notes/layout.tsx` + `src/app/notes/[[...slug]]/page.tsx`: `/notes` and `/notes/<id>` (see [Notes App Structure](#notes-app-structure))
 - `src/app/quotes/page.tsx`, `src/app/bookmarks/page.tsx`: the two collections
+- `src/app/read/[id]/page.tsx`: reading a bookmark's saved text (see [Bookmarks](#bookmarks-app-structure))
 - `src/app/events/page.tsx` + `src/app/events/[id]/page.tsx`: the grid and one event (see [Events App Structure](#events-app-structure))
 - `src/app/graph/page.tsx`: the graph of every app
 - `src/app/day/[date]/page.tsx`: one calendar day (see [The Day surface](#the-day-surface)). `src/app/day/page.tsx` is today, and stands in offline for any day never opened
@@ -166,6 +167,7 @@ The header never waits for data. Draw loading states below the real one.
 - `src/app/tags/layout.tsx` + `src/app/tags/page.tsx` + `src/app/tags/[id]/page.tsx`: every tag, and what carries one (see [Tags](#tags))
 - `src/app/trash/page.tsx`: the shared trash
 - `src/app/api/bookmark-metadata/route.ts`: reads a web page's title, description and image, for signed-in users only
+- `src/app/api/bookmark-page/route.ts`: passes a whole page's bytes through, as a file, for its text
 - `src/app/api/remote-image/route.ts`: passes a remote image's bytes through, under the same guards
 
 ### Shared components
@@ -851,12 +853,23 @@ The route is `src/app/quotes/page.tsx`. Quotes are `quote` blocks on one hidden 
 
 ## Bookmarks App Structure
 
-The route is `src/app/bookmarks/page.tsx`. Bookmarks are `bookmark` blocks on one hidden system page (`kind: "bookmark"`, key `"library"`), with `url`, `title`, `note`, `favorite`, `unread` and `addedAt`.
+The route is `src/app/bookmarks/page.tsx`. Bookmarks are `bookmark` blocks on one hidden system page (`kind: "bookmark"`, key `"library"`), with `url`, `title`, `note`, `favorite`, `unread`, `addedAt` and `sortedAt`.
 
 - `src/lib/bookmarks/bookmarks.ts` creates, changes and deletes them; `src/hooks/use-bookmarks.ts` is the live query.
 - `refreshBookmarkMetadata` (`src/lib/bookmarks/fetch-metadata.ts`) fetches the title through `/api/bookmark-metadata` and keeps the page's picture as an attachment, one per bookmark.
 - `DashboardBookmarks` is the daily "Revisit", which favors unread ones: the dashboard's section and, as `variant="hero"`, the `HeroPanel` on `/bookmarks` (`src/components/bookmarks/hero.ts`).
 - One field on the page both searches and adds a pasted link. A `TagFilterButton` stands beside it once a bookmark has a tag, and hides while a link is ready to add.
+
+**A page's text** is kept with its bookmark, so it can be read offline and after the site is gone (`src/lib/bookmarks/article.ts`).
+
+- It is one `article` block on a system page of its own (kind `article`, key `library`), with the bookmark as `parent_block_id`. Its id is made from the bookmark's (`articleId`), so two devices saving one page write one row.
+- `saveArticle` fetches the page (`fetchPageHtml`: `/api/bookmark-page` on the web, the native reader on Android), takes the article out and saves it. Adding a bookmark or fetching its details again does this, and so does opening one with no text yet, or "Save offline" in its menu. "Save N offline", in the ⋮ menu on a phone and the header on a desktop, does it for all (`saveArticles`).
+- `extract-article.ts` finds the article with Readability, then keeps only plain parts: headings, text, lists, quotes, code, and the addresses of pictures. `ArticleBody` draws those, so none of the page's HTML ever reaches Dash. Load it with `import()`; it is large.
+- A page with no article is kept with 0 words, so it isn't asked for again. One that didn't answer keeps nothing. Text saved earlier is never replaced by nothing.
+- Saving also touches the bookmark's `updated_at`: the search index then reads the text again, under the bookmark.
+- Pictures are not kept. They load from the site when there is a connection.
+
+**Reading** (`/read/[id]`, `ReaderSurface`): the text, "Mark as read" at its end, and "Save as quote" while words are selected. Such a quote keeps the bookmark's id (`bookmarkId`), which `linkQuote` turns into an edge along with the links in its words, so the bookmark and the graph show it. `BookmarkLink` sends a tap here when a bookmark has text, and to the site when it has none.
 
 The switch on the list's heading picks a view, remembered per device (`useBookmarkView` in `src/components/bookmarks/view.ts`, which also holds each view's layout):
 

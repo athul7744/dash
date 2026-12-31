@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 
+import { BookmarkBones } from "@/components/skeletons/BookmarkBones";
 import { BookmarksLoadingSkeleton } from "@/components/skeletons/BookmarksLoadingSkeleton";
 import { BrandLoader } from "@/components/skeletons/BrandLoader";
 import { DashboardLoadingSkeleton } from "@/components/skeletons/DashboardLoadingSkeleton";
@@ -37,6 +38,7 @@ export function AppBootSkeleton() {
   if (path.startsWith("/day")) return <DayLoadingSkeleton />;
   if (path.startsWith("/tasks")) return <TasksLoadingSkeleton />;
   if (path.startsWith("/quotes")) return <QuotesLoadingSkeleton />;
+  if (path.startsWith("/read") || path === "/bookmarks/sort") return <BookmarkBones />;
   if (path.startsWith("/bookmarks")) return <BookmarksLoadingSkeleton />;
   // `/events/<id>` boots the single-subject detail skeleton, bare `/events` the grid.
   if (path.startsWith("/events")) {

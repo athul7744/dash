@@ -20,6 +20,7 @@ import { ViewSwitch } from "@/components/shell/ViewSwitch";
 import { DashboardBookmarks } from "@/components/dashboard/DashboardBookmarks";
 import { BookmarksLoadingSkeleton } from "@/components/skeletons/BookmarksLoadingSkeleton";
 import { useBookmarksPage, useBookmarkFacets, useBookmarkSearch } from "@/hooks/use-bookmarks";
+import { useArticleWords } from "@/hooks/use-article";
 import { useEntityTags } from "@/hooks/use-entity-tags";
 import { useEntityImages } from "@/hooks/use-entity-image";
 import { useSearchIndexReady } from "@/hooks/use-search-index";
@@ -106,6 +107,7 @@ export default function BookmarksPage() {
   const bookmarkTags = useEntityTags(bookmarkIds);
   // One attachments query for every card on screen, not one per card.
   const bookmarkImages = useEntityImages(bookmarkIds);
+  const bookmarkWords = useArticleWords(bookmarkIds);
 
   const addBookmark = async () => {
     if (!urlToAdd) return;
@@ -230,6 +232,7 @@ export default function BookmarksPage() {
                           loading={fetchingIds.includes(bookmark.id)}
                           tagIds={bookmarkTags.get(bookmark.id) ?? []}
                           image={bookmarkImages.get(bookmark.id) ?? null}
+                          words={bookmarkWords.get(bookmark.id)}
                         />
                       </LeavingItem>
                     ))}

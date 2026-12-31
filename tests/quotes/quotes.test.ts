@@ -4,7 +4,7 @@
 // pure parse function can be exercised without PowerSync.
 vi.mock("@/lib/powersync/db", () => ({ db: { execute: vi.fn(), getOptional: vi.fn(), getAll: vi.fn() } }));
 vi.mock("@/lib/notes/notes", () => ({ ensureSystemPage: vi.fn(async () => "page-1") }));
-vi.mock("@/lib/links/links", () => ({ deleteEntityEdges: vi.fn() }));
+vi.mock("@/lib/links/links", () => ({ deleteEntityEdges: vi.fn(), reconcileEntityRefs: vi.fn() }));
 vi.mock("@/lib/events/events", () => ({ deleteSubjectOccurrences: vi.fn() }));
 vi.mock("@/lib/shared/auth", () => ({ getCurrentUserId: vi.fn(async () => "user-1") }));
 

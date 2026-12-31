@@ -15,7 +15,7 @@ import { FormHead } from "@/components/shell/FormHead";
 import { useToast } from "@/components/toast/ToastProvider";
 import { Button } from "@/components/ui/button";
 import { FORM_HEADLINE, FORM_ICON, FORM_INPUT, FORM_ROW, FORM_SUBMIT } from "@/components/ui/form-rows";
-import { fetchBookmarkMetadata } from "@/lib/bookmarks/fetch-metadata";
+import { fetchPageMetadata } from "@/lib/web-fetch/client";
 import {
   buildCaptureInput,
   saveCapture,
@@ -96,7 +96,7 @@ export function CaptureTriage({
     const timer = setTimeout(async () => {
       setMetaLoading(true);
       try {
-        const meta = await fetchBookmarkMetadata(u);
+        const meta = await fetchPageMetadata(u);
         if (cancelled || !meta) return;
         if (!titleEditedRef.current && meta.title?.trim()) setTitle(meta.title.trim());
         if (!textEditedRef.current && meta.description?.trim()) setText(meta.description.trim());

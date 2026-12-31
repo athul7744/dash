@@ -32,6 +32,7 @@ const APP_SHELLS = [
   "/tracker/mood",
   "/quotes",
   "/bookmarks",
+  "/read/_",
   "/events",
   "/events/_",
   "/graph",

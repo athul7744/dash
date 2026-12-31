@@ -22,3 +22,13 @@ export function isBlockedHost(host: string): boolean {
   }
   return false;
 }
+
+/** A web address that may be fetched: http or https, and not a private host. */
+export function fetchableUrl(raw: string): URL | null {
+  try {
+    const url = new URL(raw);
+    return (url.protocol === "http:" || url.protocol === "https:") && !isBlockedHost(url.hostname) ? url : null;
+  } catch {
+    return null;
+  }
+}

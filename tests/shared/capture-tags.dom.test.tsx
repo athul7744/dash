@@ -4,7 +4,7 @@ import { expect, it, vi } from "vitest";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/powersync/db", () => ({ db: {} }));
 vi.mock("@/lib/shared/auth", () => ({ getCurrentUserId: async () => "user-1" }));
-vi.mock("@/lib/bookmarks/fetch-metadata", () => ({ fetchBookmarkMetadata: async () => null }));
+vi.mock("@/lib/web-fetch/client", () => ({ fetchPageMetadata: async () => null }));
 // Stands in for the picker with a tag already picked, which it shows as a link.
 vi.mock("@/components/tags/TagSelector", async () => {
   const { TagPill } = await import("@/components/tags/TagPill");

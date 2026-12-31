@@ -13,6 +13,7 @@
  * a page-level watermark catches block adds, edits, and deletes alike.
  */
 
+import { articleId } from "@/lib/bookmarks/article";
 import { db } from "@/lib/powersync/db";
 import { yieldToUI } from "@/lib/shared/utils";
 import { logger as log } from "@/lib/shared/logger";
@@ -29,7 +30,7 @@ import {
 
 // Raise it when `derive-text.ts` or the tables change: a stored index with another
 // number is cleared and rebuilt on the next open.
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 const RECONCILE_DEBOUNCE_MS = 750;
 const NOTE_BATCH = 100;
 // Ids named in one statement: well under SQLite's cap on bound values.
@@ -213,6 +214,25 @@ async function derivePages(pages: PageRow[], tagNames: Map<string, string>): Pro
   return docs;
 }
 
+/** The search rows of bookmarks, quotes and events. A bookmark's holds its saved article too. */
+async function deriveBlocks(blocks: BlockRow[], tagNames: Map<string, string>): Promise<SearchDoc[]> {
+  const docs: SearchDoc[] = [];
+  for (let i = 0; i < blocks.length; i += NOTE_BATCH) {
+    const batch = blocks.slice(i, i + NOTE_BATCH);
+    const articles = new Map(batch.filter((b) => b.kind === "bookmark").map((b) => [articleId(b.id), b.id]));
+    const texts = new Map<string | undefined, string | null>();
+    if (articles.size > 0) {
+      const rows = await db.getAll<{ id: string; content: string | null }>(
+        `SELECT id, content FROM blocks WHERE id IN (${[...articles].map(() => "?").join(",")})`,
+        [...articles.keys()],
+      );
+      for (const row of rows) texts.set(articles.get(row.id), row.content);
+    }
+    docs.push(...batch.map((b) => deriveBlockEntity(b.kind, b, tagNames.get(b.id) ?? "", texts.get(b.id))));
+  }
+  return docs;
+}
+
 // --- DDL + probe ---
 
 /**
@@ -319,7 +339,7 @@ async function reconcileNow(): Promise<void> {
     const tagNames = await tagNamesByEntity([...tasks, ...blocks, ...pages].map((r) => r.id));
     const docs: SearchDoc[] = [
       ...tasks.map((t) => deriveTask(t, tagNames.get(t.id) ?? "")),
-      ...blocks.map((b) => deriveBlockEntity(b.kind, b, tagNames.get(b.id) ?? "")),
+      ...(await deriveBlocks(blocks, tagNames)),
       ...(await derivePages(pages, tagNames)),
     ];
 
@@ -363,7 +383,8 @@ async function backfill(): Promise<void> {
       `SELECT b.id AS id, b.content AS content, json_extract(p.properties, '$.kind') AS kind FROM ${SYS_BLOCK_JOIN}`,
     );
     const blockTags = await tagNamesByEntity(blocks.map((b) => b.id));
-    await db.writeTransaction((tx) => upsertDocs(tx, blocks.map((b) => deriveBlockEntity(b.kind, b, blockTags.get(b.id) ?? ""))));
+    const blockDocs = await deriveBlocks(blocks, blockTags);
+    await db.writeTransaction((tx) => upsertDocs(tx, blockDocs));
     done += blocks.length;
     emit({ done });
 

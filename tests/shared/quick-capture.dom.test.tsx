@@ -11,7 +11,7 @@ vi.mock("@/lib/shared/capture-actions", () => ({
   buildCaptureInput: (target: string, fields: object) => ({ target, ...fields }),
   captureResultHref: () => "/tasks",
 }));
-vi.mock("@/lib/bookmarks/fetch-metadata", () => ({ fetchBookmarkMetadata: async () => null }));
+vi.mock("@/lib/web-fetch/client", () => ({ fetchPageMetadata: async () => null }));
 vi.mock("@/components/tags/TagSelector", () => ({ TagSelector: () => null }));
 vi.mock("@/components/tasks/TaskMetadataEditor", () => ({ TaskMetadataEditor: () => <div>due date</div> }));
 

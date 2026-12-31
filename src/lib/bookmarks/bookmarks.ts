@@ -1,5 +1,6 @@
 import { v4 as uuidv4 } from "uuid";
 
+import { articleId } from "@/lib/bookmarks/article";
 import { deleteEntityEdges } from "@/lib/links/links";
 import { setEntityTags, deleteEntityTags } from "@/lib/tags/entity-tags";
 import { deleteEntityAttachments } from "@/lib/storage/attachments";
@@ -32,6 +33,8 @@ export interface Bookmark {
   favorite: boolean;
   unread: boolean;
   addedAt: string;
+  /** When it was last kept or marked read while sorting. */
+  sortedAt?: string;
   sortRank: string;
 }
 
@@ -46,6 +49,7 @@ interface BookmarkContent {
   favorite: boolean;
   unread: boolean;
   addedAt: string;
+  sortedAt?: string;
 }
 
 /** Idempotently create the bookmarks page. Returns its id. */
@@ -64,6 +68,7 @@ export function parseBookmarkContent(raw: string | null | undefined): BookmarkCo
       favorite: parsed.favorite === true,
       unread: parsed.unread !== false,
       addedAt: typeof parsed.addedAt === "string" ? parsed.addedAt : "",
+      ...(typeof parsed.sortedAt === "string" && { sortedAt: parsed.sortedAt }),
     };
   } catch {
     return { url: "", title: "", note: "", favorite: false, unread: true, addedAt: "" };
@@ -97,10 +102,10 @@ export async function createBookmark(
   return id;
 }
 
-/** Overwrite a bookmark's editable fields (favorite/unread/addedAt unchanged). */
+/** Overwrite the given fields of a bookmark. */
 export async function updateBookmark(
   id: string,
-  patch: Partial<Pick<BookmarkContent, "url" | "title" | "note">> & { tags?: string[] },
+  patch: Partial<Pick<BookmarkContent, "url" | "title" | "note" | "unread" | "sortedAt">> & { tags?: string[] },
 ): Promise<void> {
   // Tags live in entity_tags.
   if (patch.tags !== undefined) await setEntityTags(id, "bookmark", patch.tags);
@@ -133,7 +138,7 @@ export async function setTags(id: string, tags: string[]): Promise<void> {
 }
 
 export async function deleteBookmark(id: string): Promise<void> {
-  await db.execute(`DELETE FROM blocks WHERE id = ?`, [id]);
+  await db.execute(`DELETE FROM blocks WHERE id IN (?, ?)`, [id, articleId(id)]);
   await deleteEntityEdges(id);
   await deleteSubjectOccurrences(id);
   await deleteEntityTags(id);

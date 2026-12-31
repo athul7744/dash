@@ -8,6 +8,7 @@
  */
 
 import { extractNoteText } from "@/lib/notes/notes-content";
+import { articleText, parseArticle } from "@/lib/bookmarks/article";
 import { parseBookmarkContent } from "@/lib/bookmarks/bookmarks";
 import { parseQuoteContent } from "@/lib/quotes/quotes";
 import { parseEventContent, parseOccurrenceContent } from "@/lib/events/events";
@@ -53,16 +54,18 @@ export function deriveJournalPage(page: { id: string }, blockContents: Array<str
   return { kind: "day", id: page.id, title: "", body: join(blockContents.map((c) => stripRefs(extractNoteText(c)))), aux: "" };
 }
 
-export function deriveBlockEntity(kind: BlockEntityKind, row: { id: string; content: string | null }, tagNames = ""): SearchDoc {
+/** `article` is the content of a bookmark's saved article, if it has one. */
+export function deriveBlockEntity(kind: BlockEntityKind, row: { id: string; content: string | null }, tagNames = "", article: string | null = null): SearchDoc {
   switch (kind) {
     case "bookmark": {
       const b = parseBookmarkContent(row.content);
       const host = getLinkHost(b.url) ?? "";
+      const saved = article ? parseArticle(article) : null;
       return {
         kind,
         id: row.id,
         title: b.title || host || b.url || "Untitled bookmark",
-        body: stripRefs(b.note),
+        body: join([stripRefs(b.note), saved && articleText(saved)]),
         aux: join([b.url, host, tagNames]),
       };
     }

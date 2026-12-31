@@ -20,6 +20,7 @@ import { reconcileEntityRefs } from "@/lib/links/links";
 import { starred } from "@/lib/shared/flourish";
 import { cn } from "@/lib/shared/utils";
 
+import { BookmarkLink, siteAndLength } from "./BookmarkLink";
 import { ACTION_BTN, BookmarkMenu, BookmarkPicture, ReadButton, useRefetch, type BookmarkItemProps } from "./BookmarkParts";
 
 /**
@@ -29,7 +30,7 @@ import { ACTION_BTN, BookmarkMenu, BookmarkPicture, ReadButton, useRefetch, type
  * on blur); external (synced) changes reconcile only while unfocused so they
  * never yank the caret mid-edit.
  */
-export function BookmarkCard({ bookmark, loading = false, tagIds = [], image = null }: BookmarkItemProps) {
+export function BookmarkCard({ bookmark, loading = false, tagIds = [], image = null, words }: BookmarkItemProps) {
   const [title, setTitle] = useState(bookmark.title);
   const [note, setNote] = useState(bookmark.note);
   const [addingNote, setAddingNote] = useState(false);
@@ -56,16 +57,15 @@ export function BookmarkCard({ bookmark, loading = false, tagIds = [], image = n
 
   return (
     <article className="relative flex gap-3 rounded-[18px] border border-border bg-card p-3 transition-colors focus-within:border-foreground/25">
-      <a
+      <BookmarkLink
+        bookmark={bookmark}
+        words={words}
         data-app="bookmarks"
-        href={bookmark.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={`Open ${title || host}`}
+        aria-label={`${words ? "Read" : "Open"} ${title || host}`}
         className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-[12px] bg-app/15 text-app outline-none transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-ring"
       >
         <BookmarkPicture bookmark={bookmark} image={image} busy={busy} iconClassName="size-7" />
-      </a>
+      </BookmarkLink>
 
       <div className="min-w-0 flex-1">
         {/* A textarea so a long title wraps; `field-sizing` keeps it as tall as its
@@ -128,7 +128,7 @@ export function BookmarkCard({ bookmark, loading = false, tagIds = [], image = n
             rel="noopener noreferrer"
             className="relative mr-auto min-w-0 flex-1 truncate rounded text-[13px] text-muted-foreground outline-none transition-colors hover:text-app focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {host}
+            {siteAndLength(bookmark, words)}
           </a>
           <div className="flex shrink-0 max-sm:-mr-2">
             <ReadButton bookmark={bookmark} />
@@ -155,7 +155,7 @@ export function BookmarkCard({ bookmark, loading = false, tagIds = [], image = n
             >
               <Star className={cn("size-4", bookmark.favorite && "fill-current")} />
             </button>
-            <BookmarkMenu bookmark={bookmark} image={image} busy={busy} onRefetch={() => void refetch()}>
+            <BookmarkMenu bookmark={bookmark} image={image} words={words} busy={busy} onRefetch={() => void refetch()}>
               {note ? null : (
                 <DropdownMenuItem onClick={() => setAddingNote(true)}>
                   <AlignLeft aria-hidden />

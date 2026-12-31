@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useEntityTags } from "@/hooks/use-entity-tags";
 import { type ThingAggregate } from "@/hooks/use-events";
+import { useArticleWords } from "@/hooks/use-article";
 import { parseBookmarkContent, type Bookmark } from "@/lib/bookmarks/bookmarks";
 import { parseQuoteContent, type Quote } from "@/lib/quotes/quotes";
 import { parseEventContent, OCCURRENCE_BLOCK_TYPE, OCCURRENCE_SUBJECT_SQL, type EventItem } from "@/lib/events/events";
@@ -115,6 +116,7 @@ export function EntityPopup({
   // Tags (task/bookmark/event) — the same batched lookup the list pages use; the
   // card seeds its optimistic state from this. Quotes carry no tags.
   const tagsMap = useEntityTags(item ? [item.id] : []);
+  const words = useArticleWords(item?.kind === "bookmark" ? [item.id] : []);
   const itemTagIds = item ? tagsMap.get(item.id) ?? [] : [];
 
   // Event occurrence aggregate (count / first / last), keyed on the effective
@@ -149,7 +151,7 @@ export function EntityPopup({
             {item.kind === "task" ? (
               <TaskCard task={taskRow!} subtasks={subtasks} tagIds={itemTagIds} />
             ) : item.kind === "bookmark" ? (
-              <BookmarkCard bookmark={toBookmark(blockRow!)} tagIds={itemTagIds} />
+              <BookmarkCard bookmark={toBookmark(blockRow!)} tagIds={itemTagIds} words={words.get(item.id)} />
             ) : item.kind === "quote" ? (
               <QuoteCard quote={toQuote(blockRow!)} />
             ) : (

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { CheckCircle2, Circle, Copy, Ellipsis, ImageOff, Loader2, RefreshCw, Timer, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { BookDown, BookOpen, CheckCircle2, Circle, Copy, Ellipsis, ImageOff, Loader2, RefreshCw, Timer, Trash2 } from "lucide-react";
 
 import { EventComposeDialog } from "@/components/events/EventLogNow";
 import { Favicon } from "@/components/tasks/Favicon";
@@ -11,6 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { useAttachmentUrl } from "@/hooks/use-attachment-url";
 import type { EntityImageRow } from "@/hooks/use-entity-image";
 import { useTrashAction } from "@/hooks/use-trash-action";
+import { saveArticle } from "@/lib/bookmarks/article";
 import { markRead, type Bookmark } from "@/lib/bookmarks/bookmarks";
 import { refreshBookmarkTitle } from "@/lib/bookmarks/fetch-metadata";
 import { bookmarkAsText } from "@/lib/shared/share-out";
@@ -27,6 +29,8 @@ export interface BookmarkItemProps {
   tagIds?: string[];
   /** Preview image row from `attachments`, if it has one. */
   image?: EntityImageRow | null;
+  /** How many words of its page are saved. With none, it opens the site. */
+  words?: number;
 }
 
 export const ACTION_BTN =
@@ -77,10 +81,17 @@ export function ReadButton({ bookmark }: { bookmark: Bookmark }) {
 }
 
 /** The ⋯ menu. `children` are the view's own items, first. */
-export function BookmarkMenu({ bookmark, image, busy, onRefetch, children }: { bookmark: Bookmark; image: EntityImageRow | null; busy: boolean; onRefetch: () => void; children?: ReactNode }) {
+export function BookmarkMenu({ bookmark, image, words, busy, onRefetch, children }: { bookmark: Bookmark; image: EntityImageRow | null; words?: number; busy: boolean; onRefetch: () => void; children?: ReactNode }) {
   const [logging, setLogging] = useState(false);
+  const router = useRouter();
   const { toast } = useToast();
   const trash = useTrashAction();
+
+  const saveOffline = async () => {
+    const found = await saveArticle(bookmark.id, bookmark.url).catch(() => null);
+    if (found) toast({ message: "Article saved", kind: "done", actionLabel: "Read", onAction: () => router.push(`/read/${bookmark.id}`) });
+    else toast({ message: found === null ? "The page didn’t answer" : "Dash found no article on this page", kind: "failed" });
+  };
 
   const copyUrl = async () => {
     try {
@@ -98,6 +109,16 @@ export function BookmarkMenu({ bookmark, image, busy, onRefetch, children }: { b
           <Ellipsis className="size-4" aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48">
+          <DropdownMenuItem onClick={() => router.push(`/read/${bookmark.id}`)}>
+            <BookOpen aria-hidden />
+            Read in Dash
+          </DropdownMenuItem>
+          {words ? null : (
+            <DropdownMenuItem onClick={() => void saveOffline()}>
+              <BookDown aria-hidden />
+              Save offline
+            </DropdownMenuItem>
+          )}
           {children}
           <DropdownMenuItem onClick={() => void copyUrl()}>
             <Copy aria-hidden />

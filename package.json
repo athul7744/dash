@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.4.1",
+    "@mozilla/readability": "^0.6.0",
     "@powersync/react": "2.3.1",
     "@powersync/web": "2.7.2",
     "@serwist/next": "^9.5.7",

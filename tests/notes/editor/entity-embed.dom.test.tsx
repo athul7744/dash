@@ -117,6 +117,7 @@ describe("a bookmark in a note", () => {
     const onCreate = vi.fn(), onPick = vi.fn();
     render(<BookmarkPrompt busy={false} onCreate={onCreate} onPick={onPick} />);
     const field = screen.getByRole("textbox");
+    expect(field.getAttribute("inputmode")).toBe("url");
     const enter = (value: string) => {
       fireEvent.change(field, { target: { value } });
       fireEvent.keyDown(field, { key: "Enter" });

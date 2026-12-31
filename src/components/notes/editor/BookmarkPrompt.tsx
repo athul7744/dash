@@ -27,7 +27,7 @@ export function BookmarkPrompt({ busy, onCreate, onPick }: { busy: boolean; onCr
   return (
     <PickPrompt
       text={text} onText={setText} canCreate={canCreate} items={found} onCreate={onCreate} onPick={onPick} busy={busy}
-      icon={BookmarkIcon} app="Bookmarks" placeholder="Paste a link, or find a bookmark…" label="Bookmark to show in this note"
+      icon={BookmarkIcon} app="Bookmarks" placeholder="Paste a link, or find a bookmark…" label="Bookmark to show in this note" inputMode="url"
     />
   );
 }

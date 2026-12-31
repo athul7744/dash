@@ -15,7 +15,7 @@ export interface PickItem {
 }
 
 /** Which item goes in the note: a new one, written here, or one of `items`, already in `app`. */
-export function PickPrompt<T extends PickItem>({ text, onText, canCreate, items, onCreate, onPick, busy, icon: Icon, app, placeholder, label }: {
+export function PickPrompt<T extends PickItem>({ text, onText, canCreate, items, onCreate, onPick, busy, icon: Icon, app, placeholder, label, inputMode }: {
   text: string;
   onText: (text: string) => void;
   canCreate: boolean;
@@ -28,6 +28,8 @@ export function PickPrompt<T extends PickItem>({ text, onText, canCreate, items,
   app: string;
   placeholder: string;
   label: string;
+  /** "url" for addresses: a phone's keyboard then adds no capitals, and no space after a dot. */
+  inputMode?: "url";
 }) {
   const [index, setIndex] = useState(0);
   const found = items.slice(0, MOST_SHOWN);
@@ -64,6 +66,8 @@ export function PickPrompt<T extends PickItem>({ text, onText, canCreate, items,
           }
         }}
         enterKeyHint="done"
+        inputMode={inputMode}
+        autoCapitalize={inputMode && "none"}
         placeholder={placeholder}
         aria-label={label}
         className="h-11 w-full rounded-full border border-input bg-field px-4 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 sm:h-9 sm:text-sm"

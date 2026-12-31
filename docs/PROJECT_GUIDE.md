@@ -142,6 +142,7 @@ Start from these parts before writing new chrome. [The design reference](design/
 ### Route-level loading behavior
 
 - **`loading.tsx`** exists in `src/app/` and in `tasks`, `quotes`, `bookmarks`, `events`, `events/[id]` and `day/[date]`. Each draws the real header over a skeleton from `src/components/skeletons/*`. `tracker` and `notes` return `null`, because their layouts hold the screen.
+- **The layouts of `notes`, `tracker` and `tags`** hold their screens with no `<Suspense>` around them. With one, a visit before the code has arrived shows its empty fallback, a blank screen.
 - **`src/components/AppBootSkeleton.tsx`** covers a cold start, while the local database opens. It picks a skeleton by pathname. A route without one, such as sign-in, gets `BrandLoader`.
 - **`src/components/ui/skeleton.tsx`** has `Skeleton`, a shimmer bone, and `SkeletonWave`, for a long list. `.skeleton-late` hides bones for the first 400 ms. Content then slides up a little (`.skeleton-settle-in`), without a fade.
 

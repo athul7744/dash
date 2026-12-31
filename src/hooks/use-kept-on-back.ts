@@ -7,20 +7,24 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
  * searched, and what was at the top of the screen. Opened any other way it starts afresh.
  */
 
-/** Where the last Back or Forward led, until a screen there has read it. */
-let cameBackTo: string | null = null;
-if (typeof window !== "undefined") window.addEventListener("popstate", () => { cameBackTo = window.location.pathname; });
+/**
+ * The place in the browser's history. Back returns to the same one, and a link or the menu makes
+ * a new one. A browser without the Navigation API has none, so there a list always starts afresh.
+ */
+const historyEntry = () => (typeof window === "undefined" ? undefined : (window as { navigation?: { currentEntry?: { key: string } | null } }).navigation?.currentEntry?.key);
 
-const kept = new Map<string, unknown>();
-const recall = <T,>(key: string): T | undefined => (typeof window !== "undefined" && cameBackTo === window.location.pathname ? (kept.get(key) as T | undefined) : undefined);
+const kept = new Map<string, { entry: string | undefined; value: unknown }>();
+function recall<T>(key: string): T | undefined {
+  const entry = historyEntry();
+  const last = kept.get(key);
+  return entry && last?.entry === entry ? (last.value as T) : undefined;
+}
 
 /** `useState`, for a value that is still there on coming back. */
 export function useKeptOnBack<T>(key: string, initial: T) {
   const [value, setValue] = useState<T>(() => recall<T>(key) ?? initial);
-  useEffect(() => {
-    kept.set(key, value);
-    cameBackTo = null;
-  }, [key, value]);
+  // In an effect: while a screen first draws, the history may still be at the one before it.
+  useEffect(() => void kept.set(key, { entry: historyEntry(), value }), [key, value]);
   return [value, setValue] as const;
 }
 
@@ -54,7 +58,8 @@ export function usePlaceOnBack(key: string, shown: unknown) {
   const list = useRef<HTMLDivElement | null>(null);
   const [wanted, setWanted] = useState(() => recall<Place>(key));
 
-  useEffect(() => { cameBackTo = null; }, []);
+  const entry = useRef<string | undefined>(undefined);
+  useEffect(() => { entry.current = historyEntry(); }, []);
 
   // Held until the list settles or someone moves it themselves.
   useEffect(() => {
@@ -88,7 +93,7 @@ export function usePlaceOnBack(key: string, shown: unknown) {
       const main = list.current?.closest<HTMLElement>(SCROLLER);
       const items = main ? [...list.current!.querySelectorAll<HTMLElement>(ITEM)] : [];
       const first = items.find((item) => topIn(main!, item) + item.offsetHeight > 0);
-      if (first) kept.set(key, { id: idOf(first), top: topIn(main!, first) } satisfies Place);
+      if (first) kept.set(key, { entry: entry.current, value: { id: idOf(first), top: topIn(main!, first) } satisfies Place });
       else kept.delete(key);
     },
     [key],

@@ -213,7 +213,8 @@ describe("the bookmarks page", () => {
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(() => height);
     vi.stubGlobal("ResizeObserver", class { constructor(run: () => void) { resized = run; } observe() {} unobserve() {} disconnect() {} });
     const page = <main><BookmarksPage /></main>;
-    window.history.pushState(null, "", "/bookmarks");
+    const history = { currentEntry: { key: "list" } };
+    vi.stubGlobal("navigation", history);
     const first = show(page);
     fireEvent.change(screen.getByRole("textbox", { name: "Search or paste a link" }), { target: { value: "dog" } });
     document.querySelector("main")!.scrollTop = 1250;
@@ -221,7 +222,6 @@ describe("the bookmarks page", () => {
 
     // Back: the same words, and card 9, which was at -50, at -50 again, also once the tags arrive.
     height = 70;
-    window.dispatchEvent(new PopStateEvent("popstate"));
     const second = show(page);
     expect(field()).toBe("dog");
     await waitFor(() => expect(document.querySelector("main")!.scrollTop).toBe(980));
@@ -229,6 +229,9 @@ describe("the bookmarks page", () => {
     resized();
     expect(document.querySelector("main")!.scrollTop).toBe(1250);
     second.unmount();
+
+    // From the menu, which makes a new place in the history.
+    history.currentEntry = { key: "again" };
 
     show(page);
     expect(field()).toBe("");

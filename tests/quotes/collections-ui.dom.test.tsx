@@ -40,7 +40,7 @@ vi.mock("@/hooks/use-bookmarks", () => ({
   useBookmarks: () => ({ bookmarks: h.bookmarks, isLoading: false }),
   useBookmarksPage: (args: { limit: number; tagIds: string[]; search: string }) => {
     h.pageArgs.push(args);
-    const found = h.bookmarks.filter((b) => b.title.toLowerCase().includes(args.search.toLowerCase()));
+    const found = h.bookmarks.filter((b) => b.title.toLowerCase().includes(args.search.toLowerCase()) && (args.tagIds.length === 0 || b.id === "b1"));
     return { bookmarks: found.slice(0, args.limit), total: found.length, isLoading: false };
   },
   useBookmarkFacets: () => ({ total: h.bookmarks.length, usedTagIds: h.usedTagIds }),
@@ -181,6 +181,24 @@ describe("the bookmarks page", () => {
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Add" })); });
     expect(h.createBookmark).toHaveBeenCalledWith({ url: "https://new.example" });
     expect(field.value).toBe("");
+  });
+
+  it("counts what a search or a tag filter leaves, and says so", async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    h.bookmarks = [bookmark("b1", "Cats"), bookmark("b2", "Dogs"), bookmark("b3", "Dog food")];
+    h.usedTagIds = new Set(["t1"]);
+    show(<BookmarksPage />);
+    const heading = () => screen.getByRole("heading", { name: /bookmarks$/ }).parentElement!.textContent;
+    expect(heading()).toBe("All bookmarks3");
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Search or paste a link" }), { target: { value: "dog" } });
+    expect(heading()).toBe("Matching bookmarks2");
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(heading()).toBe("All bookmarks3");
+
+    fireEvent.click(screen.getByRole("button", { name: "Filter by tag" }));
+    fireEvent.click(await screen.findByRole("option", { name: /^AI/ }));
+    await waitFor(() => expect(heading()).toBe("Matching bookmarks1"));
   });
 
   it("adds from its button without leaving an empty one behind", async () => {

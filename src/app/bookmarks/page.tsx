@@ -96,6 +96,8 @@ export default function BookmarksPage() {
   const matchTotal = searching ? ranked.length : browse.total;
   const bookmarks = searching ? ranked.slice(0, loadedCount) : browse.bookmarks;
   const resultsLoading = searching && search.isLoading;
+  // Until the first results land, the heading stays as it was, not at 0.
+  const isNarrowed = (filterTagIds.length > 0 || searchTerm !== "") && !resultsLoading;
 
   const hasMore = bookmarks.length < matchTotal;
 
@@ -203,8 +205,8 @@ export default function BookmarksPage() {
               <div className="mb-[22px] sm:mb-7.5">{omniField(true)}</div>
 
               <CollectionHeading
-                label="All bookmarks"
-                count={grandTotal}
+                label={isNarrowed ? "Matching bookmarks" : "All bookmarks"}
+                count={isNarrowed ? matchTotal : grandTotal}
                 action={<ViewSwitch label="Bookmarks layout" options={BOOKMARK_VIEWS} value={view} onChange={setView} />}
                 className="mb-3"
               />

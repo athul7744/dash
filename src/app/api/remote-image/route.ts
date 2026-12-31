@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { isBlockedHost } from "@/lib/bookmarks/ssrf";
 import { createClient } from "@/lib/supabase/server";
+import { fetchPublic } from "@/lib/web-fetch/fetch-public";
 
 /**
  * Best-effort image proxy: given `?url=`, fetch the image server-side and stream
@@ -23,30 +23,14 @@ export async function GET(request: Request) {
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const raw = new URL(request.url).searchParams.get("url");
-  if (!raw) return NextResponse.json({ error: "Missing url" }, { status: 400 });
-
-  let target: URL;
-  try {
-    target = new URL(raw);
-  } catch {
-    return NextResponse.json({ error: "Invalid url" }, { status: 400 });
-  }
-  if (target.protocol !== "http:" && target.protocol !== "https:") {
-    return NextResponse.json({ error: "Unsupported scheme" }, { status: 400 });
-  }
-  if (isBlockedHost(target.hostname)) {
-    return NextResponse.json({ error: "Blocked host" }, { status: 400 });
-  }
-
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    const res = await fetch(target.toString(), {
+    const res = await fetchPublic(new URL(request.url).searchParams.get("url") ?? "", {
       signal: controller.signal,
-      redirect: "follow",
       headers: { "User-Agent": USER_AGENT, Accept: "image/*" },
     });
+    if (!res) return NextResponse.json({ error: "Missing or refused url" }, { status: 400 });
     const contentType = res.headers.get("content-type") ?? "";
     if (!res.ok || !contentType.startsWith("image/")) {
       return NextResponse.json({ error: "Not an image" }, { status: 415 });

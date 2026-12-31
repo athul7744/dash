@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 
 import { parseMetadataHtml, type PageMetadata } from "@/lib/bookmarks/metadata";
-import { isBlockedHost } from "@/lib/bookmarks/ssrf";
+import { fetchableUrl } from "@/lib/bookmarks/ssrf";
 import { oembedEndpoint, parseOembed } from "@/lib/bookmarks/oembed";
 import { createClient } from "@/lib/supabase/server";
+import { fetchPublic } from "@/lib/web-fetch/fetch-public";
 
 /**
  * Best-effort page-metadata proxy: given `?url=`, fetch the page server-side and
@@ -31,37 +32,20 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const raw = new URL(request.url).searchParams.get("url");
-  if (!raw) {
-    return NextResponse.json({ error: "Missing url" }, { status: 400 });
-  }
-
-  let target: URL;
-  try {
-    target = new URL(raw);
-  } catch {
-    return NextResponse.json({ error: "Invalid url" }, { status: 400 });
-  }
-
-  if (target.protocol !== "http:" && target.protocol !== "https:") {
-    return NextResponse.json({ error: "Unsupported scheme" }, { status: 400 });
-  }
-  if (isBlockedHost(target.hostname)) {
-    return NextResponse.json({ error: "Blocked host" }, { status: 400 });
-  }
+  const target = fetchableUrl(new URL(request.url).searchParams.get("url") ?? "");
+  if (!target) return NextResponse.json({ error: "Missing or refused url" }, { status: 400 });
 
   const host = target.hostname;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 
   try {
-    const res = await fetch(target.toString(), {
+    const res = await fetchPublic(target.toString(), {
       signal: controller.signal,
-      redirect: "follow",
       headers: { "User-Agent": USER_AGENT, Accept: "text/html,application/xhtml+xml" },
     });
-    const contentType = res.headers.get("content-type") ?? "";
-    if (!res.ok || !contentType.includes("html") || !res.body) {
+    const contentType = res?.headers.get("content-type") ?? "";
+    if (!res?.ok || !contentType.includes("html") || !res.body) {
       return NextResponse.json({ host });
     }
 
@@ -114,24 +98,17 @@ async function fillFromOembed(pageUrl: string, html: string, scraped: PageMetada
 
   // A discovered endpoint comes from the page, so it gets the same guard the
   // page did — otherwise a hostile page names an internal host and we fetch it.
-  let target: URL;
-  try {
-    target = new URL(endpoint);
-  } catch {
-    return scraped;
-  }
-  if (target.protocol !== "https:" && target.protocol !== "http:") return scraped;
-  if (isBlockedHost(target.hostname)) return scraped;
+  const target = fetchableUrl(endpoint);
+  if (!target) return scraped;
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    const res = await fetch(target.toString(), {
+    const res = await fetchPublic(target.toString(), {
       signal: controller.signal,
-      redirect: "follow",
       headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
     });
-    if (!res.ok) return scraped;
+    if (!res?.ok) return scraped;
     const embed = parseOembed(await res.json());
     const providerAnswered = Boolean(embed.title || embed.image);
     // Dropping a site-level description is only right for a page that said

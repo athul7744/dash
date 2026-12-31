@@ -10,6 +10,6 @@ describe("fetchableUrl", () => {
     "file:///etc/passwd", "javascript:alert(1)", "not an address",
   ])("refuses %s", (url) => expect(fetchableUrl(url)).toBeNull());
 
-  it.each(["https://example.com/a?b=1", "http://example.com/", "https://fcbarcelona.com/", "https://fdic.gov/", "http://8.8.8.8/", "http://[2606:4700::1111]/"])("allows %s", (url) =>
+  it.each(["https://example.com/a?b=1", "http://example.com/", "https://fcbarcelona.com/", "https://fdic.gov/", "https://february.com/", "https://feathericons.com/", "http://8.8.8.8/", "http://[2606:4700::1111]/"])("allows %s", (url) =>
     expect(fetchableUrl(url)?.href).toBe(url));
 });

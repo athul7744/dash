@@ -159,7 +159,7 @@ The header never waits for data. Draw loading states below the real one.
 - `src/app/tracker/page.tsx` + `src/app/tracker/[view]/page.tsx`: `/tracker/week`, `/tracker/activity` and `/tracker/mood`; `/tracker` redirects to the week (see [Tracker App Structure](#tracker-app-structure))
 - `src/app/notes/layout.tsx` + `src/app/notes/[[...slug]]/page.tsx`: `/notes` and `/notes/<id>` (see [Notes App Structure](#notes-app-structure))
 - `src/app/quotes/page.tsx`, `src/app/bookmarks/page.tsx`: the two collections
-- `src/app/read/[id]/page.tsx`: reading a bookmark's saved text (see [Bookmarks](#bookmarks-app-structure))
+- `src/app/bookmarks/sort/page.tsx` + `src/app/read/[id]/page.tsx`: sorting bookmarks one at a time, and reading one's saved text (see [Bookmarks](#bookmarks-app-structure))
 - `src/app/events/page.tsx` + `src/app/events/[id]/page.tsx`: the grid and one event (see [Events App Structure](#events-app-structure))
 - `src/app/graph/page.tsx`: the graph of every app
 - `src/app/day/[date]/page.tsx`: one calendar day (see [The Day surface](#the-day-surface)). `src/app/day/page.tsx` is today, and stands in offline for any day never opened
@@ -870,6 +870,8 @@ The route is `src/app/bookmarks/page.tsx`. Bookmarks are `bookmark` blocks on on
 - Pictures are not kept. They load from the site when there is a connection.
 
 **Reading** (`/read/[id]`, `ReaderSurface`): the text, "Mark as read" at its end, and "Save as quote" while words are selected. Such a quote keeps the bookmark's id (`bookmarkId`), which `linkQuote` turns into an edge along with the links in its words, so the bookmark and the graph show it. `BookmarkLink` sends a tap here when a bookmark has text, and to the site when it has none.
+
+**Sorting** (`/bookmarks/sort`, `SortSurface`): one bookmark at a time, from the unread ones or one tag. It opens from the same place. Swipe right to keep and left to drop, or use the buttons or arrow keys. A tap on the card opens the bookmark. A bookmark kept or marked read gets `sortedAt` and doesn't come up again. Undo goes back through everything done since the screen opened.
 
 The switch on the list's heading picks a view, remembered per device (`useBookmarkView` in `src/components/bookmarks/view.ts`, which also holds each view's layout):
 

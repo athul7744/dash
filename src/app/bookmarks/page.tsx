@@ -14,6 +14,7 @@ import { LeavingItem, LeavingItems } from "@/components/motion/LeavingItems";
 import { HeroPanel } from "@/components/shell/HeroPanel";
 import { BOOKMARKS_DRIFT, BOOKMARKS_HERO_HEIGHT } from "@/components/bookmarks/hero";
 import { BookmarkCard } from "@/components/bookmarks/BookmarkCard";
+import { BookmarkTools } from "@/components/bookmarks/BookmarkTools";
 import { BookmarkLine, BookmarkTile } from "@/components/bookmarks/BookmarkCompact";
 import { BOOKMARK_VIEW_CLASS, BOOKMARK_VIEWS, useBookmarkView } from "@/components/bookmarks/view";
 import { ViewSwitch } from "@/components/shell/ViewSwitch";
@@ -184,6 +185,7 @@ export default function BookmarksPage() {
     <>
       <AppHeader
         app={bookmarksApp}
+        actions={grandTotal > 0 ? <BookmarkTools placement="desktop" /> : null}
         mainAction={{ label: "New bookmark", onClick: openAdd }}
         phoneTitle={grandTotal === 0 ? "bar" : "none"}
       />
@@ -197,7 +199,7 @@ export default function BookmarksPage() {
           </div>
         ) : (
           <>
-            <HeroPanel app="bookmarks" drift={BOOKMARKS_DRIFT} titleRow={<PhoneTitleRow app={bookmarksApp} />}>
+            <HeroPanel app="bookmarks" drift={BOOKMARKS_DRIFT} titleRow={<PhoneTitleRow app={bookmarksApp} menuItems={<BookmarkTools placement="phone" />} />}>
               <div className={BOOKMARKS_HERO_HEIGHT}>
                 <DashboardBookmarks variant="hero" />
               </div>

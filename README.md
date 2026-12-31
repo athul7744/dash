@@ -92,6 +92,8 @@ Save quotes with an author and a link. Save links with their title, picture and 
 
 The text of a saved page is kept with its bookmark. Read it in Dash with no connection, search it, and select a line to save it as a quote, linked to the bookmark.
 
+To clear a long list, sort it one bookmark at a time: swipe right to keep, left to drop, or mark it read.
+
 ### Events
 
 An event is anything you want a history of: servicing the car, watering a plant, calling a friend. Log it when it happens, and Dash works out how often it does and when it is next due.

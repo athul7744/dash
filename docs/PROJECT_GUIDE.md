@@ -90,8 +90,8 @@ As the desktop header narrows, it gives up words before buttons. Give a header a
 | --- | --- |
 | No room for the whole search field | It becomes an icon (a container query on its slot) |
 | Below `xl` | The labels of `actions` |
-| Below `lg` | The main button's label, Settings, and the Tags link (both are in More) |
-| Below `md` | The current app's name, and the sync word |
+| Below `lg` | The main button's label, the sync word, and Settings and the Tags link (both are in More) |
+| Below `md` | The current app's name |
 
 - `src/components/SyncIndicator.tsx`: PowerSync's state as a dot and a word. A retry after a failure still reads Offline. `compact` fits a header, `dotOnly` an open note's phone bar. Its popover also shows the search index's state.
 - `src/components/SettingsDialog.tsx`: one dialog, with groups for Appearance, Display font, Notifications, Motion, Data, Logs and Account.

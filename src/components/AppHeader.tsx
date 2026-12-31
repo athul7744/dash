@@ -103,8 +103,8 @@ export function SearchHint() {
  * The desktop header has to hold from 640px up, so as it narrows it gives up words
  * before buttons: the search field when what is left can't hold it, the actions'
  * labels below `xl`, the main
- * button's label and Settings (it is in More) below `lg`, the current app's name
- * and the sync word below `md`.
+ * button's label, the sync word and Settings (it is in More) below `lg`, the current
+ * app's name below `md`.
  */
 export function AppHeader({
   app,

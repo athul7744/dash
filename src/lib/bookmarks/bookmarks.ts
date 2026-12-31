@@ -41,6 +41,16 @@ export interface Bookmark {
 /** The site a bookmark is on, for showing. */
 export const bookmarkHost = ({ url }: { url: string }) => (getLinkHost(url) ?? url).replace(/^www\./, "");
 
+/**
+ * A single-token URL test for a field that also searches: a scheme, a `www.`, or a
+ * dotted host — and never anything with whitespace (that's a search phrase).
+ * Keeps plain words like "react" from being mistaken for a link.
+ */
+export function looksLikeUrl(text: string): boolean {
+  if (!text || /\s/.test(text)) return false;
+  return /^https?:\/\//i.test(text) || /^www\./i.test(text) || /^[^\s]+\.[a-z]{2,}([/?#]|$)/i.test(text);
+}
+
 /** Shape stored in `blocks.content` for a bookmark block. */
 interface BookmarkContent {
   url: string;
@@ -77,7 +87,7 @@ export function parseBookmarkContent(raw: string | null | undefined): BookmarkCo
 
 /** Append a new bookmark to the collection. Returns the new block id. */
 export async function createBookmark(
-  input: { url: string; title?: string; note?: string; tags?: string[] },
+  input: { url: string; title?: string; note?: string; tags?: string[]; unread?: boolean },
 ): Promise<string> {
   const pageId = await ensureBookmarksPage();
   const userId = await getCurrentUserId();
@@ -90,7 +100,7 @@ export async function createBookmark(
     title: input.title?.trim() || getLinkHost(url) || url,
     note: input.note ?? "",
     favorite: false,
-    unread: true,
+    unread: input.unread ?? true,
     addedAt: now,
   };
   await db.execute(

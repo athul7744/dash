@@ -14,12 +14,15 @@ import type { Transaction } from "@tiptap/pm/state";
 
 import {
   createDateDocument,
-  embedTaskCommand,
+  embedCommand,
   getFilteredSlashCommands,
   getGroupedSlashCommands,
   type SlashCommand,
   type SlashScope,
 } from "@/components/notes/NoteBlockEditorSlash";
+import { bookmarkForNote } from "@/lib/bookmarks/fetch-metadata";
+import { BOOKMARK_EMBED_NODE_TYPE, TASK_EMBED_NODE_TYPE, type EntityEmbedAttrs, type EntityEmbedNodeType } from "@/lib/notes/editor/entity-embed";
+import { fileKeeperOf } from "@/lib/notes/editor/file-keeper";
 import { insertImageFiles, pickImageFiles } from "@/lib/notes/editor/image-insert";
 import { insertLinkEmbed } from "@/lib/notes/editor/link-embed-insert";
 import { isBareUrl, pasteUrlAsLink } from "@/lib/notes/editor/markdown-paste";
@@ -30,6 +33,7 @@ import { logger } from "@/lib/shared/logger";
 import { createTask } from "@/lib/tasks/create-task";
 
 import { AnchoredMenu, EDITOR_MENU_HEADING, EDITOR_MENU_ITEM, type MenuAnchor } from "./menu-position";
+import { BookmarkPrompt } from "./BookmarkPrompt";
 import { TaskPrompt } from "./TaskPrompt";
 
 export function SlashMenuLayer({
@@ -50,7 +54,7 @@ export function SlashMenuLayer({
   // that inserts the chosen date into the block the slash was typed in.
   const [datePicker, setDatePicker] = useState<{ command: SlashCommand; ctx: SlashContext; anchor: MenuAnchor } | null>(null);
   const datePickerRef = useRef<HTMLDivElement | null>(null);
-  // Open when the user chooses "Link", "Link preview" or "Task": a field anchored at
+  // Open when the user chooses "Link", "Bookmark" or "Task": a field anchored at
   // the caret, which puts the address in the line, or a card or a task in the note.
   const [linkPrompt, setLinkPrompt] = useState<{ command: SlashCommand; ctx: SlashContext; anchor: MenuAnchor } | null>(null);
   const [linkUrl, setLinkUrl] = useState("");
@@ -193,19 +197,20 @@ export function SlashMenuLayer({
     }
   }, [editor, linkPrompt, linkUrl, fetchingLink, toast]);
 
-  const putTask = async (task: { id: string; title: string } | { title: string }) => {
+  const putItem = async (type: EntityEmbedNodeType, getItem: () => EntityEmbedAttrs | Promise<EntityEmbedAttrs>) => {
     if (!editor || !linkPrompt || fetchingLink) return;
+    const [thing, app] = type === TASK_EMBED_NODE_TYPE ? ["task", "Tasks"] : ["bookmark", "Bookmarks"];
     setFetchingLink(true);
     try {
-      const id = "id" in task ? task.id : await createTask({ title: task.title });
-      // The note may have closed or changed while the task was made. The task is in Tasks either way.
-      if (!applySlashCommand(editor, embedTaskCommand(linkPrompt.command, { id, title: task.title }), linkPrompt.ctx) && !editor.isDestroyed) {
-        toast({ kind: "failed", message: "The task is in Tasks, but couldn't be put in this note." });
+      const item = await getItem();
+      // The note may have closed or changed while it was made. It is in its own app either way.
+      if (!applySlashCommand(editor, embedCommand(linkPrompt.command, type, item), linkPrompt.ctx) && !editor.isDestroyed) {
+        toast({ kind: "failed", message: `The ${thing} is in ${app}, but couldn't be put in this note.` });
       }
       setLinkPrompt(null);
     } catch (error) {
-      logger.error("Failed to add a task to a note", error);
-      toast({ kind: "failed", message: "Couldn't add the task. Try again." });
+      logger.error(`Failed to add a ${thing} to a note`, error);
+      toast({ kind: "failed", message: `Couldn't add the ${thing}. Try again.` });
     } finally {
       setFetchingLink(false);
     }
@@ -315,7 +320,30 @@ export function SlashMenuLayer({
   if (linkPrompt?.command.custom === "task") {
     return (
       <AnchoredMenu innerRef={linkPromptRef} anchor={linkPrompt.anchor} containerRef={containerRef} data-slash-task-prompt="true" data-app="tasks" className="z-50 w-80 p-2">
-        <TaskPrompt busy={fetchingLink} onCreate={(title) => void putTask({ title })} onPick={(task) => void putTask(task)} />
+        <TaskPrompt
+          busy={fetchingLink}
+          onCreate={(title) => void putItem(TASK_EMBED_NODE_TYPE, async () => ({ id: await createTask({ title }), label: title }))}
+          onPick={({ id, title }) => void putItem(TASK_EMBED_NODE_TYPE, () => ({ id, label: title }))}
+        />
+      </AnchoredMenu>
+    );
+  }
+
+  // Bookmarks aren't encrypted, so a locked note keeps a card of its own.
+  const isLocked = Boolean(editor && fileKeeperOf(editor.state).tidies);
+  if (linkPrompt?.command.custom === "link-embed" && !isLocked) {
+    return (
+      <AnchoredMenu innerRef={linkPromptRef} anchor={linkPrompt.anchor} containerRef={containerRef} data-slash-bookmark-prompt="true" data-app="bookmarks" className="z-50 w-80 p-2">
+        <BookmarkPrompt
+          busy={fetchingLink}
+          onCreate={(url) =>
+            void putItem(BOOKMARK_EMBED_NODE_TYPE, async () => {
+              const { title, ...bookmark } = await bookmarkForNote(url);
+              return { ...bookmark, label: title };
+            })
+          }
+          onPick={({ id, title, url }) => void putItem(BOOKMARK_EMBED_NODE_TYPE, () => ({ id, label: title, url }))}
+        />
       </AnchoredMenu>
     );
   }
@@ -350,6 +378,7 @@ export function SlashMenuLayer({
             {fetchingLink ? "Adding…" : "Add"}
           </button>
         </form>
+        {linkPrompt.command.custom === "link" ? null : <p className="px-3 pt-2 pb-1 text-xs text-muted-foreground">This note is locked, so the link stays in it and isn’t added to Bookmarks.</p>}
       </AnchoredMenu>
     );
   }

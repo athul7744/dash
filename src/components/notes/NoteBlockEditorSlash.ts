@@ -4,7 +4,7 @@ import { Calendar, CalendarDays, CalendarPlus, CircleCheckBig, Code2, Database, 
 import { DATE_TOKEN_NODE_TYPE, formatDateLabel, getRelativeDate } from "@/lib/notes/date-tokens";
 import { CALLOUTS, CALLOUT_KINDS, type CalloutKind } from "@/lib/notes/editor/callout";
 import { INK_COLORS, inkName, type InkColor } from "@/lib/notes/editor/ink";
-import { TASK_EMBED_NODE_TYPE } from "@/lib/notes/editor/task-embed";
+import type { EntityEmbedAttrs, EntityEmbedNodeType } from "@/lib/notes/editor/entity-embed";
 import { encodeQueryConfig } from "@/lib/notes/query-block-content";
 import { filterSlashCommands, groupSlashCommands, type SlashCommandSection } from "@/lib/notes/slash-command-filter";
 export type { SlashCommandSection } from "@/lib/notes/slash-command-filter";
@@ -209,7 +209,7 @@ export const slashCommands: SlashCommand[] = [
     description: "A task that is in Tasks too: a new one, or one you have.",
     shortcut: "/task",
     icon: CircleCheckBig,
-    keywords: ["task", "embed", "due", "reminder"],
+    keywords: ["task", "due", "reminder"],
     custom: "task",
     // The prompt replaces the slash text with the task; nothing to insert here.
     createContent: () => emptyDocument(),
@@ -270,11 +270,11 @@ export const slashCommands: SlashCommand[] = [
   {
     id: "link-embed",
     section: "media",
-    title: "Link preview",
-    description: "Paste a web address; keep it as a card.",
+    title: "Bookmark",
+    description: "A web page that is in Bookmarks too: a new one, or one you have.",
     shortcut: "/embed",
     icon: SquareArrowOutUpRight,
-    keywords: ["embed", "link", "url", "preview", "bookmark", "card", "website"],
+    keywords: ["embed", "link", "url", "preview", "bookmark", "card", "article", "website"],
     custom: "link-embed",
     // The prompt replaces the slash text with the card; nothing to insert here.
     createContent: () => emptyDocument(),
@@ -437,12 +437,12 @@ export const colorSlashCommands: SlashCommand[] = [
   },
 ];
 
-/** The task command once a task is chosen: it puts that one in the note. */
-export function embedTaskCommand(command: SlashCommand, task: { id: string; title: string }): SlashCommand {
+/** The task or bookmark command once one is chosen: it puts that one in the note. */
+export function embedCommand(command: SlashCommand, type: EntityEmbedNodeType, attrs: EntityEmbedAttrs): SlashCommand {
   return {
     ...command,
     custom: undefined,
-    createContent: () => ({ type: "doc", content: [{ type: TASK_EMBED_NODE_TYPE, attrs: { taskId: task.id, label: task.title } }] }),
+    createContent: () => ({ type: "doc", content: [{ type, attrs }] }),
   };
 }
 

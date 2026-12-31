@@ -33,6 +33,10 @@ interface Place {
 /** How long the list is held in place while its tags and pictures arrive. */
 const HOLD_MS = 2000;
 
+const SCROLLER = "[data-note-scroller], main";
+const ITEM = "[data-place], .note-block";
+const idOf = (item: HTMLElement) => item.dataset.place ?? item.dataset.blockId ?? "";
+
 /** How far down `main` something is, less what is scrolled. A transform, such as the screen sliding in, doesn't count. */
 function topIn(main: HTMLElement, el: HTMLElement) {
   let top = -main.scrollTop;
@@ -43,11 +47,14 @@ function topIn(main: HTMLElement, el: HTMLElement) {
 /**
  * Keeps the list's place by what was at the top, not by a distance: items off the screen
  * have only a guessed height. Each item's element carries `data-place` with its id.
- * `ids` are the items shown now. The screen scrolls inside `<main>`.
+ * A note's blocks are known by theirs. `shown` changes when the items do. The screen
+ * scrolls inside `<main>`, a note inside its own box.
  */
-export function usePlaceOnBack(key: string, ids: readonly string[]) {
+export function usePlaceOnBack(key: string, shown: unknown) {
   const list = useRef<HTMLDivElement | null>(null);
   const [wanted, setWanted] = useState(() => recall<Place>(key));
+
+  useEffect(() => { cameBackTo = null; }, []);
 
   // Held until the list settles or someone moves it themselves.
   useEffect(() => {
@@ -63,25 +70,25 @@ export function usePlaceOnBack(key: string, ids: readonly string[]) {
   }, [wanted]);
 
   useLayoutEffect(() => {
-    const main = list.current?.closest("main");
+    const main = list.current?.closest<HTMLElement>(SCROLLER);
     if (!wanted || !list.current || !main) return;
     const hold = () => {
-      const item = [...(list.current?.querySelectorAll<HTMLElement>("[data-place]") ?? [])].find((el) => el.dataset.place === wanted.id);
+      const item = [...(list.current?.querySelectorAll<HTMLElement>(ITEM) ?? [])].find((el) => idOf(el) === wanted.id);
       if (item) main.scrollTop += topIn(main, item) - wanted.top;
     };
     hold();
     const observer = new ResizeObserver(hold);
     observer.observe(list.current);
     return () => observer.disconnect();
-  }, [ids, wanted]);
+  }, [shown, wanted]);
 
   // As the screen goes, while its items can still be measured.
   useLayoutEffect(
     () => () => {
-      const main = list.current?.closest("main");
-      const items = main ? [...list.current!.querySelectorAll<HTMLElement>("[data-place]")] : [];
+      const main = list.current?.closest<HTMLElement>(SCROLLER);
+      const items = main ? [...list.current!.querySelectorAll<HTMLElement>(ITEM)] : [];
       const first = items.find((item) => topIn(main!, item) + item.offsetHeight > 0);
-      if (first) kept.set(key, { id: first.dataset.place!, top: topIn(main!, first) } satisfies Place);
+      if (first) kept.set(key, { id: idOf(first), top: topIn(main!, first) } satisfies Place);
       else kept.delete(key);
     },
     [key],

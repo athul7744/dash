@@ -30,7 +30,7 @@ import { ACTION_BTN, BookmarkMenu, BookmarkPicture, ReadButton, useRefetch, type
  * on blur); external (synced) changes reconcile only while unfocused so they
  * never yank the caret mid-edit.
  */
-export function BookmarkCard({ bookmark, loading = false, tagIds = [], image = null, words }: BookmarkItemProps) {
+export function BookmarkCard({ bookmark, loading = false, tagIds = [], image = null, words, showLinks = true }: BookmarkItemProps & { showLinks?: boolean }) {
   const [title, setTitle] = useState(bookmark.title);
   const [note, setNote] = useState(bookmark.note);
   const [addingNote, setAddingNote] = useState(false);
@@ -166,7 +166,7 @@ export function BookmarkCard({ bookmark, loading = false, tagIds = [], image = n
           </div>
         </div>
 
-        <LinkedFrom targetId={bookmark.id} className="mt-1.5" />
+        {showLinks ? <LinkedFrom targetId={bookmark.id} className="mt-1.5" /> : null}
       </div>
     </article>
   );

@@ -23,7 +23,7 @@ import { v4 as uuidv4 } from "uuid";
 
 import { normalizeNoteDocument, serializeNoteDocument } from "@/lib/notes/notes-content";
 import { pourInk, stowInk } from "@/lib/notes/editor/ink";
-import { pourTaskEmbeds, stowTaskEmbeds } from "@/lib/notes/editor/task-embed";
+import { pourEmbeds, stowEmbeds } from "@/lib/notes/editor/entity-embed";
 import { parseRank } from "@/lib/shared/ranked-order";
 
 export const BLOCK_NODE_TYPE = "block";
@@ -91,7 +91,7 @@ export function assembleDoc(rows: BlockDocumentRow[]): JSONContent {
     const childBlocks = (childrenByParent.get(row.id) ?? []).flatMap(buildBlockNodes);
     const stored = (normalizeNoteDocument(row.content) as JSONContent).content;
     // Every block must hold at least one content node so the schema stays valid.
-    const contentNodes: JSONContent[] = Array.isArray(stored) && stored.length > 0 ? pourTaskEmbeds(pourInk(stored)) : [{ type: "paragraph" }];
+    const contentNodes: JSONContent[] = Array.isArray(stored) && stored.length > 0 ? pourEmbeds(pourInk(stored)) : [{ type: "paragraph" }];
 
     // Legacy migration: a `taskList` content node (many items in one row) expands
     // into one task block per item, so each checkbox is its own block. The first
@@ -181,7 +181,7 @@ export function decomposeDoc(doc: JSONContent): DecomposedBlock[] {
       blockId,
       parentId,
       type,
-      content: serializeNoteDocument({ type: "doc", content: stowInk(stowTaskEmbeds(contentNodes)) }),
+      content: serializeNoteDocument({ type: "doc", content: stowInk(stowEmbeds(contentNodes)) }),
       order,
     });
 

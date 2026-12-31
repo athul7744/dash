@@ -1035,7 +1035,7 @@ html:not([data-tabbing]) [data-slot="input-group"] {
 .note-find-current {
   background: oklch(0.78 0.16 65);
 }
-:is(.note-link-embed, .note-task-embed, .math-block-node, .note-image).note-find,
+:is(.note-link-embed, .note-entity-embed, .math-block-node, .note-image).note-find,
 .react-renderer.note-find {
   border-radius: 0.875rem;
   background: none;
@@ -1122,13 +1122,15 @@ html:not([data-tabbing]) [data-slot="input-group"] {
 .note-sheet .ProseMirror[contenteditable="true"] :is(td, th):last-child {
   padding-right: 2.5rem;
 }
-/* A task's card in a note keeps its own type: its fields are editors too. */
-.note-sheet .note-task-embed .ProseMirror,
-.note-sheet .note-task-embed .ProseMirror p {
+/* A task's or a bookmark's card in a note keeps its own type: its fields are editors too. */
+.note-sheet .note-entity-embed .ProseMirror,
+.note-sheet .note-entity-embed .ProseMirror p {
   font: inherit;
   color: inherit;
   text-decoration: inherit;
 }
+/* So do its links and its picture: the note's own rules for those are for its text. */
+.ProseMirror .note-entity-embed :is(a, img) { all: revert-layer; }
 .note-sheet .note-block { --note-first-line: calc(1.8rem * var(--note-scale)); }
 .note-sheet .note-block:has(> .note-block-content > h1) { --note-first-line: calc(2.1rem * var(--note-scale)); margin-top: 1.25rem; }
 .note-sheet .note-block:has(> .note-block-content > h2) { --note-first-line: calc(1.95rem * var(--note-scale)); margin-top: 1.125rem; }

@@ -48,7 +48,7 @@ import { DateTokenNode } from "@/components/notes/DateTokenNode";
 import { EntityRefNode } from "@/components/links/EntityRefNode";
 import { NoteImageView } from "@/components/notes/editor/NoteImageView";
 import { QueryBlock } from "@/components/notes/editor/QueryBlockNode";
-import { TaskEmbedNode } from "@/components/notes/editor/TaskEmbedNode";
+import { BookmarkEmbedNode, TaskEmbedNode } from "@/components/notes/editor/EntityEmbedNode";
 import { TaskLine } from "@/components/notes/editor/TaskLineNode";
 import { createBlockNodeView } from "@/components/notes/editor/blockNodeViewDom";
 import { LinkEmbedNode } from "@/components/notes/editor/LinkEmbedNode";
@@ -105,6 +105,7 @@ export function buildSharedExtensions(codeBlock: TiptapNode): Extensions {
     QueryBlock,
     LinkEmbedNode,
     TaskEmbedNode,
+    BookmarkEmbedNode,
 
     // Inline nodes / marks / table + task children — unchanged.
     Text,

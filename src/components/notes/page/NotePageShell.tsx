@@ -12,6 +12,7 @@ import {
 import { useBacklinks } from "@/hooks/use-links";
 import { usePropertyDefinitions } from "@/hooks/use-property-definitions";
 import { useLockedNote } from "@/hooks/use-locked-note";
+import { usePlaceOnBack } from "@/hooks/use-kept-on-back";
 import { useSettled } from "@/hooks/use-settled";
 import { useSettledTimestamp } from "@/hooks/use-settled-timestamp";
 import { useEntityTagsState, useOptimisticTagIds } from "@/hooks/use-entity-tags";
@@ -190,6 +191,8 @@ export function NotePageShell({
   const [singleEditor, setSingleEditor] = useState<Editor | null>(null);
   const [singleUndo, setSingleUndo] = useState({ canUndo: false, canRedo: false });
   const singleEditorRef = useRef<Editor | null>(null);
+  // Coming back from an article opened in this note finds it where it was.
+  const placeRef = usePlaceOnBack(`note-${pageId}`, singleEditor);
   useEffect(() => {
     singleEditorRef.current = singleEditor;
   }, [singleEditor]);
@@ -482,7 +485,7 @@ export function NotePageShell({
       ) : (
         <NoteSectionBar scrollRef={scrollRef} />
       )}
-      <div className={NOTE_COLUMN}>
+      <div ref={placeRef} className={NOTE_COLUMN}>
         <NotesEditorContent
           // Another editor for each way of saving, never one that changes over.
           key={opened ? "locked" : "plain"}

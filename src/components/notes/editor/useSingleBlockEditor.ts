@@ -231,7 +231,7 @@ export function useSingleBlockEditor({
         mousedown(view, event) {
           const target = event.target;
           if (!(target instanceof Element)) return false;
-          const card = target.closest(".note-query-block, .note-link-embed, .note-task-embed");
+          const card = target.closest(".note-query-block, .note-link-embed, .note-entity-embed");
           if (card) {
             // ProseMirror would select the card and focus the note, which brings up the keyboard.
             // A control in it has its own press, and a finger on the rest of it types nothing.

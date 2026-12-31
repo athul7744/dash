@@ -175,7 +175,7 @@ describe("a read-only note", () => {
 });
 
 describe("a task in a note", () => {
-  const embed = { type: "taskEmbed", attrs: { taskId: "t1", label: "Buy rope" } };
+  const embed = { type: "taskEmbed", attrs: { id: "t1", label: "Buy rope" } };
 
   it("is stored as a line with a link, which any copy of Dash can read, and comes back a task", () => {
     const editor = open([line("a", p("x"))]);

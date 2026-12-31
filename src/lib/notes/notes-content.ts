@@ -1,7 +1,7 @@
 import { formatRefTokenFromAttrs, ENTITY_REF_NODE_TYPE } from "@/lib/links/tokens";
 import { calloutKind } from "@/lib/notes/editor/callout";
 import { DATE_TOKEN_NODE_TYPE, dateLabelToToken } from "@/lib/notes/date-tokens";
-import { TASK_EMBED_NODE_TYPE } from "@/lib/notes/editor/task-embed";
+import { embedMarkdown, isEntityEmbed } from "@/lib/notes/editor/entity-embed";
 import { LINK_EMBED_NODE_TYPE, linkEmbedMarkdown, linkEmbedSearchText, parseLinkEmbedAttrs } from "@/lib/notes/link-embed";
 
 /** The `{MMM d, yyyy}` token a dateToken node stands for (text extraction/markdown). */
@@ -372,10 +372,7 @@ function serializeMarkdownBlock(node: unknown): string {
     return "---";
   }
 
-  if (node.type === TASK_EMBED_NODE_TYPE) {
-    const label = getNodeAttrs(node)?.label;
-    return typeof label === "string" ? label : "";
-  }
+  if (isEntityEmbed(node.type)) return embedMarkdown(getNodeAttrs(node));
 
   if (node.type === LINK_EMBED_NODE_TYPE) {
     // A card exports as the link it was made from — markdown has no card, and a

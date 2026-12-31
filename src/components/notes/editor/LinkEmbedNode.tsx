@@ -2,6 +2,8 @@
 
 /**
  * `linkEmbed` — a link rendered as a card: title, description, host, thumbnail.
+ * In a note with no lock, `/embed` makes a bookmark instead (`EntityEmbedNode.tsx`), and
+ * a card from before that can be made one.
  *
  * An atom in the `blockContent` group, so it lives inside a `block` wrapper like
  * any other block-level content. Its attrs are the whole card (see
@@ -15,7 +17,7 @@
 
 import { Node, mergeAttributes } from "@tiptap/core";
 import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from "@tiptap/react";
-import { Copy, Ellipsis, Link2, Pencil, Trash2 } from "lucide-react";
+import { Bookmark, Copy, Ellipsis, Link2, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { LinkForm } from "@/components/notes/editor/LinkForm";
@@ -23,6 +25,8 @@ import { copyLink } from "@/components/notes/editor/LinkMenuLayer";
 import { useToast } from "@/components/toast/ToastProvider";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useImageSource } from "@/hooks/use-image-source";
+import { bookmarkForNote } from "@/lib/bookmarks/fetch-metadata";
+import { BOOKMARK_EMBED_NODE_TYPE } from "@/lib/notes/editor/entity-embed";
 import { BLOCK_CONTENT_GROUP } from "@/lib/notes/editor/block-schema";
 import { refetchLinkEmbed } from "@/lib/notes/editor/link-embed-insert";
 import { fileKeeperOf } from "@/lib/notes/editor/file-keeper";
@@ -81,6 +85,20 @@ function LinkEmbedCard({ node, deleteNode, updateAttributes, editor, getPos }: R
     else if (blockId && attrs.image) await deleteEntityAttachments(blockId);
   };
 
+  const makeBookmark = async () => {
+    try {
+      const { title: label, ...bookmark } = await bookmarkForNote(url, attrs);
+      const pos = getPos();
+      if (editor.isDestroyed || typeof pos !== "number") return;
+      const blockId = owningBlockId();
+      editor.view.dispatch(editor.state.tr.replaceWith(pos, pos + node.nodeSize, editor.schema.nodes[BOOKMARK_EMBED_NODE_TYPE].create({ ...bookmark, label })));
+      // Its picture is the bookmark's now, or the bookmark had one of its own.
+      if (blockId) await deleteEntityAttachments(blockId);
+    } catch {
+      toast({ kind: "failed", message: "Couldn't make it a bookmark. Try again." });
+    }
+  };
+
   if (editing) {
     return (
       <NodeViewWrapper className="note-link-embed rounded-[18px] border border-border bg-card p-3.5" contentEditable={false}>
@@ -103,7 +121,7 @@ function LinkEmbedCard({ node, deleteNode, updateAttributes, editor, getPos }: R
             <DropdownMenuTrigger aria-label="Link actions" className="not-in-picture relative z-1 grid size-11 shrink-0 place-items-center rounded-full outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:size-8">
               <Ellipsis className="size-4" aria-hidden />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44">
+            <DropdownMenuContent align="end" className="w-52">
               <DropdownMenuItem onClick={() => void copyLink(url, toast)}>
                 <Copy aria-hidden />
                 Copy link
@@ -114,6 +132,13 @@ function LinkEmbedCard({ node, deleteNode, updateAttributes, editor, getPos }: R
                     <Pencil aria-hidden />
                     Edit
                   </DropdownMenuItem>
+                  {/* Bookmarks aren't encrypted, so a locked note keeps its card. */}
+                  {fileKeeperOf(editor.state).tidies ? null : (
+                    <DropdownMenuItem onClick={() => void makeBookmark()}>
+                      <Bookmark aria-hidden />
+                      Make it a bookmark
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem variant="destructive" onClick={() => deleteNode()}>
                     <Trash2 aria-hidden />

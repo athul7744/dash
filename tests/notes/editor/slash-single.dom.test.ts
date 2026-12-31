@@ -14,7 +14,7 @@ import { TextSelection } from "@tiptap/pm/state";
 import { buildNoteEditorExtensions } from "@/lib/notes/editor/extensions";
 import { assembleDoc, decomposeDoc, type BlockDocumentRow } from "@/lib/notes/editor/block-document";
 import { getSlashContext, applySlashCommand } from "@/lib/notes/editor/slash-single";
-import { embedTaskCommand, slashCommands, querySlashCommand, colorSlashCommands, dateSlashCommands } from "@/components/notes/NoteBlockEditorSlash";
+import { embedCommand, getFilteredSlashCommands, slashCommands, querySlashCommand, colorSlashCommands, dateSlashCommands } from "@/components/notes/NoteBlockEditorSlash";
 import { serializeNoteDocument } from "@/lib/notes/notes-content";
 
 vi.mock("@/lib/powersync/db", () => ({ db: { execute: vi.fn(), writeTransaction: vi.fn() } }));
@@ -71,14 +71,18 @@ describe("slash-single", () => {
     expect(at({ ...p("cd /usr"), type: "codeBlock" })).toBeNull();
   });
 
+  it("offers a bookmark, not a task, for /embed", () => {
+    expect(getFilteredSlashCommands("embed").map((command) => command.id)).toEqual(["link-embed"]);
+  });
+
   it("puts the chosen task in the note, with a line to go on from", () => {
     const editor = makeEditor([twoBlocks[0]]);
     cursorInFirstBlock(editor);
     editor.commands.insertContent("/task");
     const command = slashCommands.find((c) => c.id === "task")!;
-    applySlashCommand(editor, embedTaskCommand(command, { id: "t1", title: "Buy rope" }), getSlashContext(editor)!);
+    applySlashCommand(editor, embedCommand(command, "taskEmbed", { id: "t1", label: "Buy rope" }), getSlashContext(editor)!);
     expect(editor.state.doc.children.map((block) => block.firstChild!.type.name)).toEqual(["taskEmbed", "paragraph"]);
-    expect(editor.state.doc.firstChild!.firstChild!.attrs).toEqual({ taskId: "t1", label: "Buy rope" });
+    expect(editor.state.doc.firstChild!.firstChild!.attrs).toEqual({ id: "t1", label: "Buy rope", url: null });
     expect(editor.state.selection.$head.parent.type.name).toBe("paragraph");
     editor.destroy();
   });
@@ -88,7 +92,7 @@ describe("slash-single", () => {
     editor.commands.setTextSelection(editor.state.doc.content.size - 2);
     editor.commands.insertContent("/task");
     const ctx = getSlashContext(editor)!;
-    const command = embedTaskCommand(slashCommands.find((c) => c.id === "task")!, { id: "t1", title: "Buy rope" });
+    const command = embedCommand(slashCommands.find((c) => c.id === "task")!, "taskEmbed", { id: "t1", label: "Buy rope" });
     // As a change from another device does: the line above grows.
     editor.view.dispatch(editor.state.tr.insertText("so ", 2));
     const before = editor.getJSON();

@@ -64,7 +64,9 @@ Press ⌘K (Ctrl K) anywhere to search every item, including the words inside yo
 
 **Writing.** Use Markdown shortcuts or the `/` menu for checkboxes, tables, callouts, code, math and colored text. Nest blocks into outlines, fold the parts you are done with, and search inside a long note.
 
-**Pictures and files.** Paste, drop or upload them, and give a note a banner. `/embed` turns a web address into a card with its title and picture. All of it is kept with the note and works offline.
+**Pictures and files.** Paste, drop or upload them, and give a note a banner. All of it is kept with the note and works offline.
+
+**Bookmarks.** `/embed` puts a bookmark in the note: a new link, or one you have. It is the same bookmark as in Bookmarks, and pressing it opens the saved page.
 
 **Finding.** See your notes as a list, a gallery or a timeline. Sort them into folders, up to five levels deep. Add properties such as dates and checkboxes, then list the notes that match inside another note.
 

@@ -11,7 +11,7 @@ import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { ENTITY_REF_NODE_TYPE } from "@/lib/links/tokens";
 import { DATE_TOKEN_NODE_TYPE } from "@/lib/notes/date-tokens";
 import { reveal } from "@/lib/notes/editor/folding";
-import { TASK_EMBED_NODE_TYPE } from "@/lib/notes/editor/task-embed";
+import { BOOKMARK_EMBED_NODE_TYPE, embedText, TASK_EMBED_NODE_TYPE } from "@/lib/notes/editor/entity-embed";
 import { LINK_EMBED_NODE_TYPE, linkEmbedSearchText, parseLinkEmbedAttrs } from "@/lib/notes/link-embed";
 
 export interface FindMatch {
@@ -44,8 +44,10 @@ export const plainText = (text: string) => Array.from(text, plainLetter).join(""
 function wordsOf(node: PMNode): string {
   switch (node.type.name) {
     case ENTITY_REF_NODE_TYPE:
-    case TASK_EMBED_NODE_TYPE:
       return String(node.attrs.label ?? "");
+    case TASK_EMBED_NODE_TYPE:
+    case BOOKMARK_EMBED_NODE_TYPE:
+      return embedText(node.attrs);
     case DATE_TOKEN_NODE_TYPE:
       return String(node.attrs.date ?? "");
     case LINK_EMBED_NODE_TYPE:

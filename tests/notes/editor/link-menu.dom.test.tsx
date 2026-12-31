@@ -15,6 +15,9 @@ import { serializeNoteDocument } from "@/lib/notes/notes-content";
 
 vi.mock("@/lib/powersync/db", () => ({ db: { execute: vi.fn(), writeTransaction: vi.fn(), getAll: vi.fn(async () => []) } }));
 
+const forNote = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/bookmarks/fetch-metadata", () => ({ bookmarkForNote: forNote }));
+
 let editor: Editor;
 const hold = (made: Editor | null) => { editor = made!; };
 const blocks = [
@@ -97,6 +100,15 @@ it("never brings up the keyboard for a finger on a card, on a control or beside 
   tap(card.querySelector("button svg")!);
   expect(editor.view.hasFocus()).toBe(false);
   expect(card.classList.contains("ProseMirror-selectednode")).toBe(false);
+});
+
+it("makes a card a bookmark from its menu", async () => {
+  await setUp();
+  forNote.mockResolvedValue({ id: "bm1", title: "A page", url: "https://example.org" });
+  fireEvent.click(screen.getByRole("button", { name: "Link actions" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Make it a bookmark" }));
+  await waitFor(() => expect(editor.state.doc.lastChild!.firstChild!.type.name).toBe("bookmarkEmbed"));
+  expect(editor.state.doc.lastChild!.firstChild!.attrs).toEqual({ id: "bm1", label: "A page", url: "https://example.org" });
 });
 
 it("edits a card from its menu", async () => {

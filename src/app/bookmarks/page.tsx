@@ -27,7 +27,7 @@ import { useEntityImages } from "@/hooks/use-entity-image";
 import { useSearchIndexReady } from "@/hooks/use-search-index";
 import { useKeptOnBack, usePlaceOnBack } from "@/hooks/use-kept-on-back";
 import { useNewItemParam } from "@/hooks/use-new-item-param";
-import { createBookmark } from "@/lib/bookmarks/bookmarks";
+import { createBookmark, looksLikeUrl } from "@/lib/bookmarks/bookmarks";
 import { refreshBookmarkTitle } from "@/lib/bookmarks/fetch-metadata";
 import { getApp } from "@/lib/shared/apps";
 import { cn } from "@/lib/shared/utils";
@@ -42,16 +42,6 @@ const ITEMS = {
   list: { Item: BookmarkLine, className: "[content-visibility:auto] [contain-intrinsic-size:auto_48px]" },
   tiles: { Item: BookmarkTile, className: "min-w-0 [content-visibility:auto] [contain-intrinsic-size:auto_190px]" },
 };
-
-/**
- * A single-token URL test for the omni-field: a scheme, a `www.`, or a
- * dotted host — and never anything with whitespace (that's a search phrase).
- * Keeps plain words like "react" from being mistaken for a link.
- */
-function looksLikeUrl(text: string): boolean {
-  if (!text || /\s/.test(text)) return false;
-  return /^https?:\/\//i.test(text) || /^www\./i.test(text) || /^[^\s]+\.[a-z]{2,}([/?#]|$)/i.test(text);
-}
 
 export default function BookmarksPage() {
   const { tags: allTags } = useAllTags();

@@ -302,7 +302,7 @@ All in `src/components/tracker/`; see [Tracker App Structure](#tracker-app-struc
 - `slash-single.ts`: finds and applies a slash command. A date goes in where it was typed, a heading or checkbox changes its line and keeps the words, a table or divider opens below
 - `markdown-paste.ts`: pasted markdown to blocks. `pasteUrlAsLink` links a pasted address. `insertBlockNodes` puts blocks beside the caret's line, not under it. A paste into code stays as it is
 - `image-insert.ts`, `image-adopt.ts`, `link-embed-insert.ts`, `file-keeper.ts`: pictures and link cards
-- `ink.ts`, `callout.ts`, `folding.ts`, `find.ts`, `read-only.ts`, `task-embed.ts`: one per feature below
+- `ink.ts`, `callout.ts`, `folding.ts`, `find.ts`, `read-only.ts`, `entity-embed.ts`: one per feature below
 - `extensions-shared.ts` is what notes and the journal both use; `extensions.ts` and `extensions-journal.ts` add the rest
 - `note-tools.ts`: the phone toolbar's commands
 
@@ -462,12 +462,16 @@ What the editor does:
 - **Folding:** a heading folds the blocks up to the next one as high; any block folds what is nested in it. It is kept in `localStorage` and never syncs. A fold opens when the caret, find or the outline goes into it.
 - **Find in note:** the note menu or Ctrl+F. Case and accents don't matter, and a chip or card matches by its words.
 - **Read-only:** `locked` in the page's properties, so it syncs. `read-only.ts` refuses any write past it. Give a control inside a block that edits it the class `note-edit-only`, which hides it. A task shown in the note can still be ticked.
-- **Tasks:** `/task` makes or takes a task and shows its own `TaskCard` (`TaskEmbedNode.tsx`). The row holds a link to the task and `embed: "task"`, so an older Dash shows the link. Deleting the block leaves the task.
+- **Tasks:** `/task` makes or takes a task and shows its own `TaskCard` (`EntityEmbedNode.tsx`). The row holds a link to the task and `embed: "task"`, so an older Dash shows the link. Deleting the block leaves the task.
+- **Bookmarks:** `/embed` makes or takes a bookmark and shows its own `BookmarkCard`, stored the same way (`entity-embed.ts`), with the address too. Pressing it opens its saved text; Back returns to the same place in the note.
+  - `bookmarkForNote` uses the bookmark that has the address, if there is one. A new one counts as read, so notes don't fill the list of what is still to read.
+  - Without its bookmark, the card is a link to the page.
+  - **A locked note keeps a link card instead** (below), since bookmarks aren't encrypted.
 - **Queries:** `QueryBlockView.tsx`, `QueryBlockFilters.tsx`, `QueryBlockCells.tsx`, `QueryBlockMenu.tsx`. A filter with no value is skipped, and numbers compare as numbers.
 - **Mentions:** `NoteMentions.tsx` lists lines elsewhere that name this note without a link: whole words, outside links and code, titles of three letters or more. One press links it, unless that note is read-only.
 - **Markdown:** headings, quotes, code, dividers, checkboxes, images, math and `!color` can be typed. Tables, callouts, queries, cards and tasks come from the slash menu. "Shortcuts" in the note menu lists them (`MarkdownCheatsheetDialog.tsx`).
 - **Dates:** `{May 2, 2025}`, `/today`, `/tomorrow` and `/date` put in a chip. Date chips, reference chips and inline math are `selectable: false`, since the next letter typed would replace a selected one.
-- **Cards and the keyboard:** a press on a query, link card or task card never focuses the note, so only a field in it brings up a phone's keyboard.
+- **Cards and the keyboard:** a press on a query or any card never focuses the note, so only a field in it brings up a phone's keyboard.
 - **Icons:** pages, properties and highlights take a Fluent Emoji by name, or any emoji character.
   - Each is its own file in `public/icons/emoji` (`bun run generate:icons`), kept by the service worker once used.
   - `SpriteIcon` gives its `<img>` an `onLoad`. Without one, React holds a change of screen for up to 0.8s until new images load.
@@ -483,10 +487,10 @@ Images, `image-insert.ts` / `image-adopt.ts` / `NoteImageView.tsx`:
 
 Link cards, `src/lib/notes/link-embed.ts` / `link-embed-insert.ts` / `LinkEmbedNode.tsx`:
 
-- `/embed` turns a web address into a card. Pasting an address makes a plain link.
+- These are the cards of locked notes, and those made before `/embed` made bookmarks. "Make it a bookmark" in the menu turns one of the latter into a bookmark, with its title and picture. Pasting an address makes a plain link.
 - The node's attrs are the card, **read once and never again**, so it looks the same offline and a year later. Any lookup may fail; the address alone is enough.
 - Details come from `/api/bookmark-metadata` and the picture from `fetchPreviewImage`, stored in the same order as an inline image.
-- Pressing a card opens the page. Its menu has Copy link, Edit and Delete.
+- Pressing a card opens the page. Its menu has Copy link, Edit, Make it a bookmark and Delete.
 - In Edit, a new title is only a label. A new address reads everything again and keeps only a title you typed (`mergeLinkEmbedEdit`, `refetchLinkEmbed`). Saving leaves the block with just the picture it shows (`keepOnlyBlockAttachment`).
 - A card is its address in plain text and `[title](url)` in Markdown. Its title and description are searchable.
 
@@ -863,7 +867,7 @@ The route is `src/app/bookmarks/page.tsx`. Bookmarks are `bookmark` blocks on on
 **A page's text** is kept with its bookmark, so it can be read offline and after the site is gone (`src/lib/bookmarks/article.ts`).
 
 - It is one `article` block on a system page of its own (kind `article`, key `library`), with the bookmark as `parent_block_id`. Its id is made from the bookmark's (`articleId`), so two devices saving one page write one row.
-- `saveArticle` fetches the page (`fetchPageHtml`: `/api/bookmark-page` on the web, the native reader on Android), takes the article out and saves it. Adding a bookmark or fetching its details again does this, and so does opening one with no text yet, or "Save offline" in its menu. "Save N offline", in the ⋮ menu on a phone and the header on a desktop, does it for all (`saveArticles`).
+- `saveArticle` fetches the page (`fetchPageHtml`, through `/api/bookmark-page`), takes the article out and saves it. Adding a bookmark or fetching its details again does this, and so does opening one with no text yet, or "Save offline" in its menu. "Save N offline", in the ⋮ menu on a phone and the header on a desktop, does it for all (`saveArticles`).
 - `extract-article.ts` finds the article with Readability, then keeps only plain parts: headings, text, lists, quotes, code, and the addresses of pictures. `ArticleBody` draws those, so none of the page's HTML ever reaches Dash. Load it with `import()`; it is large.
 - A page with no article is kept with 0 words, so it isn't asked for again. One that didn't answer keeps nothing. Text saved earlier is never replaced by nothing.
 - Saving also touches the bookmark's `updated_at`: the search index then reads the text again, under the bookmark.
@@ -871,7 +875,7 @@ The route is `src/app/bookmarks/page.tsx`. Bookmarks are `bookmark` blocks on on
 
 **Reading** (`/read/[id]`, `ReaderSurface`): the text, "Mark as read" at its end, and "Save as quote" while words are selected. Such a quote keeps the bookmark's id (`bookmarkId`), which `linkQuote` turns into an edge along with the links in its words, so the bookmark and the graph show it. `BookmarkLink` sends a tap here when a bookmark has text, and to the site when it has none.
 
-**Coming back** to the list, from an article say, finds it as it was: the search, the tags and what was at the top (`src/hooks/use-kept-on-back.ts`). Every screen scrolls inside the same `<main>`, so without this it would open at the article's position. Opened any other way it starts afresh.
+**Coming back** to the list, from an article say, finds it as it was: the search, the tags and what was at the top (`src/hooks/use-kept-on-back.ts`). A note keeps its place the same way. Every screen scrolls inside the same `<main>`, so without this it would open at the article's position. Opened any other way it starts afresh.
 
 **Sorting** (`/bookmarks/sort`, `SortSurface`): one bookmark at a time, from the unread ones or one tag. It opens from the same place. Swipe right to keep and left to drop, or use the buttons or arrow keys. A tap on the card opens the bookmark. A bookmark kept or marked read gets `sortedAt` and doesn't come up again. Undo goes back through everything done since the screen opened.
 

@@ -14,7 +14,7 @@ import { Selection, TextSelection } from "@tiptap/pm/state";
 import type { SlashCommand } from "@/components/notes/NoteBlockEditorSlash";
 import { BLOCK_NODE_TYPE } from "@/lib/notes/editor/block-document";
 import { createEmptyTextBlock, LINE_TYPES } from "@/lib/notes/editor/block-commands";
-import { TASK_EMBED_NODE_TYPE } from "@/lib/notes/editor/task-embed";
+import { isEntityEmbed } from "@/lib/notes/editor/entity-embed";
 
 export interface SlashContext {
   /** Text between the "/" and the caret. */
@@ -106,8 +106,8 @@ export function applySlashCommand(editor: Editor, command: SlashCommand, ctx: Sl
     const end = at + tr.doc.nodeAt(at)!.nodeSize;
     // Never the last thing in the note: there would be no line to go on from.
     if (!command.custom && end === tr.doc.content.size) tr.insert(end, createEmptyTextBlock(schema));
-    // A divider, a query or a task is done; a table, a formula or an empty line is there to fill in.
-    const done = node.type.name === "horizontalRule" || node.type.name === TASK_EMBED_NODE_TYPE || blockType === "query";
+    // A divider, a query, a task or a bookmark is done; a table, a formula or an empty line is there to fill in.
+    const done = node.type.name === "horizontalRule" || isEntityEmbed(node.type.name) || blockType === "query";
     tr.setSelection(Selection.near(tr.doc.resolve(done ? end : at + 1), 1));
   }
 

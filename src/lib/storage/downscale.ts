@@ -14,6 +14,9 @@
 /** Wide enough to stay sharp on a 2x screen at any size a card renders. */
 export const THUMBNAIL_MAX_WIDTH = 640;
 
+/** Wide enough for a banner on a 2x desktop screen. A phone's photo is often 4000 or more. */
+export const BANNER_MAX_WIDTH = 1920;
+
 /** Quality for the re-encoded copy — visually lossless at this size. */
 const QUALITY = 0.85;
 
@@ -106,4 +109,13 @@ export async function downscaleImage(blob: Blob, maxWidth = THUMBNAIL_MAX_WIDTH)
   } finally {
     bitmap?.close?.();
   }
+}
+
+/**
+ * A bounded copy of `blob`, named so its key matches its bytes: re-encoding changes the
+ * format, and `extFor` trusts a file name over the mime type.
+ */
+export async function boundedImage(blob: Blob, name: string, maxWidth?: number): Promise<{ blob: Blob; fileName: string; mimeType: string }> {
+  const bounded = await downscaleImage(blob, maxWidth);
+  return { blob: bounded, mimeType: bounded.type || blob.type || "image/jpeg", fileName: bounded === blob ? name : name.replace(/\.[^.]+$/, "") };
 }

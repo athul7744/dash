@@ -30,6 +30,7 @@ import type { JsonValue } from "@/lib/shared/types";
 import { getNextRank } from "@/lib/shared/ranked-order";
 import { yieldToUI } from "@/lib/shared/utils";
 import { discardStoredBytes, insertAttachmentRow, storeFileBytes, type AttachTarget, type StoredBytes } from "@/lib/storage/attachments";
+import { BANNER_MAX_WIDTH, boundedImage } from "@/lib/storage/downscale";
 import { fetchRemoteImage, imageFileNameFromUrl } from "@/lib/storage/remote-image";
 import { setEntityTags } from "@/lib/tags/entity-tags";
 
@@ -247,7 +248,7 @@ async function prepareFile(
   const stored: StoredBytes[] = [];
   const missing = await storeImages(blockNodes, entry.path, assets, stored, mapping.downloadRemoteImages);
   if (fields.banner) {
-    const banner = await storeImage(fields.banner, { pageId }, entry.path, assets, mapping.downloadRemoteImages);
+    const banner = await storeImage(fields.banner, { pageId }, entry.path, assets, mapping.downloadRemoteImages, BANNER_MAX_WIDTH);
     // A banner the vault no longer holds leaves the page without one.
     if (banner) {
       stored.push(banner);
@@ -547,15 +548,19 @@ async function storeImages(blockNodes: readonly JSONContent[], fromPath: string,
 }
 
 /** Null when the picture isn't in the vault, won't download, or is of a kind or size Dash can't keep. */
-async function storeImage(ref: string, target: AttachTarget, fromPath: string, assets: AssetIndex, downloadRemote: boolean): Promise<StoredBytes | null> {
+async function storeImage(ref: string, target: AttachTarget, fromPath: string, assets: AssetIndex, downloadRemote: boolean, maxWidth?: number): Promise<StoredBytes | null> {
+  const store = async (found: Blob, name: string) => {
+    const { blob, ...details } = maxWidth ? await boundedImage(found, name, maxWidth) : { blob: found, fileName: name, mimeType: found.type };
+    return storeFileBytes(blob, target, details);
+  };
   try {
     if (isExternalRef(ref)) {
       if (!downloadRemote || !/^https?:\/\//i.test(ref)) return null;
       const blob = await fetchRemoteImage(ref);
-      return blob ? await storeFileBytes(blob, target, { fileName: imageFileNameFromUrl(ref), mimeType: blob.type }) : null;
+      return blob ? await store(blob, imageFileNameFromUrl(ref)) : null;
     }
     const file = resolveAssetRef(ref, fromPath, assets);
-    return file ? await storeFileBytes(file, target, { fileName: file.name, mimeType: file.type }) : null;
+    return file ? await store(file, file.name) : null;
   } catch (error) {
     logger.warn(`Couldn't store ${ref}:`, error);
     return null;

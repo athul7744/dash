@@ -318,6 +318,7 @@ All in `src/components/tracker/`; see [Tracker App Structure](#tracker-app-struc
 - **The sweep** (`sweepFiles`) lists a user's files, a thousand to a request, and removes stored files whose row is gone, after a delete made offline. It asks the server's rows, never this device's, and leaves any file less than a day old: another device may still be sending its row. A file the server lost, but still has the row of, goes up again from a device that holds it.
 - **Write the owner's row before the `attachments` row.** The server refuses a file whose page or block it doesn't have. When the owner isn't written yet, call `storeFileBytes`, write the owner, then `insertAttachmentRow`. If that fails, `discardStoredBytes` is the whole cleanup.
 - `remote-image.ts` is the one way to fetch a remote picture. `fetchRemoteImage` gives the bytes. `fetchPreviewImage`, for link cards and bookmarks, also shrinks it to 640px (`downscale.ts`); SVG and GIF are left alone, and a failure keeps the original.
+- A banner is kept at most 1920px wide (`boundedImage`), since the notes list draws it on a small card. Pictures inside a note keep their size.
 - `blob-preview.ts` keeps recent files in memory with **one stable URL per attachment**. The editor rebuilds its images whenever rows change, and a new URL would make each one flicker. Take one with `acquirePreviewUrl` and give it back with `releasePreviewUrl`.
 - `deleteEntityAttachments(id)` belongs in every permanent delete.
 - Which hook to use:

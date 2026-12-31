@@ -13,6 +13,7 @@
  */
 
 import { PLAIN_NOTE, type NoteStore } from "@/lib/notes/note-store";
+import { BANNER_MAX_WIDTH, boundedImage } from "@/lib/storage/downscale";
 import { isAllowed, MAX_ATTACHMENT_BYTES } from "@/lib/storage/paths";
 import { fetchRemoteImage, imageFileNameFromUrl } from "@/lib/storage/remote-image";
 
@@ -84,7 +85,8 @@ export async function attachBannerFile(pageId: string, file: File, store: NoteSt
   if (!mimeType.startsWith("image/") || !isAllowed(mimeType, file.size)) {
     throw new Error(`Couldn't use "${file.name}" — images only, up to ${MAX_MB} MB.`);
   }
-  return store.attach(pageId, file, { fileName: file.name, mimeType });
+  const { blob, ...details } = await boundedImage(file, file.name, BANNER_MAX_WIDTH);
+  return store.attach(pageId, blob, details);
 }
 
 /**
@@ -98,12 +100,12 @@ export async function attachBannerFromUrl(pageId: string, url: string, store: No
   const trimmed = url.trim();
   if (!/^https?:\/\//i.test(trimmed)) throw new Error("Enter an image URL starting with http:// or https://");
 
-  const blob = await fetchRemoteImage(trimmed);
-  if (!blob) throw new Error("Couldn't fetch that image. Check the link, or try again when you're online.");
-  const mimeType = blob.type || "image/jpeg";
-  if (!isAllowed(mimeType, blob.size)) throw new Error(`That image is too large — up to ${MAX_MB} MB.`);
+  const fetched = await fetchRemoteImage(trimmed);
+  if (!fetched) throw new Error("Couldn't fetch that image. Check the link, or try again when you're online.");
+  const { blob, ...details } = await boundedImage(fetched, imageFileNameFromUrl(trimmed), BANNER_MAX_WIDTH);
+  if (!isAllowed(details.mimeType, blob.size)) throw new Error(`That image is too large — up to ${MAX_MB} MB.`);
 
-  return store.attach(pageId, blob, { fileName: imageFileNameFromUrl(trimmed), mimeType });
+  return store.attach(pageId, blob, details);
 }
 
 /**

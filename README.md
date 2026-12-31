@@ -175,6 +175,11 @@ You also need a Supabase and a PowerSync project. [SETUP.md](SETUP.md) has the s
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/note-bookmark-desktop.webp" width="76%" alt="A note with a bookmark shown as a card, on a desktop">
+  <img src="docs/screenshots/note-bookmark-phone.webp" width="22%" alt="A note with a bookmark shown as a card, on a phone">
+</p>
+
+<p align="center">
   <img src="docs/screenshots/locked-note-desktop.webp" width="76%" alt="A locked note, showing its title and tag and asking for the password, on a desktop">
   <img src="docs/screenshots/locked-note-phone.webp" width="22%" alt="A locked note, showing its title and tag and asking for the password, on a phone">
 </p>
@@ -219,6 +224,16 @@ You also need a Supabase and a PowerSync project. [SETUP.md](SETUP.md) has the s
 <p align="center">
   <img src="docs/screenshots/bookmarks-desktop.webp" width="76%" alt="A bookmark to revisit above the saved links, on a desktop">
   <img src="docs/screenshots/bookmarks-phone.webp" width="22%" alt="A bookmark to revisit above the saved links, on a phone">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/read-desktop.webp" width="76%" alt="The saved text of a bookmarked page, with its reading time, author and tags, on a desktop">
+  <img src="docs/screenshots/read-phone.webp" width="22%" alt="The saved text of a bookmarked page, with its reading time, author and tags, on a phone">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/sort-desktop.webp" width="76%" alt="Sorting bookmarks one at a time, with buttons to drop, mark as read or keep, on a desktop">
+  <img src="docs/screenshots/sort-phone.webp" width="22%" alt="Sorting bookmarks one at a time, with buttons to drop, mark as read or keep, on a phone">
 </p>
 
 </details>

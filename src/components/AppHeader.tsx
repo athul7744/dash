@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useLayoutEffect, useState } from "react";
+import { type ReactNode, useEffect, useInsertionEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Search, Settings } from "lucide-react";
 
@@ -120,8 +120,9 @@ export function AppHeader({
   const [importOpen, setImportOpen] = useState(false);
   const openSearch = useCommandPalette();
 
-  // Every surface portalled to <body> (dialogs, sheets, menus) wears the app's accent.
-  useLayoutEffect(() => {
+  // Every surface portalled to <body> (dialogs, sheets, menus) wears the app's accent. Set
+  // before the new screen is styled: set after, its icons fade in from the last app's color.
+  useInsertionEffect(() => {
     document.body.dataset.app = app.id;
   }, [app.id]);
 

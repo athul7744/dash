@@ -17,6 +17,7 @@
 
 import { db } from "@/lib/powersync/db";
 import { getCurrentUserId } from "@/lib/shared/auth";
+import { eachAtOnce } from "@/lib/shared/each-at-once";
 import { logger as log } from "@/lib/shared/logger";
 import { createClient } from "@/lib/supabase/client";
 import type { AttachmentRecord } from "@/lib/powersync/AppSchema";
@@ -53,12 +54,11 @@ type PendingRow = { id: string; file_path: string; mime_type: string | null };
 /**
  * Files uploaded at once.
  *
- * Each upload is one request that spends its time on the wire, and they're
- * independent of each other, so a vault import with sixty images has no reason to
- * send them one at a time. Bounded, because a phone on a slow connection does
- * worse with sixty at once than with a few.
+ * Each is one request that spends its time on the wire, and they're independent of
+ * each other, so sixty images have no reason to go one at a time. Bounded, because a
+ * phone on a slow connection does worse with sixty at once than with a few.
  */
-const UPLOAD_CONCURRENCY = 4;
+const FILES_AT_ONCE = 4;
 
 async function uploadPending(): Promise<void> {
   if (!online()) return;
@@ -67,11 +67,7 @@ async function uploadPending(): Promise<void> {
   );
   if (rows.length === 0) return;
 
-  const queue = [...rows];
-  const workers = Array.from({ length: Math.min(UPLOAD_CONCURRENCY, queue.length) }, async () => {
-    for (let row = queue.shift(); row; row = queue.shift()) await uploadOne(row);
-  });
-  await Promise.all(workers);
+  await eachAtOnce(rows, FILES_AT_ONCE, uploadOne);
 }
 
 /** One file's bytes. A failure is left `pending` for the next pass. */
@@ -139,31 +135,26 @@ export async function fileBytes(att: Pick<AttachmentRecord, "id" | "file_path">)
 
 // --- Sweep: files without a row, rows without a file ---
 
-const LIST_PAGE = 1000;
 /** Rows asked about at once: their paths travel in the request's address. */
 const ASK_SIZE = 50;
 /** A file reaches the server before its row does, so a new one without a row is not old. */
 const ORPHAN_AGE_MS = 24 * 60 * 60_000;
 
-/** Everything under a folder. Throws rather than give part of it: what is missing here counts as lost. */
-async function listAll(folder: string) {
-  const all = [];
-  for (;;) {
-    const { data, error } = await bucket().list(folder, { limit: LIST_PAGE, offset: all.length });
-    if (error) throw error;
-    all.push(...data);
-    if (data.length < LIST_PAGE) return all;
-  }
-}
-
-/** Every file under `{userId}/{entityId}/`, with when it was stored. */
+/**
+ * Every file of this user, with when it was stored: a thousand to a request, whatever
+ * folder they are in. Throws rather than give part of it: what is missing here counts as lost.
+ */
 async function listUserFiles(userId: string): Promise<Map<string, number>> {
   const files = new Map<string, number>();
-  for (const entity of await listAll(userId)) {
-    for (const file of await listAll(`${userId}/${entity.name}`)) {
-      if (file.id) files.set(`${userId}/${entity.name}/${file.name}`, Date.parse(file.created_at ?? ""));
-    }
-  }
+  let cursor: string | undefined;
+  do {
+    const { data, error } = await bucket().listV2({ prefix: `${userId}/`, cursor });
+    if (error) throw error;
+    // `name` is the whole path here, whatever the library's types say; `key` would be the last part.
+    for (const file of data.objects) files.set(file.name, Date.parse(file.created_at ?? ""));
+    if (data.hasNext && !data.nextCursor) throw new Error("The list of files stopped early");
+    cursor = data.hasNext ? data.nextCursor : undefined;
+  } while (cursor);
   return files;
 }
 

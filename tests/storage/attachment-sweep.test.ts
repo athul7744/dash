@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 /** The sweep compares the files on the server with the rows. It must never delete a file that has a row somewhere. */
 
 const DAY = 24 * 60 * 60_000;
+const PAGE = 1000;
 type Row = { id: string; file_path: string; sync_state: string };
 
 const h = vi.hoisted(() => ({
@@ -35,12 +36,14 @@ vi.mock("@/lib/storage/local-blob-store", () => ({
 }));
 vi.mock("@/lib/storage/attachments", () => ({
   bucket: () => ({
-    list: async (folder: string, { limit, offset }: { limit: number; offset: number }) => {
-      if (h.failing === "list" && folder !== "u") return { data: null, error: new Error("offline") };
-      const depth = folder.split("/").length;
-      const under = Object.keys(h.files).filter((path) => path.startsWith(`${folder}/`));
-      const names = [...new Set(under.map((path) => path.split("/")[depth]))].slice(offset, offset + limit);
-      return { data: names.map((name) => (depth === 1 ? { id: null, name, created_at: null } : { id: name, name, created_at: new Date(h.files[`${folder}/${name}`]).toISOString() })), error: null };
+    listV2: async ({ prefix, cursor }: { prefix: string; cursor?: string }) => {
+      const from = Number(cursor ?? 0);
+      // The connection drops after the first page, so what came before is not the whole list.
+      if (h.failing === "list" && from > 0) return { data: null, error: new Error("offline") };
+      const names = Object.keys(h.files).filter((path) => path.startsWith(prefix));
+      const hasNext = from + PAGE < names.length || h.failing === "list";
+      const objects = names.slice(from, from + PAGE).map((name) => ({ name, created_at: new Date(h.files[name]).toISOString() }));
+      return { data: { folders: [], objects, hasNext, nextCursor: hasNext ? String(from + PAGE) : undefined }, error: null };
     },
     remove: async (paths: string[]) => { h.removed.push(...paths); return { error: null }; },
     upload: async (path: string) => { h.uploaded.push(path); return { error: null }; },
@@ -105,7 +108,7 @@ describe("the file sweep", () => {
     expect([h.removed, h.uploaded]).toEqual([[], []]);
   });
 
-  it("sees past the first thousand folders", async () => {
+  it("sees past the first thousand files", async () => {
     h.local = Array.from({ length: 1200 }, (_, i) => row(`p${i}`));
     h.held = new Set(h.local.map(({ id }) => id));
     h.files = { ...Object.fromEntries(h.local.map(({ file_path }) => [file_path, old])), "u/gone/gone.jpg": old };

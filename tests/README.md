@@ -41,6 +41,7 @@ Don't run `bun test`. It starts Bun's own runner, which has neither the `vi.mock
 | `tags/` | Tag membership, editing tags, the tag pages |
 | `tasks/` | The list, cards, sorting, swiping, creating, undo |
 | `tracker/` | The hour grid, week and year views, moods, activities, date keys |
+| `web-fetch/` | Reading other sites: whole pages, and the server route that passes them on |
 | `setup/` | What runs before the suites. No tests |
 
 ## Helpers

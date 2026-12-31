@@ -69,6 +69,33 @@ describe("collapseCrudOps", () => {
     expect(patchOps).toEqual([]);
   });
 
+  it("sends every change to a row as one patch, the last value winning", () => {
+    const { patchOps } = collapseCrudOps([
+      op("patch", "blocks", "b1", { content: "x", type: "text" }),
+      op("patch", "blocks", "b2", { content: "other" }),
+      op("patch", "blocks", "b1", { content: "xy" }),
+    ]);
+    expect(patchOps.map(({ id, data }) => [id, data.content, data.type])).toEqual([["b1", "xy", "text"], ["b2", "other", undefined]]);
+  });
+
+  it("folds a change into the row it was made to, when that is new too", () => {
+    const { putOps, patchOps } = collapseCrudOps([
+      op("put", "attachments", "a1", { file_name: "x.png", sync_state: "pending" }),
+      op("patch", "attachments", "a1", { sync_state: "synced" }),
+    ]);
+    expect(putOps.attachments.get("a1")).toMatchObject({ file_name: "x.png", sync_state: "synced" });
+    expect(patchOps).toEqual([]);
+  });
+
+  it("forgets the changes made to a row before it was made again", () => {
+    const { putOps, patchOps } = collapseCrudOps([
+      op("patch", "pages", "p1", { title: "old" }),
+      op("delete", "pages", "p1"),
+      op("put", "pages", "p1", { title: "new" }),
+    ]);
+    expect([putOps.pages.get("p1")?.title, patchOps]).toEqual(["new", []]);
+  });
+
   it("keeps a patch for a row that survives the batch", () => {
     const { patchOps } = collapseCrudOps([op("patch", "blocks", "b1", { content: "x" })]);
     expect(patchOps).toHaveLength(1);

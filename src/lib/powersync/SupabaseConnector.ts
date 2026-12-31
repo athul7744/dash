@@ -1,5 +1,6 @@
 import { PowerSyncBackendConnector, AbstractPowerSyncDatabase, UpdateType } from '@powersync/web';
 import { createClient } from '../supabase/client';
+import { eachAtOnce } from '../shared/each-at-once';
 import { logger as log } from '../shared/logger';
 import { keepRejected } from './rejected-uploads';
 import {
@@ -38,6 +39,8 @@ const ENCRYPTED_CHUNK = 10;
 
 /** Ids per delete request: PostgREST puts `id=in.(…)` in the URL, which has limits. */
 const DELETE_CHUNK = 100;
+/** Changed rows sent at the same time. */
+const PATCHES_AT_ONCE = 6;
 
 /**
  * Foreign keys between synced tables: a column, and the table it points into. A row
@@ -125,7 +128,7 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
    * Groups all operations by type and table, then executes bulk calls.
    * PUT → batch upsert per table
    * DELETE → batch delete per table
-   * PATCH → individual updates (can't be batched easily)
+   * PATCH → one update per row, a few at a time
    */
   async uploadData(database: AbstractPowerSyncDatabase): Promise<void> {
     // Signed out, every write is refused as if it were wrong for good. Wait instead.
@@ -178,18 +181,18 @@ export class SupabaseConnector implements PowerSyncBackendConnector {
         }
       }
 
-      // Execute PATCH operations individually (partial updates can't be easily batched)
-      for (const op of patchOps) {
+      // Each row changes different columns, so each is its own request.
+      await eachAtOnce(patchOps, PATCHES_AT_ONCE, async (op) => {
         log.info(`PATCH ${op.table}/${op.id}`, Object.keys(op.data).join(", "));
         let { error } = await this.client.from(op.table).update(op.data).eq('id', op.id);
         const loose = LOOSE_LINKS[op.table];
         if (isForeignKeyViolation(error) && loose && op.data[loose]) {
           ({ error } = await this.client.from(op.table).update({ ...op.data, [loose]: null }).eq('id', op.id));
         }
-        if (!error) continue;
+        if (!error) return;
         if (!isFatalResponseCode(error.code)) throw new UploadError(`PATCH ${op.table}/${op.id} failed: ${error.message}`, error.code);
         refused.push({ op, reason: error.message });
-      }
+      });
     } catch (ex: unknown) {
       // Nothing permanent gets here, so the whole batch is tried again after a delay.
       log.error("Upload error (will retry):", ex instanceof Error ? ex.message : String(ex));

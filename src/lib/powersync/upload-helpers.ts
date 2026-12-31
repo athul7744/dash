@@ -17,7 +17,7 @@ export interface CollapsedBatch {
   putOps: Record<string, Map<string, Record<string, unknown>>>;
   /** table → set of ids to delete */
   deleteOps: Record<string, Set<string>>;
-  /** patches for rows not net-deleted in the batch, in original order */
+  /** One patch per row the batch changes and neither creates nor deletes, in the order they were first changed */
   patchOps: CollapsibleOp[];
 }
 
@@ -26,7 +26,8 @@ export interface CollapsedBatch {
  * honouring op ORDER so a row is never both upserted and deleted in one batch:
  *   - a PUT supersedes any earlier DELETE of that id (a re-create wins)
  *   - a DELETE supersedes any earlier PUT of that id (a delete wins)
- *   - a PATCH for a row that ends the batch deleted is dropped
+ *   - a PATCH joins the PUT or PATCH before it, so a row takes one request however
+ *     often it was changed; for a row that ends the batch deleted it is dropped
  *
  * Without this, a deterministic-id row deleted then re-created before upload
  * (e.g. an empty daily-journal system page pruned then reopened) would land in
@@ -37,28 +38,35 @@ export interface CollapsedBatch {
 export function collapseCrudOps(ops: CollapsibleOp[]): CollapsedBatch {
   const putOps: Record<string, Map<string, Record<string, unknown>>> = {};
   const deleteOps: Record<string, Set<string>> = {};
-  const patchOps: CollapsibleOp[] = [];
+  const patches = new Map<string, CollapsibleOp>();
 
   for (const op of ops) {
+    const key = `${op.table}/${op.id}`;
     switch (op.kind) {
       case "put":
         deleteOps[op.table]?.delete(op.id);
+        patches.delete(key);
         (putOps[op.table] ??= new Map()).set(op.id, op.data);
         break;
       case "delete":
         putOps[op.table]?.delete(op.id);
+        patches.delete(key);
         (deleteOps[op.table] ??= new Set()).add(op.id);
         break;
-      case "patch":
-        patchOps.push(op);
+      case "patch": {
+        if (deleteOps[op.table]?.has(op.id)) break;
+        const put = putOps[op.table]?.get(op.id);
+        if (put) putOps[op.table].set(op.id, { ...put, ...op.data });
+        else patches.set(key, { ...op, data: { ...patches.get(key)?.data, ...op.data } });
         break;
+      }
     }
   }
 
   return {
     putOps,
     deleteOps,
-    patchOps: patchOps.filter((op) => !deleteOps[op.table]?.has(op.id)),
+    patchOps: [...patches.values()],
   };
 }
 

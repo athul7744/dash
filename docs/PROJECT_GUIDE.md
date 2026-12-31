@@ -871,6 +871,8 @@ The route is `src/app/bookmarks/page.tsx`. Bookmarks are `bookmark` blocks on on
 
 **Reading** (`/read/[id]`, `ReaderSurface`): the text, "Mark as read" at its end, and "Save as quote" while words are selected. Such a quote keeps the bookmark's id (`bookmarkId`), which `linkQuote` turns into an edge along with the links in its words, so the bookmark and the graph show it. `BookmarkLink` sends a tap here when a bookmark has text, and to the site when it has none.
 
+**Coming back** to the list, from an article say, finds it as it was: the search, the tags and what was at the top (`src/hooks/use-kept-on-back.ts`). Every screen scrolls inside the same `<main>`, so without this it would open at the article's position. Opened any other way it starts afresh.
+
 **Sorting** (`/bookmarks/sort`, `SortSurface`): one bookmark at a time, from the unread ones or one tag. It opens from the same place. Swipe right to keep and left to drop, or use the buttons or arrow keys. A tap on the card opens the bookmark. A bookmark kept or marked read gets `sortedAt` and doesn't come up again. Undo goes back through everything done since the screen opened.
 
 The switch on the list's heading picks a view, remembered per device (`useBookmarkView` in `src/components/bookmarks/view.ts`, which also holds each view's layout):

@@ -15,10 +15,12 @@ export function LeavingItems({ children }: { children: ReactNode }) {
   return <AnimatePresence initial={false} mode="popLayout">{children}</AnimatePresence>;
 }
 
-export function LeavingItem({ children, className }: { children: ReactNode; className?: string }) {
+/** `place` is the item's id, for a list that keeps its place (`usePlaceOnBack`). */
+export function LeavingItem({ children, className, place }: { children: ReactNode; className?: string; place?: string }) {
   const reduce = useReducedMotion();
   return (
     <motion.div
+      data-place={place}
       className={className}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1, transition: { duration: reduce ? 0 : DURATION.base } }}

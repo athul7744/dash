@@ -201,6 +201,42 @@ describe("the bookmarks page", () => {
     await waitFor(() => expect(heading()).toBe("Matching bookmarks1"));
   });
 
+  it("is as it was on coming back from an article, and afresh when opened from a menu", async () => {
+    const field = () => (screen.getByRole("textbox", { name: "Search or paste a link" }) as HTMLInputElement).value;
+    h.bookmarks = Array.from({ length: 40 }, (_, n) => bookmark(`b${n}`, `Dog ${n}`));
+    // Cards below a 300 heading, 100 tall once their tags are in.
+    let height = 100;
+    let resized = () => {};
+    vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.place ? 300 + Number(this.dataset.place.slice(1)) * height : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(() => height);
+    vi.stubGlobal("ResizeObserver", class { constructor(run: () => void) { resized = run; } observe() {} unobserve() {} disconnect() {} });
+    const page = <main><BookmarksPage /></main>;
+    window.history.pushState(null, "", "/bookmarks");
+    const first = show(page);
+    fireEvent.change(screen.getByRole("textbox", { name: "Search or paste a link" }), { target: { value: "dog" } });
+    document.querySelector("main")!.scrollTop = 1250;
+    first.unmount();
+
+    // Back: the same words, and card 9, which was at -50, at -50 again, also once the tags arrive.
+    height = 70;
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    const second = show(page);
+    expect(field()).toBe("dog");
+    await waitFor(() => expect(document.querySelector("main")!.scrollTop).toBe(980));
+    height = 100;
+    resized();
+    expect(document.querySelector("main")!.scrollTop).toBe(1250);
+    second.unmount();
+
+    show(page);
+    expect(field()).toBe("");
+    expect(document.querySelector("main")!.scrollTop).toBe(0);
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
   it("adds from its button without leaving an empty one behind", async () => {
     show(<BookmarksPage />);
     fireEvent.click(screen.getByRole("button", { name: "New bookmark" }));

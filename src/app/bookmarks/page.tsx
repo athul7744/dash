@@ -25,6 +25,7 @@ import { useArticleWords } from "@/hooks/use-article";
 import { useEntityTags } from "@/hooks/use-entity-tags";
 import { useEntityImages } from "@/hooks/use-entity-image";
 import { useSearchIndexReady } from "@/hooks/use-search-index";
+import { useKeptOnBack, usePlaceOnBack } from "@/hooks/use-kept-on-back";
 import { useNewItemParam } from "@/hooks/use-new-item-param";
 import { createBookmark } from "@/lib/bookmarks/bookmarks";
 import { refreshBookmarkTitle } from "@/lib/bookmarks/fetch-metadata";
@@ -55,8 +56,8 @@ function looksLikeUrl(text: string): boolean {
 export default function BookmarksPage() {
   const { tags: allTags } = useAllTags();
   // One field does both: type to search, paste/type a link + Enter to add.
-  const [query, setQuery] = useState("");
-  const [filterTagIds, setFilterTagIds] = useState<string[]>([]);
+  const [query, setQuery] = useKeptOnBack("bookmarks-search", "");
+  const [filterTagIds, setFilterTagIds] = useKeptOnBack<string[]>("bookmarks-tags", []);
   // Ids of freshly-added bookmarks whose metadata fetch is still in flight.
   const [fetchingIds, setFetchingIds] = useState<string[]>([]);
   const [adding, setAdding] = useState(false);
@@ -77,7 +78,7 @@ export default function BookmarksPage() {
   // Grand total + used tags span ALL bookmarks; the list below is a window.
   const { total: grandTotal, usedTagIds } = useBookmarkFacets();
 
-  const [loadedCount, setLoadedCount] = useState(PAGE_SIZE);
+  const [loadedCount, setLoadedCount] = useKeptOnBack("bookmarks-loaded", PAGE_SIZE);
   // Reset the window whenever the filter changes (adjust-during-render).
   const filterKey = `${filterTagIds.join()}|${searchTerm}`;
   const [prevFilterKey, setPrevFilterKey] = useState(filterKey);
@@ -106,6 +107,7 @@ export default function BookmarksPage() {
   // Tags for the visible cards, batched into one query (entity_tags).
   const bookmarkIds = useMemo(() => bookmarks.map((b) => b.id), [bookmarks]);
   const bookmarkTags = useEntityTags(bookmarkIds);
+  const listRef = usePlaceOnBack("bookmarks-place", bookmarkIds);
   // One attachments query for every card on screen, not one per card.
   const bookmarkImages = useEntityImages(bookmarkIds);
   const bookmarkWords = useArticleWords(bookmarkIds);
@@ -225,10 +227,10 @@ export default function BookmarksPage() {
                 )
               ) : (
                 <>
-                  <div key={view} className={cn("relative animate-fade-slide-in", BOOKMARK_VIEW_CLASS[view])}>
+                  <div key={view} ref={listRef} className={cn("relative animate-fade-slide-in", BOOKMARK_VIEW_CLASS[view])}>
                     <LeavingItems>
                     {bookmarks.map((bookmark) => (
-                      <LeavingItem key={bookmark.id} className={itemClass}>
+                      <LeavingItem key={bookmark.id} place={bookmark.id} className={itemClass}>
                         <Item
                           bookmark={bookmark}
                           loading={fetchingIds.includes(bookmark.id)}

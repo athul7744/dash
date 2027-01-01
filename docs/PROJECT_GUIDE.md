@@ -601,6 +601,7 @@ Components:
   - Subtask progress is a bar in segments with "N of M". Finished subtasks fold behind a toggle; a trashed card shows them all.
   - A draft is saved through `createTask()` (`src/lib/tasks/create-task.ts`), the path capture, `/share` and events also use. If that fails, the draft and its text stay on screen with the error.
   - An unfinished draft's text is kept on the device and comes back if Dash was closed mid-way (`src/lib/shared/draft.ts`).
+- **A due date can hold a time** (`dueTime`, `withDueTime` in `src/lib/tasks/due-time.ts`), set in `DueTimeRow` under the calendar. It is in the same `due_date` column, marked by one second past the minute, so it needs no column of its own, and a plain day or the moment a task was made never reads as one. Only the Android app reminds at it; here it is shown.
 - `src/components/tasks/TaskMetadataEditor.tsx`: the due-date picker and due badge, used by the task card and the capture form. Both hide its tag picker (`showTags={false}`) and place tags themselves.
 
 **Completing a task** goes through `trackTaskCompletion` (`src/lib/tasks/undo-state.ts`), from the circle or a swipe to the right on a phone (`useSwipeAction`). Outside the Tasks page use `useCompleteTask` (`src/hooks/use-complete-task.ts`), which also completes the subtasks and shows the toast.

@@ -13,6 +13,8 @@
 
 import { differenceInCalendarDays, format } from "date-fns";
 
+import { dueTime } from "@/lib/tasks/due-time";
+
 /**
  * What a tag can sit on. Quotes are in the list because an import may have tagged
  * some; no screen offers it.
@@ -180,7 +182,7 @@ export function taskDetail(
   const days = due ? differenceInCalendarDays(due, now) : null;
   if (due && days !== null) {
     parts.push(
-      days < 0 ? "overdue" : days === 0 ? "due today" : days === 1 ? "due tomorrow" : days <= 14 ? `due in ${days} days` : `due ${longDay(due, now)}`,
+      days < 0 ? "overdue" : days === 0 ? `due today${dueTime(due) ? ` at ${dueTime(due)}` : ""}` : days === 1 ? "due tomorrow" : days <= 14 ? `due in ${days} days` : `due ${longDay(due, now)}`,
     );
   }
   const text = parts.join(", ") || "to do";

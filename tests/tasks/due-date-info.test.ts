@@ -1,5 +1,6 @@
 /// <reference types="vitest/globals" />
 
+import { dueTime, withDueTime } from "@/lib/tasks/due-time";
 import { getDueDateInfo } from "@/lib/tasks/tasks";
 
 describe("getDueDateInfo", () => {
@@ -17,6 +18,17 @@ describe("getDueDateInfo", () => {
     expect(label(15, 23)).toBe("Due today");
     expect(label(16)).toBe("In 1 day");
     expect(label(20, 23)).toBe("In 5 days");
+  });
+
+  it("tells a time that was picked from a moment that wasn't", () => {
+    const due = withDueTime(new Date(2026, 5, 15, 11, 7), "16:05");
+    expect(dueTime(due)).toBe("16:05");
+    // As it comes back from the database, and from the server.
+    expect(dueTime(new Date(due.toISOString()))).toBe("16:05");
+    expect(dueTime(new Date(due.toISOString().replace(".000Z", "+00:00")))).toBe("16:05");
+    expect(getDueDateInfo(due)).toMatchObject({ label: "Today, 16:05", when: "today" });
+    expect(withDueTime(due, null)).toEqual(new Date(2026, 5, 15));
+    for (const other of [undefined, new Date(2026, 5, 15), new Date(2026, 5, 15, 9, 30), new Date(2026, 5, 15, 9, 30, 1, 250)]) expect(dueTime(other)).toBeNull();
   });
 
   it("says when it is due in a form code can compare", () => {

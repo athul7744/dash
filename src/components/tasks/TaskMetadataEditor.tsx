@@ -6,8 +6,10 @@ import { Calendar as CalendarIcon } from "lucide-react";
 
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { DueTimeRow } from "@/components/tasks/DueTimeRow";
 import { TagSelector } from "@/components/tags/TagSelector";
 import { cn } from "@/lib/shared/utils";
+import { dueTime, withDueTime } from "@/lib/tasks/due-time";
 import { getDueDateInfo } from "@/lib/tasks/tasks";
 
 interface TaskMetadataEditorProps {
@@ -52,6 +54,7 @@ export function TaskMetadataEditor({
   const variant = VARIANTS[density];
   const dueDateInfo = getDueDateInfo(dueDate);
   const showDueBadge = dueDateInfo.show && !completed;
+  const time = dueTime(dueDate);
 
   return (
     <>
@@ -65,7 +68,7 @@ export function TaskMetadataEditor({
             )}
           >
             <CalendarIcon className="mr-1.5 size-[15px] shrink-0 text-muted-foreground" aria-hidden />
-            {dueDate ? format(dueDate, dueDateFormat) : <span>Pick a date</span>}
+            {dueDate ? `${format(dueDate, dueDateFormat)}${time && !(showDueBadge && dueDateInfo.when === "today") ? `, ${time}` : ""}` : <span>Pick a date</span>}
           </PopoverTrigger>
           <PopoverContent className="w-auto p-0" align="start">
             <Calendar
@@ -73,11 +76,12 @@ export function TaskMetadataEditor({
               selected={dueDate}
               clearable
               onSelect={(date) => {
-                onDueDateChange(date);
+                onDueDateChange(date && withDueTime(date, time));
                 setIsCalendarOpen(false);
               }}
               initialFocus
             />
+            <DueTimeRow time={time} onChange={(next) => onDueDateChange(withDueTime(dueDate ?? new Date(), next))} />
           </PopoverContent>
         </Popover>
 

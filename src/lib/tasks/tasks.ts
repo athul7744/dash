@@ -1,4 +1,5 @@
 import { cancelUpdate, debouncedUpdate } from "@/lib/shared/debounced-update";
+import { dueTime } from "@/lib/tasks/due-time";
 
 /**
  * Move a task between done and not, recording *when* it was finished.
@@ -159,7 +160,8 @@ export function getDueDateInfo(dueDate: Date | undefined): {
     return { show: true, bg: "bg-red-100 dark:bg-red-950", text: "text-red-700 dark:text-red-300", label: "Overdue", when: "overdue" };
   }
   if (diffDays === 0) {
-    return { show: true, bg: "bg-amber-100 dark:bg-amber-950", text: "text-amber-800 dark:text-amber-300", label: "Due today", when: "today" };
+    const time = dueTime(dueDate);
+    return { show: true, bg: "bg-amber-100 dark:bg-amber-950", text: "text-amber-800 dark:text-amber-300", label: time ? `Today, ${time}` : "Due today", when: "today" };
   }
   return {
     show: true,

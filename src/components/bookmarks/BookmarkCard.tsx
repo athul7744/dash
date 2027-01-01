@@ -20,7 +20,7 @@ import { reconcileEntityRefs } from "@/lib/links/links";
 import { starred } from "@/lib/shared/flourish";
 import { cn } from "@/lib/shared/utils";
 
-import { BookmarkLink, siteAndLength } from "./BookmarkLink";
+import { AddedDate, BookmarkLink, BookmarkMeta } from "./BookmarkLink";
 import { ACTION_BTN, BookmarkMenu, BookmarkPicture, ReadButton, useRefetch, type BookmarkItemProps } from "./BookmarkParts";
 
 /**
@@ -119,16 +119,19 @@ export function BookmarkCard({ bookmark, loading = false, tagIds = [], image = n
           />
         ) : null}
 
-        <SelectedTagPills tagIds={selectedTagIds} className="mt-1.5" />
+        <div className="mt-2 flex items-center gap-3 empty:hidden">
+          <SelectedTagPills tagIds={selectedTagIds} />
+          <AddedDate bookmark={bookmark} className="ml-auto text-muted-foreground" />
+        </div>
 
         <div data-app="bookmarks" className="mt-0.5 -mb-1 flex items-center max-sm:-mb-2">
           <a
             href={bookmark.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="relative mr-auto min-w-0 flex-1 truncate rounded text-[13px] text-muted-foreground outline-none transition-colors hover:text-app focus-visible:ring-2 focus-visible:ring-ring"
+            className="relative mr-auto min-w-0 flex-1 rounded text-[13px] text-muted-foreground outline-none transition-colors hover:text-app focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {siteAndLength(bookmark, words)}
+            <BookmarkMeta bookmark={bookmark} words={words} />
           </a>
           <div className="flex shrink-0 max-sm:-mr-2">
             <ReadButton bookmark={bookmark} />

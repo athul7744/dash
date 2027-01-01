@@ -6,7 +6,7 @@ import { Check, ExternalLink, Loader2, Quote } from "lucide-react";
 
 import { AppHeader } from "@/components/AppHeader";
 import { ArticleBody } from "@/components/bookmarks/ArticleBody";
-import { siteAndLength } from "@/components/bookmarks/BookmarkLink";
+import { AddedDate, addedOn, siteAndLength } from "@/components/bookmarks/BookmarkLink";
 import { BackLink } from "@/components/shell/BackLink";
 import { EmptyState } from "@/components/shell/EmptyState";
 import { ArticleBones, TextBones } from "@/components/skeletons/BookmarkBones";
@@ -61,6 +61,7 @@ function Reader({ bookmark, onDone }: { bookmark: Bookmark; onDone: () => void }
       <p className="mt-3 text-[15px] text-muted-foreground">
         {siteAndLength(bookmark, article?.words)}
         {article?.byline ? `, by ${article.byline.replace(/^by\s+/i, "")}` : null}
+        {addedOn(bookmark) ? <span className="mt-1 block">Added <AddedDate bookmark={bookmark} className="text-[15px]" /></span> : null}
       </p>
       <SelectedTagPills tagIds={tagIds} linked className="mt-2.5" />
       {bookmark.note ? <p className="mt-3 font-serif text-base whitespace-pre-line text-muted-foreground italic">{stripRefs(bookmark.note)}</p> : null}

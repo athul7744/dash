@@ -10,7 +10,7 @@ import { bookmarkHost, toggleFavorite } from "@/lib/bookmarks/bookmarks";
 import { cn } from "@/lib/shared/utils";
 
 import { BookmarkCard } from "./BookmarkCard";
-import { BookmarkLink, siteAndLength } from "./BookmarkLink";
+import { AddedDate, BookmarkLink, BookmarkMeta, SavedOffline, siteAndLength } from "./BookmarkLink";
 import { BookmarkMenu, BookmarkPicture, ReadButton, useRefetch, type BookmarkItemProps } from "./BookmarkParts";
 
 /** Read and ⋯, whose menu adds what the small views leave out: Edit opens the full card. */
@@ -63,7 +63,9 @@ export function BookmarkLine({ loading = false, ...item }: BookmarkItemProps) {
         </span>
         <span className={cn("truncate", titleClass(bookmark.unread))}>{bookmark.title || host}</span>
         {bookmark.favorite ? starred : null}
+        {words ? <SavedOffline /> : null}
         <span className="ml-auto max-w-40 shrink-0 truncate pl-2 text-[13px] text-muted-foreground max-sm:hidden">{siteAndLength(bookmark, words)}</span>
+        <AddedDate bookmark={bookmark} className="w-[88px] text-right text-muted-foreground max-sm:hidden" />
       </BookmarkLink>
       <SelectedTagPills tagIds={tagIds} max={2} linked className="shrink-0 flex-nowrap max-md:hidden" />
       <CompactActions {...item} busy={busy} onRefetch={() => void refetch()} />
@@ -83,8 +85,9 @@ export function BookmarkTile({ loading = false, ...item }: BookmarkItemProps) {
         words={words}
         className="block flex-1 rounded-t-[17px] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
-        <span className="grid aspect-[16/9] place-items-center overflow-hidden bg-app/15 text-app">
+        <span className="relative grid aspect-[16/9] place-items-center overflow-hidden bg-app/15 text-app">
           <BookmarkPicture bookmark={bookmark} image={image} busy={busy} iconClassName="size-8" />
+          <AddedDate bookmark={bookmark} className="absolute bottom-1.5 left-1.5 rounded-full bg-black/65 px-2 py-1 text-xs text-white backdrop-blur-sm" />
         </span>
         <span className="flex items-start gap-1.5 px-3 pt-2.5">
           <span className={cn("line-clamp-2 min-w-0 flex-1 break-words", titleClass(bookmark.unread))}>{bookmark.title || host}</span>
@@ -93,7 +96,7 @@ export function BookmarkTile({ loading = false, ...item }: BookmarkItemProps) {
       </BookmarkLink>
       <SelectedTagPills tagIds={tagIds} max={1} linked className="px-3 pt-2" />
       <div className="flex items-center pr-1 pb-0.5 pl-3 sm:pb-1">
-        <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">{siteAndLength(bookmark, words)}</span>
+        <span className="min-w-0 flex-1 text-[13px] text-muted-foreground"><BookmarkMeta bookmark={bookmark} words={words} /></span>
         <CompactActions {...item} busy={busy} onRefetch={() => void refetch()} />
       </div>
     </article>

@@ -6,7 +6,7 @@ import { Bookmark as KeepIcon, Check, Trash2, Undo2 } from "lucide-react";
 import Link from "next/link";
 
 import { AppHeader } from "@/components/AppHeader";
-import { BookmarkLink, siteAndLength } from "@/components/bookmarks/BookmarkLink";
+import { AddedDate, BookmarkLink, siteAndLength } from "@/components/bookmarks/BookmarkLink";
 import { BookmarkPicture } from "@/components/bookmarks/BookmarkParts";
 import { BackLink } from "@/components/shell/BackLink";
 import { EmptyState } from "@/components/shell/EmptyState";
@@ -230,6 +230,7 @@ function CardFace({ bookmark, image, tagIds }: { bookmark: Bookmark; image: Enti
         <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
           <Favicon url={bookmark.url} className="size-4 shrink-0" />
           <span className="truncate">{siteAndLength(bookmark, article?.words)}</span>
+          <AddedDate bookmark={bookmark} className="ml-auto" />
         </p>
         <h3 className="mt-2 font-heading text-[22px] leading-tight font-bold break-words">
           <BookmarkLink bookmark={bookmark} words={article?.words} draggable={false} className="line-clamp-3 outline-none after:absolute after:inset-0 after:rounded-[18px] focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset">

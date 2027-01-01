@@ -1,7 +1,9 @@
 import { ArrowDownAZ, CircleCheck, Clock, LayoutGrid, List, Star, StretchHorizontal } from "lucide-react";
 
+import { PACKED_COLUMNS } from "@/components/motion/LeavingItems";
 import { useStoredChoice } from "@/hooks/use-stored-choice";
 import { BOOKMARK_SORT_OPTIONS, type BookmarkSort } from "@/lib/bookmarks/sort";
+import { cn } from "@/lib/shared/utils";
 
 /**
  * - `cards`: editable cards with notes and tags.
@@ -18,7 +20,7 @@ type BookmarkView = (typeof BOOKMARK_VIEWS)[number]["value"];
 
 /** How each view lays its items out; the loading screen uses the same. */
 export const BOOKMARK_VIEW_CLASS: Record<BookmarkView, string> = {
-  cards: "columns-1 gap-3 md:columns-2 lg:columns-3",
+  cards: cn(PACKED_COLUMNS, "gap-x-3"),
   list: "divide-y divide-border rounded-[18px] border border-border bg-card",
   tiles: "grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5",
 };

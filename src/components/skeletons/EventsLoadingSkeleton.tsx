@@ -1,14 +1,16 @@
 "use client";
 
 import { AppHeader } from "@/components/AppHeader";
+import { PACKED_COLUMNS } from "@/components/motion/LeavingItems";
 import { Skeleton, SkeletonWave } from "@/components/ui/skeleton";
 import { getApp } from "@/lib/shared/apps";
+import { cn } from "@/lib/shared/utils";
 
 const eventsApp = getApp("events");
 
 function EventCardBone() {
   return (
-    <div className="mb-3 break-inside-avoid rounded-[18px] border border-border bg-card py-4 pr-3 pl-4 sm:mb-[18px]">
+    <div className="mb-3 rounded-[18px] border border-border bg-card py-4 pr-3 pl-4 sm:mb-[18px]">
       <div className="flex items-center gap-3">
         <Skeleton className="size-[38px] shrink-0 rounded-[11px]" />
         <div className="min-w-0 flex-1 space-y-2">
@@ -46,7 +48,7 @@ export function EventsLoadingSkeleton() {
           <div className="mb-3 flex h-[21px] items-center sm:mb-4">
             <Skeleton className="h-4 w-28" />
           </div>
-          <SkeletonWave className="columns-1 gap-[18px] md:columns-2 lg:columns-3">
+          <SkeletonWave className={cn(PACKED_COLUMNS, "gap-x-[18px]")}>
             {Array.from({ length: 6 }, (_, i) => (
               <EventCardBone key={i} />
             ))}

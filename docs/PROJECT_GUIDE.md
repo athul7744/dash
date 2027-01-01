@@ -579,9 +579,10 @@ The route is `src/app/tasks/page.tsx`. It runs the list and tag queries on local
 - The query ranks rows inside each group with a window function, so each group pages on its own (`GROUP_PAGE_SIZE`, `LoadMoreSentinel`) and still has its full count. The local day is the boundary.
 - Groups stack on a phone and stand side by side from `sm`.
 
-**Flat lists** use the CSS multi-column layout of quotes, bookmarks and events (`columns-1 md:columns-2 xl:columns-3`).
+**Flat lists** use CSS columns (`columns-1 md:columns-2 xl:columns-3`).
 
 - A sorted list reads down each column, as Tab and screen readers do.
+- Bookmarks, quotes and events read left to right instead, in a grid of one-pixel rows (`PACKED_COLUMNS` and `PACKED_ROWS` in `motion/LeavingItems.tsx`). Each card spans its own measured height, so they still close up under each other. A card's number alone picks its column, so loading more never moves one across.
 - `content-visibility: auto` starts at the seventh card; on cards already in view it delays the first paint.
 - Drafts come first, so a new task is never below the fold.
 

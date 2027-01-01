@@ -105,6 +105,14 @@ describe("the quotes page", () => {
     expect(shown()).not.toBe(before);
   });
 
+  it("deals its cards across the columns in order", () => {
+    h.quotes = Array.from({ length: 5 }, (_, n) => quote(`q${n}`, `Quote ${n}`));
+    show(<QuotesPage />);
+    const cards = [...document.querySelectorAll<HTMLElement>("[style*='--of-three']")];
+    expect(cards.map((el) => [/Quote \d/.exec(el.innerHTML)?.[0], el.style.getPropertyValue("--of-three")]))
+      .toEqual([["Quote 0", "1"], ["Quote 1", "2"], ["Quote 2", "3"], ["Quote 3", "1"], ["Quote 4", "2"]]);
+  });
+
   it("keeps the title in the bar and offers a first quote when there are none", () => {
     show(<QuotesPage />);
     expect(document.querySelector("header")!.dataset.phoneTitle).toBe("bar");
@@ -196,6 +204,26 @@ describe("the bookmarks page", () => {
     show(<BookmarksPage />);
     expect(screen.getByRole("button", { name: "Sort: Read or unread, read first" })).toBeTruthy();
     localStorage.removeItem("bookmarks-sort");
+  });
+
+  it("deals its cards across the columns in order, each as many rows as it is tall", () => {
+    const boxes = new Map<Element, () => void>();
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(private readonly report: (entries: object[]) => void) {}
+      observe(el: Element) { boxes.set(el, () => this.report([{ borderBoxSize: [{ blockSize: 99.4 }] }])); }
+      unobserve() {}
+      disconnect() {}
+    });
+    h.bookmarks = Array.from({ length: 5 }, (_, n) => bookmark(`b${n}`, `Dog ${n}`));
+    show(<BookmarksPage />);
+    const cards = [...document.querySelectorAll<HTMLElement>("[data-place]")];
+    const all = (name: string) => cards.map((el) => el.style.getPropertyValue(name));
+    expect(cards.map((el) => el.dataset.place)).toEqual(["b0", "b1", "b2", "b3", "b4"]);
+    expect(all("--of-two")).toEqual(["1", "2", "1", "2", "1"]);
+    expect(all("--of-three")).toEqual(["1", "2", "3", "1", "2"]);
+    boxes.get(cards[0])!();
+    expect(cards[0].style.getPropertyValue("--rows")).toBe("100");
+    vi.unstubAllGlobals();
   });
 
   it("counts what a search or a tag filter leaves, and says so", async () => {

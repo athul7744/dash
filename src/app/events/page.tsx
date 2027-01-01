@@ -8,7 +8,7 @@ import { MapPin, Plus, Search } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
 import { CollectionHeading } from "@/components/CollectionHeading";
 import { EmptyState } from "@/components/shell/EmptyState";
-import { LeavingItem, LeavingItems } from "@/components/motion/LeavingItems";
+import { LeavingItem, LeavingItems, PACKED_COLUMNS, PACKED_ROWS } from "@/components/motion/LeavingItems";
 import { LoadMoreSentinel } from "@/components/shell/LoadMoreSentinel";
 import { TagFilterButton } from "@/components/tags/TagFilterButton";
 import { Button } from "@/components/ui/button";
@@ -356,10 +356,10 @@ export default function EventsPage() {
             {groups.map(({ label, count, cards }) => (
             <section key={label} className="not-first:mt-5 sm:not-first:mt-4">
               <CollectionHeading label={label} count={count} late={label === "Late"} className="mb-3 sm:mb-4" />
-              <div className="relative columns-1 gap-[18px] md:columns-2 lg:columns-3">
+              <div className={cn("relative gap-x-[18px]", PACKED_COLUMNS, PACKED_ROWS)}>
               <LeavingItems>
-              {cards.map((c) => (
-                <LeavingItem key={c.key} className="mb-3 break-inside-avoid [content-visibility:auto] [contain-intrinsic-size:auto_160px] sm:mb-[18px]">
+              {cards.map((c, at) => (
+                <LeavingItem key={c.key} packAt={at} className="mb-3 [content-visibility:auto] [contain-intrinsic-size:auto_160px] sm:mb-[18px]">
                   {c.type === "event" ? (
                     <EventCard event={c.event} aggregate={c.agg} openTask={openTasks.get(c.event.id)} months={months.get(c.event.subjectId ?? c.event.id) ?? NO_MONTHS} placeSuggestions={placeSuggestions} tagIds={cardTags.get(c.event.id) ?? []} />
                   ) : (

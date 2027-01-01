@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { TagFilterButton } from "@/components/tags/TagFilterButton";
 import { EmptyState } from "@/components/shell/EmptyState";
 import { LoadMoreSentinel } from "@/components/shell/LoadMoreSentinel";
-import { LeavingItem, LeavingItems } from "@/components/motion/LeavingItems";
+import { LeavingItem, LeavingItems, PACKED_ROWS } from "@/components/motion/LeavingItems";
 import { HeroPanel } from "@/components/shell/HeroPanel";
 import { BOOKMARKS_DRIFT, BOOKMARKS_HERO_HEIGHT } from "@/components/bookmarks/hero";
 import { BookmarkCard } from "@/components/bookmarks/BookmarkCard";
@@ -40,7 +40,7 @@ const PAGE_SIZE = 24;
 
 /** Each view's item, and the wrapper that keeps an off-screen one from costing layout or paint. */
 const ITEMS = {
-  cards: { Item: BookmarkCard, className: "mb-3 break-inside-avoid [content-visibility:auto] [contain-intrinsic-size:auto_110px]" },
+  cards: { Item: BookmarkCard, className: "mb-3 [content-visibility:auto] [contain-intrinsic-size:auto_110px]" },
   list: { Item: BookmarkLine, className: "[content-visibility:auto] [contain-intrinsic-size:auto_48px]" },
   tiles: { Item: BookmarkTile, className: "min-w-0 [content-visibility:auto] [contain-intrinsic-size:auto_190px]" },
 };
@@ -226,10 +226,10 @@ export default function BookmarksPage() {
                 )
               ) : (
                 <>
-                  <div key={view} ref={listRef} className={cn("relative animate-fade-slide-in", BOOKMARK_VIEW_CLASS[view])}>
+                  <div key={view} ref={listRef} className={cn("relative animate-fade-slide-in", BOOKMARK_VIEW_CLASS[view], view === "cards" && PACKED_ROWS)}>
                     <LeavingItems>
-                    {bookmarks.map((bookmark) => (
-                      <LeavingItem key={bookmark.id} place={bookmark.id} className={itemClass}>
+                    {bookmarks.map((bookmark, at) => (
+                      <LeavingItem key={bookmark.id} place={bookmark.id} packAt={view === "cards" ? at : undefined} className={itemClass}>
                         <Item
                           bookmark={bookmark}
                           loading={fetchingIds.includes(bookmark.id)}

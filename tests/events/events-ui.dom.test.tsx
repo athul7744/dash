@@ -190,6 +190,16 @@ describe("the events page", () => {
     expect(screen.getByText("3 days late")).toBeTruthy();
   });
 
+  it("deals each group's cards across the columns from the first", () => {
+    const every = (days: number) => (id: string) => anEvent({ id, title: id, schedule: { freq: "interval", days } });
+    h.events = [...["a", "b"].map(every(3)), ...["c", "d", "e", "f"].map(every(180))];
+    h.aggregates = new Map(["a", "b", "c", "d", "e", "f"].map((id) => [id, { count: 1, days: 1, firstAt: ago(1), lastAt: ago(1), kind: "event" }]));
+    show(<EventsPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Upcoming" }));
+    const columns = [...document.querySelectorAll("section")].map((group) => [...group.querySelectorAll<HTMLElement>("[style*='--of-three']")].map((el) => el.style.getPropertyValue("--of-three"))).filter((g) => g.length > 0);
+    expect(columns).toEqual([["1", "2"], ["1", "2", "3", "1"]]);
+  });
+
   it("groups the timeline by day and filters it by note", () => {
     h.events = [anEvent()];
     h.occurrences = [anEntry(), anEntry({ id: "o2", action: "Did", note: "Sore", at: ago(1) })];

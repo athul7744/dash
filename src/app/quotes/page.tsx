@@ -8,7 +8,7 @@ import { NewItemDialog } from "@/components/capture/NewItemDialog";
 import { CollectionHeading } from "@/components/CollectionHeading";
 import { DashboardQuote } from "@/components/dashboard/DashboardQuote";
 import { EmptyState } from "@/components/shell/EmptyState";
-import { LeavingItem, LeavingItems } from "@/components/motion/LeavingItems";
+import { LeavingItem, LeavingItems, PACKED_COLUMNS, PACKED_ROWS } from "@/components/motion/LeavingItems";
 import { LoadMoreSentinel } from "@/components/shell/LoadMoreSentinel";
 import { HeroPanel } from "@/components/shell/HeroPanel";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import { QuotesLoadingSkeleton } from "@/components/skeletons/QuotesLoadingSkele
 import { useQuotesPage } from "@/hooks/use-quotes";
 import { useNewItemParam } from "@/hooks/use-new-item-param";
 import { getApp } from "@/lib/shared/apps";
+import { cn } from "@/lib/shared/utils";
 
 const quotesApp = getApp("quotes");
 const PAGE_SIZE = 24;
@@ -71,12 +72,12 @@ export default function QuotesPage() {
             <div className="mx-auto max-w-7xl px-[var(--app-gutter-x)] pt-6 sm:pt-7.5">
               <CollectionHeading label="All quotes" count={total} className="mb-3" />
 
-              {/* Masonry — variable-height cards pack tightly into columns. content-visibility
+              {/* Masonry — variable-height cards pack tightly into columns, in order from left to right. content-visibility
                   keeps off-screen cards from costing layout/paint, so the DOM stays flat. */}
-              <div className="relative columns-1 gap-[18px] md:columns-2 lg:columns-3">
+              <div className={cn("relative gap-x-[18px]", PACKED_COLUMNS, PACKED_ROWS)}>
                 <LeavingItems>
-                {quotes.map((quote) => (
-                  <LeavingItem key={quote.id} className="mb-3.5 break-inside-avoid sm:mb-[18px] [content-visibility:auto] [contain-intrinsic-size:auto_180px]">
+                {quotes.map((quote, at) => (
+                  <LeavingItem key={quote.id} packAt={at} className="mb-3.5 sm:mb-[18px] [content-visibility:auto] [contain-intrinsic-size:auto_180px]">
                     <QuoteCard quote={quote} />
                   </LeavingItem>
                 ))}

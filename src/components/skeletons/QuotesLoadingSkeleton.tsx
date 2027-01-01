@@ -2,15 +2,17 @@
 
 import { AppHeader, PhoneTitleRow } from "@/components/AppHeader";
 import { QUOTES_DRIFT, QUOTES_HERO_HEIGHT } from "@/components/quotes/hero";
+import { PACKED_COLUMNS } from "@/components/motion/LeavingItems";
 import { HeroPanel } from "@/components/shell/HeroPanel";
 import { Skeleton, SkeletonWave } from "@/components/ui/skeleton";
 import { getApp } from "@/lib/shared/apps";
+import { cn } from "@/lib/shared/utils";
 
 const quotesApp = getApp("quotes");
 
 function QuoteCardBone({ lines = 2 }: { lines?: number }) {
   return (
-    <div className="mb-3.5 break-inside-avoid rounded-[22px] border border-border bg-card px-5 pt-6 pb-5 sm:mb-[18px]">
+    <div className="mb-3.5 rounded-[22px] border border-border bg-card px-5 pt-6 pb-5 sm:mb-[18px]">
       <div className="space-y-3">
         {Array.from({ length: lines }).map((_, i) => (
           <Skeleton key={i} className={i === lines - 1 ? "h-5 w-4/5" : "h-5 w-full"} />
@@ -44,12 +46,12 @@ export function QuotesLoadingSkeleton() {
             <Skeleton className="h-4 w-28" />
           </div>
 
-          <SkeletonWave className="columns-1 gap-[18px] md:columns-2 lg:columns-3">
-            <QuoteCardBone lines={2} />
+          <SkeletonWave className={cn(PACKED_COLUMNS, "gap-x-[18px]")}>
+            <QuoteCardBone lines={3} />
+            <QuoteCardBone lines={3} />
             <QuoteCardBone lines={3} />
             <QuoteCardBone lines={2} />
             <QuoteCardBone lines={4} />
-            <QuoteCardBone lines={2} />
             <QuoteCardBone lines={3} />
           </SkeletonWave>
         </div>

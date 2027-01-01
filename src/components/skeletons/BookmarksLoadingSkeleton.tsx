@@ -11,7 +11,7 @@ const bookmarksApp = getApp("bookmarks");
 
 function BookmarkCardBone({ note }: { note?: boolean }) {
   return (
-    <div className="mb-3 flex break-inside-avoid gap-3 rounded-[18px] border border-border bg-card p-3">
+    <div className="mb-3 flex gap-3 rounded-[18px] border border-border bg-card p-3">
       <Skeleton className="size-16 shrink-0 rounded-[12px]" />
       <div className="min-w-0 flex-1">
         <Skeleton className="mt-0.5 h-4 w-4/5" />
@@ -73,7 +73,7 @@ export function BookmarksLoadingSkeleton() {
 
           <SkeletonWave className={BOOKMARK_VIEW_CLASS[view]}>
             {Array.from({ length: view === "cards" ? 6 : 10 }, (_, i) =>
-              view === "list" ? <BookmarkLineBone key={i} /> : view === "tiles" ? <BookmarkTileBone key={i} /> : <BookmarkCardBone key={i} note={i % 2 === 0} />,
+              view === "list" ? <BookmarkLineBone key={i} /> : view === "tiles" ? <BookmarkTileBone key={i} /> : <BookmarkCardBone key={i} note={i < 3} />,
             )}
           </SkeletonWave>
         </div>

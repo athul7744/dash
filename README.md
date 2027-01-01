@@ -95,7 +95,7 @@ Save quotes with an author and a link. Save links with their title, picture and 
 
 The text of a saved page is kept with its bookmark. Read it in Dash with no connection, search it, and select a line to save it as a quote, linked to the bookmark.
 
-To clear a long list, sort it one bookmark at a time: swipe right to keep, left to drop, or mark it read.
+Order the list by date added, name, read or unread, or starred. To clear a long one, sort it one bookmark at a time: swipe right to keep, left to drop, or mark it read.
 
 ### Events
 

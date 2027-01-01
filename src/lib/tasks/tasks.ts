@@ -1,4 +1,5 @@
 import { cancelUpdate, debouncedUpdate } from "@/lib/shared/debounced-update";
+import type { SortOption } from "@/lib/shared/sort";
 import { dueTime } from "@/lib/tasks/due-time";
 
 /**
@@ -88,18 +89,10 @@ export function extractFirstUrl(text: string): string | null {
  */
 export type TaskSort = "due" | "priority" | "created" | "title";
 
-export const TASK_SORT_OPTIONS: ReadonlyArray<{
-  value: TaskSort;
-  label: string;
-  /** One word, for a phone's button. */
-  short: string;
-  /** What comes first, and what does when the order is turned around. */
-  natural: string;
-  reversed: string;
-}> = [
+export const TASK_SORT_OPTIONS: ReadonlyArray<SortOption<TaskSort>> = [
   { value: "due", label: "Due date", short: "Due", natural: "Soonest first", reversed: "Latest first" },
-  { value: "priority", label: "Priority", short: "Priority", natural: "Most urgent first", reversed: "Least urgent first" },
-  { value: "created", label: "Date added", short: "Added", natural: "Newest first", reversed: "Oldest first" },
+  { value: "priority", label: "Priority", short: "Priority", natural: "Most urgent first", reversed: "Least urgent first", descending: true },
+  { value: "created", label: "Date added", short: "Added", natural: "Newest first", reversed: "Oldest first", descending: true },
   { value: "title", label: "Title", short: "Title", natural: "A to Z", reversed: "Z to A" },
 ];
 

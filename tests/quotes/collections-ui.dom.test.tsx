@@ -38,7 +38,7 @@ vi.mock("@/hooks/use-quotes", () => ({
 }));
 vi.mock("@/hooks/use-bookmarks", () => ({
   useBookmarks: () => ({ bookmarks: h.bookmarks, isLoading: false }),
-  useBookmarksPage: (args: { limit: number; tagIds: string[]; search: string }) => {
+  useBookmarksPage: (args: { limit: number; tagIds: string[]; search: string; orderBy: string }) => {
     h.pageArgs.push(args);
     const found = h.bookmarks.filter((b) => b.title.toLowerCase().includes(args.search.toLowerCase()) && (args.tagIds.length === 0 || b.id === "b1"));
     return { bookmarks: found.slice(0, args.limit), total: found.length, isLoading: false };
@@ -58,6 +58,7 @@ vi.mock("@/lib/bookmarks/bookmarks", async (load) => ({ ...(await load<object>()
 vi.mock("@/lib/bookmarks/fetch-metadata", async (load) => ({ ...(await load<object>()), refreshBookmarkTitle: vi.fn(async () => {}) }));
 
 import BookmarksPage from "@/app/bookmarks/page";
+import { buildBookmarkOrderBy } from "@/lib/bookmarks/sort";
 import QuotesPage from "@/app/quotes/page";
 import { ToastProvider } from "@/components/toast/ToastProvider";
 
@@ -181,6 +182,20 @@ describe("the bookmarks page", () => {
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Add" })); });
     expect(h.createBookmark).toHaveBeenCalledWith({ url: "https://new.example" });
     expect(field.value).toBe("");
+  });
+
+  it("sorts as picked in the menu, turns that around, and remembers it", async () => {
+    h.bookmarks = [bookmark("b1", "Cats"), bookmark("b2", "Dogs")];
+    const { unmount } = show(<BookmarksPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Sort: Date added, newest first" }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: /Read or unread/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Sort: Read or unread, unread first" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Reverse/ }));
+    expect(h.pageArgs.at(-1)).toMatchObject({ orderBy: buildBookmarkOrderBy("unread", true) });
+    unmount();
+    show(<BookmarksPage />);
+    expect(screen.getByRole("button", { name: "Sort: Read or unread, read first" })).toBeTruthy();
+    localStorage.removeItem("bookmarks-sort");
   });
 
   it("counts what a search or a tag filter leaves, and says so", async () => {

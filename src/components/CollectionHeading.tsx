@@ -13,7 +13,7 @@ export function CollectionHeading({
   action,
   className,
 }: {
-  label: string;
+  label: ReactNode;
   count: number;
   /** Red, for a list of things past their date. */
   late?: boolean;

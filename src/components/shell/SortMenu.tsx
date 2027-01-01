@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownAZ, ArrowDownWideNarrow, ArrowUpDown, ArrowUpNarrowWide, CalendarClock, Clock, Flag, type LucideIcon } from "lucide-react";
+import { ArrowDownWideNarrow, ArrowUpDown, ArrowUpNarrowWide, type LucideIcon } from "lucide-react";
 
 import { cn } from "@/lib/shared/utils";
 import { TOOL_BUTTON_CLASS } from "@/components/ui/tool-button";
@@ -15,32 +15,28 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { TASK_SORT_OPTIONS, type TaskSort } from "@/lib/tasks/tasks";
+import type { SortOption } from "@/lib/shared/sort";
 
-const SORT_ICONS: Record<TaskSort, LucideIcon> = {
-  due: CalendarClock,
-  priority: Flag,
-  created: Clock,
-  title: ArrowDownAZ,
-};
-
-interface TaskSortMenuProps {
-  sort: TaskSort;
+interface SortMenuProps<T extends string> {
+  options: ReadonlyArray<SortOption<T>>;
+  icons: Record<T, LucideIcon>;
+  sort: T;
   reversed: boolean;
-  onChange: (sort: TaskSort, reversed: boolean) => void;
+  onChange: (sort: T, reversed: boolean) => void;
+  /** Leaves the order's name off on a phone, where the row has no room for it. */
+  narrow?: boolean;
 }
 
 /**
- * The list's order control. The button names the order at every width, with
+ * A list's order control, for Tasks and Bookmarks. The button names the order, with
  * arrows that say it is an order and which way it runs. In the menu each order
  * says what it puts first, and the last row turns the current one around.
  */
-export function TaskSortMenu({ sort, reversed, onChange }: TaskSortMenuProps) {
-  const active = TASK_SORT_OPTIONS.find((option) => option.value === sort) ?? TASK_SORT_OPTIONS[0];
+export function SortMenu<T extends string>({ options, icons, sort, reversed, onChange, narrow = false }: SortMenuProps<T>) {
+  const active = options.find((option) => option.value === sort) ?? options[0];
   const first = reversed ? active.reversed : active.natural;
   const label = `Sort: ${active.label}, ${first.toLowerCase()}`;
-  // Urgent and new things are the high end, so those two run downwards.
-  const isDescending = (sort === "priority" || sort === "created") !== reversed;
+  const isDescending = (active.descending ?? false) !== reversed;
   const DirectionIcon = isDescending ? ArrowDownWideNarrow : ArrowUpNarrowWide;
 
   return (
@@ -54,15 +50,15 @@ export function TaskSortMenu({ sort, reversed, onChange }: TaskSortMenuProps) {
         )}
       >
         <DirectionIcon className="size-4 text-muted-foreground" />
-        <span className="whitespace-nowrap sm:hidden">{active.short}</span>
+        <span className={cn("whitespace-nowrap sm:hidden", narrow && "hidden")}>{active.short}</span>
         <span className="hidden whitespace-nowrap sm:inline">{active.label}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-[296px]">
         <DropdownMenuGroup>
           <DropdownMenuLabel>Sort by</DropdownMenuLabel>
-          <DropdownMenuRadioGroup value={sort} onValueChange={(value) => onChange(value as TaskSort, false)}>
-            {TASK_SORT_OPTIONS.map((option) => {
-              const Icon = SORT_ICONS[option.value];
+          <DropdownMenuRadioGroup value={sort} onValueChange={(value) => onChange(value as T, false)}>
+            {options.map((option) => {
+              const Icon: LucideIcon = icons[option.value];
               return (
                 <DropdownMenuRadioItem key={option.value} value={option.value} closeOnClick>
                   <Icon className="text-muted-foreground" />

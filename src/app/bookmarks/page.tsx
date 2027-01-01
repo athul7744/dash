@@ -16,7 +16,8 @@ import { BOOKMARKS_DRIFT, BOOKMARKS_HERO_HEIGHT } from "@/components/bookmarks/h
 import { BookmarkCard } from "@/components/bookmarks/BookmarkCard";
 import { BookmarkTools } from "@/components/bookmarks/BookmarkTools";
 import { BookmarkLine, BookmarkTile } from "@/components/bookmarks/BookmarkCompact";
-import { BOOKMARK_VIEW_CLASS, BOOKMARK_VIEWS, useBookmarkView } from "@/components/bookmarks/view";
+import { BOOKMARK_SORT_ICONS, BOOKMARK_VIEW_CLASS, BOOKMARK_VIEWS, useBookmarkSort, useBookmarkView } from "@/components/bookmarks/view";
+import { SortMenu } from "@/components/shell/SortMenu";
 import { ViewSwitch } from "@/components/shell/ViewSwitch";
 import { DashboardBookmarks } from "@/components/dashboard/DashboardBookmarks";
 import { BookmarksLoadingSkeleton } from "@/components/skeletons/BookmarksLoadingSkeleton";
@@ -28,6 +29,7 @@ import { useSearchIndexReady } from "@/hooks/use-search-index";
 import { useKeptOnBack, usePlaceOnBack } from "@/hooks/use-kept-on-back";
 import { useNewItemParam } from "@/hooks/use-new-item-param";
 import { createBookmark, looksLikeUrl } from "@/lib/bookmarks/bookmarks";
+import { BOOKMARK_SORT_OPTIONS, buildBookmarkOrderBy } from "@/lib/bookmarks/sort";
 import { refreshBookmarkTitle } from "@/lib/bookmarks/fetch-metadata";
 import { getApp } from "@/lib/shared/apps";
 import { cn } from "@/lib/shared/utils";
@@ -52,6 +54,7 @@ export default function BookmarksPage() {
   const [fetchingIds, setFetchingIds] = useState<string[]>([]);
   const [adding, setAdding] = useState(false);
   const [view, setView] = useBookmarkView();
+  const { sort, reversed, setSort } = useBookmarkSort();
   const { Item, className: itemClass } = ITEMS[view];
 
   const trimmed = query.trim();
@@ -70,14 +73,14 @@ export default function BookmarksPage() {
 
   const [loadedCount, setLoadedCount] = useKeptOnBack("bookmarks-loaded", PAGE_SIZE);
   // Reset the window whenever the filter changes (adjust-during-render).
-  const filterKey = `${filterTagIds.join()}|${searchTerm}`;
+  const filterKey = `${filterTagIds.join()}|${searchTerm}|${sort}|${reversed}`;
   const [prevFilterKey, setPrevFilterKey] = useState(filterKey);
   if (prevFilterKey !== filterKey) {
     setPrevFilterKey(filterKey);
     setLoadedCount(PAGE_SIZE);
   }
 
-  const browse = useBookmarksPage({ limit: loadedCount, tagIds: filterTagIds, search: searching ? "" : searchTerm });
+  const browse = useBookmarksPage({ limit: loadedCount, tagIds: filterTagIds, search: searching ? "" : searchTerm, orderBy: buildBookmarkOrderBy(sort, reversed) });
   const search = useBookmarkSearch(searchTerm, searching);
 
   // FTS results are ranked + tag-filtered + windowed in JS (bounded set); browse
@@ -201,9 +204,15 @@ export default function BookmarksPage() {
               <div className="mb-[22px] sm:mb-7.5">{omniField(true)}</div>
 
               <CollectionHeading
-                label={isNarrowed ? "Matching bookmarks" : "All bookmarks"}
+                label={<>{isNarrowed ? "Matching" : "All"}<span className="max-sm:sr-only"> bookmarks</span></>}
                 count={isNarrowed ? matchTotal : grandTotal}
-                action={<ViewSwitch label="Bookmarks layout" options={BOOKMARK_VIEWS} value={view} onChange={setView} />}
+                action={
+                  <div className="flex shrink-0 items-center gap-2">
+                    {/* Search has an order of its own: the best match first. */}
+                    {searching ? null : <SortMenu options={BOOKMARK_SORT_OPTIONS} icons={BOOKMARK_SORT_ICONS} sort={sort} reversed={reversed} onChange={setSort} narrow />}
+                    <ViewSwitch label="Bookmarks layout" options={BOOKMARK_VIEWS} value={view} onChange={setView} />
+                  </div>
+                }
                 className="mb-3"
               />
 

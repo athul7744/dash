@@ -16,6 +16,7 @@ vi.mock("@/hooks/use-cached-query", () => ({
   },
 }));
 
+import { buildBookmarkOrderBy } from "@/lib/bookmarks/sort";
 import { useBookmarksPage } from "@/hooks/use-bookmarks";
 import { useQuotesPage } from "@/hooks/use-quotes";
 
@@ -23,9 +24,9 @@ beforeEach(() => { h.lists.length = 0; });
 
 it.each<[string, () => unknown]>([
   ["quotes", () => useQuotesPage(20)],
-  ["bookmarks", () => useBookmarksPage({ limit: 20, tagIds: [], search: "" })],
+  ["bookmarks", () => useBookmarksPage({ limit: 20, tagIds: [], search: "", orderBy: buildBookmarkOrderBy("added", false) })],
 ])("lists %s newest first, before the limit cuts the list", (_, hook) => {
   renderHook(hook);
   expect(h.lists).toHaveLength(1);
-  expect(h.lists[0]).toMatch(/ORDER BY sort_rank DESC LIMIT \?$/);
+  expect(h.lists[0]).toMatch(/ORDER BY .*DESC(, id)? LIMIT \?$/);
 });

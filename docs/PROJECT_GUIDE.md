@@ -212,7 +212,7 @@ The header never waits for data. Draw loading states below the real one.
 
 ### Task-specific components
 
-- `src/components/tasks/TaskCard.tsx`, `TaskMetadataEditor.tsx`, `TaskFilterBar.tsx`, `TaskSortMenu.tsx`, `TasksPageSkeleton.tsx`
+- `src/components/tasks/TaskCard.tsx`, `TaskMetadataEditor.tsx`, `TaskFilterBar.tsx`, `TasksPageSkeleton.tsx`
 - `src/components/shell/LoadMoreSentinel.tsx`: the end of a list with more to load, shared by Tasks, Events, Quotes and Bookmarks
 - `src/components/tasks/ManageTagsLink.tsx`: the desktop header's link to `/tags`, also on Notes and Year
 
@@ -596,7 +596,7 @@ Components:
 
 - `src/components/tasks/TaskFilterBar.tsx`: the filter row. State, priority and tag pills scroll, active ones first; the tag filter (`TagFilterButton`, with a count) and the sort menu stay pinned at the right. It holds no state: the page passes every value and setter.
   - `.pill-scroller` fades the pills at an edge only while there is more to scroll to, the one cue that the row scrolls. `useScrollAffordance` sets `more-start` and `more-end` for it.
-- `src/components/tasks/TaskSortMenu.tsx`: a button with the order's name (a short one on a phone) and arrows for its direction, over a menu of `TASK_SORT_OPTIONS`. The last row, Reverse, turns the order around. `SORT_ICONS` is a `Record<TaskSort, LucideIcon>`, so an order without an icon fails to compile.
+- `src/components/shell/SortMenu.tsx`, shared with Bookmarks: a button with the order's name (a short one on a phone) and arrows for its direction, over a menu of the orders it is given (`SortOption`), here `TASK_SORT_OPTIONS`. The last row, Reverse, turns the order around. An order without an icon fails to compile.
 - `src/components/tasks/TaskCard.tsx`: edits a task in place: title, priority, due date, tags, state and subtasks. Saves merge through `debouncedUpdate()`; deletes and subtasks show at once.
   - Subtask progress is a bar in segments with "N of M". Finished subtasks fold behind a toggle; a trashed card shows them all.
   - A draft is saved through `createTask()` (`src/lib/tasks/create-task.ts`), the path capture, `/share` and events also use. If that fails, the draft and its text stay on screen with the error.
@@ -879,6 +879,8 @@ The route is `src/app/bookmarks/page.tsx`. Bookmarks are `bookmark` blocks on on
 **Coming back** to the list, from an article say, finds it as it was: the search, the tags and what was at the top (`src/hooks/use-kept-on-back.ts`). A note keeps its place the same way. Every screen scrolls inside the same `<main>`, so without this it would open at the article's position. Opened any other way it starts afresh.
 
 **Sorting** (`/bookmarks/sort`, `SortSurface`): one bookmark at a time, from the unread ones or one tag. It opens from the same place. Swipe right to keep and left to drop, or use the buttons or arrow keys. A tap on the card opens the bookmark. A bookmark kept or marked read gets `sortedAt` and doesn't come up again. Undo goes back through everything done since the screen opened.
+
+**The order** is in a menu beside the list's heading (`SortMenu`), remembered per device (`useBookmarkSort`): date added, name, read or unread, or starred, each either way round. `buildBookmarkOrderBy` (`src/lib/bookmarks/sort.ts`) writes the SQL. The menu hides during a search, which puts the best match first.
 
 The switch on the list's heading picks a view, remembered per device (`useBookmarkView` in `src/components/bookmarks/view.ts`, which also holds each view's layout):
 

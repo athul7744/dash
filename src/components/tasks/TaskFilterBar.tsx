@@ -1,15 +1,17 @@
 "use client";
 
 import { useRef } from "react";
-import { X } from "lucide-react";
+import { ArrowDownAZ, CalendarClock, Clock, Flag, X } from "lucide-react";
 
 import { cn } from "@/lib/shared/utils";
 import { TagFilterButton } from "@/components/tags/TagFilterButton";
-import { TaskSortMenu } from "@/components/tasks/TaskSortMenu";
+import { SortMenu } from "@/components/shell/SortMenu";
 import { useScrollAffordance } from "@/hooks/use-scroll-affordance";
 import { getTagColorClasses } from "@/lib/tasks/colors";
 import type { Tag } from "@/lib/powersync/AppSchema";
-import type { TaskSort } from "@/lib/tasks/tasks";
+import { TASK_SORT_OPTIONS, type TaskSort } from "@/lib/tasks/tasks";
+
+const SORT_ICONS = { due: CalendarClock, priority: Flag, created: Clock, title: ArrowDownAZ };
 
 const STATE_PILLS = ["pending", "completed", "trashed"] as const;
 const PRIORITY_PILLS = ["low", "medium", "high", "urgent"] as const;
@@ -139,7 +141,7 @@ export function TaskFilterBar({
       <div className="flex shrink-0 items-center gap-[7px] bg-background py-1.5 max-sm:border-l max-sm:border-border max-sm:pl-[7px] sm:gap-2">
         <TagFilterButton selectedTagIds={filterTags} onChange={onFilterTagsChange} summary="count" />
 
-        <TaskSortMenu sort={sort} reversed={sortReversed} onChange={onSortChange} />
+        <SortMenu options={TASK_SORT_OPTIONS} icons={SORT_ICONS} sort={sort} reversed={sortReversed} onChange={onSortChange} />
       </div>
     </div>
   );

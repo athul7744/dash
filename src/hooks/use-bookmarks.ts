@@ -26,11 +26,11 @@ export function useBookmarks(): { bookmarks: Bookmark[]; isLoading: boolean } {
 }
 
 /**
- * A `limit`-sized window of bookmarks, the newest first (for infinite scroll), filtered in SQL by
+ * A `limit`-sized window of bookmarks in the order of `orderBy` (for infinite scroll), filtered in SQL by
  * any selected `tagIds` (match one) and a `search` term (title/note/url), so the
  * filter runs before the LIMIT rather than on an already-truncated window.
  */
-export function useBookmarksPage(opts: { limit: number; tagIds: string[]; search: string }): {
+export function useBookmarksPage(opts: { limit: number; tagIds: string[]; search: string; orderBy: string }): {
   bookmarks: Bookmark[];
   total: number;
   isLoading: boolean;
@@ -53,7 +53,7 @@ export function useBookmarksPage(opts: { limit: number; tagIds: string[]; search
 
   const { items, total, isLoading } = useSystemPageBlocksPaged("bookmark", BOOKMARKS_KEY, BOOKMARK_BLOCK_TYPE, toBookmark, {
     limit: opts.limit,
-    newestFirst: true,
+    orderBy: opts.orderBy,
     where: conds.length ? conds.join(" AND ") : undefined,
     whereArgs: args,
   });

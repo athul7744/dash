@@ -356,7 +356,7 @@ export default function EventsPage() {
             {groups.map(({ label, count, cards }) => (
             <section key={label} className="not-first:mt-5 sm:not-first:mt-4">
               <CollectionHeading label={label} count={count} late={label === "Late"} className="mb-3 sm:mb-4" />
-              <div className={cn("relative gap-x-[18px]", PACKED_COLUMNS, PACKED_ROWS)}>
+              <div className={cn("relative gap-x-[18px] md:-mb-[18px]", PACKED_COLUMNS, PACKED_ROWS)}>
               <LeavingItems>
               {cards.map((c, at) => (
                 <LeavingItem key={c.key} packAt={at} className="mb-3 [content-visibility:auto] [contain-intrinsic-size:auto_160px] sm:mb-[18px]">

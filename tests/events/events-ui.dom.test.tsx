@@ -217,7 +217,9 @@ describe("an event's page", () => {
 
   it("goes back to the list, and logs from the phone's button and the header's", () => {
     show(<EventDetailSurface />);
-    expect(screen.getByRole("link", { name: "Back" }).getAttribute("href")).toBe("/events");
+    // One for a phone, one for a desktop.
+    for (const back of screen.getAllByRole("button", { name: "Back" })) fireEvent.click(back);
+    expect(h.push.mock.calls).toEqual([["/events"], ["/events"]]);
     expect(screen.getAllByRole("button", { name: "Log now" })).toHaveLength(2);
     expect(screen.getByText("Linked from e1")).toBeTruthy();
   });

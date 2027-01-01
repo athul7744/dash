@@ -53,6 +53,7 @@ vi.mock("next/link", () => ({
   ),
 }));
 vi.mock("@/components/AppHeader", () => ({
+  PhoneTitleRow: ({ action }: { action?: React.ReactNode }) => <div>{action}</div>,
   AppHeader: ({ actions, mainAction, phoneTitle }: { actions?: React.ReactNode; mainAction?: { label: string; onClick: () => void }; phoneTitle?: string }) => (
     <div data-testid="header" data-phone-title={phoneTitle}>
       {actions}

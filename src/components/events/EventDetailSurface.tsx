@@ -7,6 +7,7 @@ import { differenceInCalendarDays, format } from "date-fns";
 import { ArrowLeft, ArrowUpRight, ListPlus, Pencil, Plus, Tag as TagIcon, Trash2 } from "lucide-react";
 
 import { AppHeader } from "@/components/AppHeader";
+import { BackLink } from "@/components/shell/BackLink";
 import { EmptyState } from "@/components/shell/EmptyState";
 import { EntityTile } from "@/components/shell/EntityTile";
 import { PhoneFloat } from "@/components/shell/MainButton";
@@ -148,7 +149,7 @@ function EventDetail({ event, tagIds }: { event: EventItem; tagIds: string[] }) 
       />
 
       <div className={PAGE}>
-        <AllEventsLink />
+        <BackLink to="/events" className="mb-4" />
         <div className={COLUMNS}>
           {/* ── LEFT: overview ── */}
           <div className="min-w-0">
@@ -295,7 +296,7 @@ function SubjectDetail({ subjectId }: { subjectId: string }) {
       <AppHeader app={eventsApp} back="/events" actions={<EventLogNow {...logProps} variant="main" />} />
 
       <div className={PAGE}>
-        <AllEventsLink />
+        <BackLink to="/events" className="mb-4" />
         <div className={COLUMNS}>
           {/* ── LEFT: overview ── */}
           <div className="min-w-0">
@@ -346,19 +347,6 @@ function dayName(date: Date, now: Date): string {
   if (days === 1) return "Tomorrow";
   if (days === -1) return "Yesterday";
   return format(date, date.getFullYear() === now.getFullYear() ? "d MMM" : "d MMM yyyy");
-}
-
-/** The way back on a desktop; a phone has the header's arrow. */
-function AllEventsLink() {
-  return (
-    <Link
-      href="/events"
-      className="mb-5 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground max-sm:hidden"
-    >
-      <ArrowLeft className="size-4" />
-      All events
-    </Link>
-  );
 }
 
 function LogColumn({ count, children }: { count: number; children: ReactNode }) {

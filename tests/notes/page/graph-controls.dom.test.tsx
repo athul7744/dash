@@ -4,6 +4,8 @@
 
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ back: vi.fn(), push: vi.fn() }) }));
+
 import { GraphControls } from "@/components/notes/graph/GraphControls";
 
 afterEach(cleanup);
@@ -33,7 +35,7 @@ describe("GraphControls", () => {
     const props = controls(true);
     expect(screen.getByRole("searchbox", { name: "Find one of these" })).toBeTruthy();
     expect(screen.queryByRole("switch")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Back to graph" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(props.onCollapse).toHaveBeenCalledOnce();
   });
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { Pencil, Plus } from "lucide-react";
 
 import { AppHeader } from "@/components/AppHeader";
@@ -30,7 +30,6 @@ import { getTagDotClass } from "@/lib/tasks/colors";
  */
 export function TagsSurface() {
   const pathname = usePathname();
-  const router = useRouter();
   const tagId = tagIdFromPath(pathname);
   const { tags, isLoading } = useAllTags();
   const { usage, isLoading: usageLoading } = useTagUsage();
@@ -44,7 +43,7 @@ export function TagsSurface() {
       <AppHeader
         app={tagsApp}
         phoneTitle={tagId ? "none" : "bar"}
-        back={() => (window.history.length > 1 ? router.back() : router.push("/"))}
+        back="/"
         mainAction={tagId ? undefined : { label: "New tag", icon: Plus, onClick: add }}
         actions={
           tag ? (

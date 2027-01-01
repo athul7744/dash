@@ -1,7 +1,6 @@
 "use client";
 
 import { type ReactNode, useEffect, useInsertionEffect, useState } from "react";
-import Link from "next/link";
 import { ArrowLeft, Search, Settings } from "lucide-react";
 
 import { SyncIndicator } from "@/components/SyncIndicator";
@@ -14,6 +13,7 @@ import { AppLinks, MoreMenu, PhoneAppBar } from "@/components/shell/AppBar";
 import { EntityTile } from "@/components/shell/EntityTile";
 import { MainButton, type MainAction } from "@/components/shell/MainButton";
 import { OPEN_SETTINGS_EVENT, dispatchOpenSettings } from "@/components/shell/open-settings";
+import { useBack } from "@/hooks/use-back";
 import { useMounted } from "@/hooks/use-mounted";
 import { APPS, type AppConfig } from "@/lib/shared/apps";
 import { cn } from "@/lib/shared/utils";
@@ -27,7 +27,10 @@ interface AppHeaderProps {
   mobileMenuItems?: ReactNode;
   /** The screen's one filled button: floating on a phone, in the header on a desktop. */
   mainAction?: MainAction;
-  /** Where the phone's back arrow goes. Set it one level down from an app's front page. */
+  /**
+   * Shows the phone's back arrow. Set it on every screen that has no place in the app bar. It
+   * goes back to the screen before, or to this address when there is none; or it runs this.
+   */
   back?: string | (() => void);
   /** Content under the title row, such as a filter bar. */
   children?: ReactNode;
@@ -41,36 +44,42 @@ interface AppHeaderProps {
   phoneTools?: ReactNode;
 }
 
-/** The phone's title row: the connection or a back arrow, the app's name, the More menu. */
+function PhoneBack({ back }: { back: string | (() => void) }) {
+  const goBack = useBack(typeof back === "string" ? back : "/");
+  return (
+    <button
+      type="button"
+      onClick={typeof back === "string" ? goBack : back}
+      aria-label="Back"
+      className="-ml-2.5 grid size-11 place-items-center rounded-full text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <ArrowLeft className="size-[22px]" aria-hidden />
+    </button>
+  );
+}
+
+/**
+ * The phone's title row. An app's front page has the connection, its name in the middle and the
+ * More menu. Any other screen has a back arrow with the name right beside it.
+ */
 export function PhoneTitleRow({
   app,
   back,
+  action,
   menuItems,
   className,
 }: {
   app: AppConfig;
   back?: AppHeaderProps["back"];
+  /** A button beside the More menu. */
+  action?: ReactNode;
   menuItems?: ReactNode;
   className?: string;
 }) {
-  const backClass = "-ml-2 grid size-11 place-items-center rounded-full text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring";
-
   return (
-    <div data-app={app.id} className={cn("grid h-13 grid-cols-[minmax(max-content,1fr)_auto_minmax(44px,1fr)] items-center gap-1 sm:hidden", className)}>
-      <div className="flex items-center">
-        {typeof back === "string" ? (
-          <Link href={back} aria-label="Back" className={backClass}>
-            <ArrowLeft className="size-[21px]" aria-hidden />
-          </Link>
-        ) : back ? (
-          <button type="button" onClick={back} aria-label="Back" className={backClass}>
-            <ArrowLeft className="size-[21px]" aria-hidden />
-          </button>
-        ) : (
-          <SyncIndicator compact />
-        )}
-      </div>
-      <div className="flex min-w-0 items-center justify-center gap-2.5">
+    <div data-app={app.id} className={cn("grid h-13 items-center gap-1 sm:hidden", back ? "grid-cols-[auto_minmax(0,1fr)_auto]" : "grid-cols-[minmax(max-content,1fr)_auto_minmax(44px,1fr)]", className)}>
+      <div className="flex items-center">{back ? <PhoneBack back={back} /> : <SyncIndicator compact />}</div>
+      <div className={cn("flex min-w-0 items-center gap-2.5", !back && "justify-center")}>
         <EntityTile app={app.id} icon={app.icon} />
         <h1 className="truncate font-heading text-[25px] leading-none font-bold tracking-tight text-foreground">
           {app.name}
@@ -78,6 +87,7 @@ export function PhoneTitleRow({
         </h1>
       </div>
       <div className="-mr-2.5 flex justify-end">
+        {action}
         <MoreMenu items={menuItems} current={app.id} placement="phone" />
       </div>
     </div>

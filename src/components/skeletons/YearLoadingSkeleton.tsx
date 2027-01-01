@@ -11,7 +11,7 @@ import { yearApp } from "@/lib/shared/destinations";
 export function YearLoadingSkeleton() {
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-background">
-      <AppHeader app={yearApp} mainAction={{ label: "Mark today", icon: Flag, onClick: () => {}, disabled: true }} actions={<ManageTagsLink />} />
+      <AppHeader app={yearApp} back="/" mainAction={{ label: "Mark today", icon: Flag, onClick: () => {}, disabled: true }} actions={<ManageTagsLink />} />
       <div className="flex-1 overflow-hidden px-[var(--app-gutter-x)] pt-5 sm:pt-8">
         <div className="mx-auto max-w-4xl">
           <YearTimelineSkeleton />

@@ -133,7 +133,7 @@ export function NotesGraphView({ onOpenPage }: { onOpenPage: (id: string) => voi
 
   return (
     <div className="flex h-full w-full min-w-0 flex-col overflow-hidden bg-background">
-      <AppHeader app={graphApp} back="/notes">
+      <AppHeader app={graphApp} back={open ? () => show(null) : "/notes"}>
         <GraphControls
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
@@ -153,7 +153,12 @@ export function NotesGraphView({ onOpenPage }: { onOpenPage: (id: string) => voi
 
       <main className="relative min-h-0 flex-1 overflow-hidden">
         {/* On a phone the app bar floats over the canvas, so the graph is framed above it. */}
-        <div ref={stageRef} className="absolute inset-0 max-sm:bottom-[var(--app-bar-top)]">
+        <div
+          ref={stageRef}
+          // The phone's own Back leaves an open cluster first, as the arrow does.
+          data-closes-on-back={open ? "" : undefined}
+          onKeyDown={(event) => event.key === "Escape" && open && show(null)}
+          className="absolute inset-0 max-sm:bottom-[var(--app-bar-top)]">
           {isEmpty ? (
             <EmptyState className="m-4 sm:mx-auto sm:mt-16 sm:max-w-xl">
               Nothing here yet. Type [[ in a note to link it to something, and both show up here.

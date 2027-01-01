@@ -209,7 +209,7 @@ export function DaySurface() {
 
   return (
     <>
-      <AppHeader app={dayApp} />
+      <AppHeader app={dayApp} back="/" />
 
       <ViewTransition
         enter={{ "day-prev": "day-prev", "day-next": "day-next", default: "none" }}

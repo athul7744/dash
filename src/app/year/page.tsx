@@ -86,6 +86,7 @@ export default function YearPage() {
     <div className="flex h-full w-full flex-col overflow-hidden bg-background">
       <AppHeader
         app={yearApp}
+        back="/"
         mainAction={{ label: "Mark today", icon: Flag, onClick: openCreate }}
         actions={<ManageTagsLink />}
       />

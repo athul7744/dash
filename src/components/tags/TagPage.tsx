@@ -2,17 +2,19 @@
 
 import { useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, Pencil, Plus, X } from "lucide-react";
+import { Pencil, Plus, X } from "lucide-react";
 
 import { EntityList, EntityRow } from "@/components/links/EntityRow";
-import { MoreMenu } from "@/components/shell/AppBar";
+import { PhoneTitleRow } from "@/components/AppHeader";
+import { BackLink } from "@/components/shell/BackLink";
 import { EmptyState } from "@/components/shell/EmptyState";
 import { SectionLabel } from "@/components/shell/SectionLabel";
-import { goToTags, TagLink } from "@/components/tags/TagLink";
+import { goToTags } from "@/components/tags/TagLink";
 import { TagPageSkeleton } from "@/components/tags/TagSkeletons";
 import { TAGGED_KIND_LOOK } from "@/components/tags/kinds";
 import { useTaggedItems, type TaggedGroup, type TaggedItem } from "@/hooks/use-tagged-items";
 import type { TagRow } from "@/hooks/use-tags";
+import { tagsApp } from "@/lib/shared/destinations";
 import { cn } from "@/lib/shared/utils";
 import { parseTagView, TAGGED_KINDS, tagHref, thingCount, type TaggedKind } from "@/lib/tags/tagged-items";
 import { getTagColorClasses, getTagDotClass } from "@/lib/tasks/colors";
@@ -53,19 +55,18 @@ export function TagPage({ tag, tags, onEdit, menuItems }: { tag: TagRow; tags: T
   return (
     <div className="slide-in-side">
       <header className="border-b border-border px-4 pt-[env(safe-area-inset-top,0px)] sm:px-9 sm:pt-7 md:border-0">
-        <div className="flex h-13 items-center max-sm:-mr-2.5 sm:-mt-3 md:hidden">
-          <TagLink href="/tags" className="-ml-1 flex h-11 items-center gap-2 rounded-full pr-3 pl-1 font-heading text-base leading-none font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <ArrowLeft className="size-5" aria-hidden />
-            Tags
-          </TagLink>
-          <span className="flex-1" />
-          <button type="button" onClick={onEdit} aria-label="Edit this tag" className="grid size-11 place-items-center rounded-full text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring sm:hidden">
-            <Pencil className="size-[19px]" aria-hidden />
-          </button>
-          <span className="sm:hidden">
-            <MoreMenu items={menuItems} current="tags" placement="phone" />
-          </span>
-        </div>
+        <PhoneTitleRow
+          app={tagsApp}
+          back="/tags"
+          menuItems={menuItems}
+          action={
+            <button type="button" onClick={onEdit} aria-label="Edit this tag" className="grid size-11 place-items-center rounded-full text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+              <Pencil className="size-[19px]" aria-hidden />
+            </button>
+          }
+        />
+        {/* Wider, the list of tags stands beside it. */}
+        <BackLink to="/tags" className="-mt-2 mb-2 md:hidden" />
 
         <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 sm:gap-y-2">
           <h1 className="mt-1.5 flex min-w-0 items-center gap-3 font-heading text-[40px] leading-[1.05] font-bold tracking-[-0.03em] max-sm:w-full sm:mt-0 sm:gap-3.5 sm:text-[52px]">

@@ -8,6 +8,7 @@ import Link from "next/link";
 import { AppHeader } from "@/components/AppHeader";
 import { BookmarkLink, siteAndLength } from "@/components/bookmarks/BookmarkLink";
 import { BookmarkPicture } from "@/components/bookmarks/BookmarkParts";
+import { BackLink } from "@/components/shell/BackLink";
 import { EmptyState } from "@/components/shell/EmptyState";
 import { SelectedTagPills } from "@/components/tags/SelectedTagPills";
 import { TagFilterButton } from "@/components/tags/TagFilterButton";
@@ -95,6 +96,7 @@ export function SortSurface() {
     <>
       <AppHeader app={bookmarksApp} back="/bookmarks" />
       <div data-app="bookmarks" className="mx-auto flex max-w-xl flex-col px-[var(--app-gutter-x)] pt-3 pb-[calc(var(--app-bar-top)+1rem)] sm:pt-7 sm:pb-12">
+        <BackLink to="/bookmarks" className="mb-2 self-start" />
         <div className="mb-1 flex min-h-11 items-center gap-1">
           <h2 className="mr-auto text-[15px] text-muted-foreground tabular-nums">{ready ? `${left.length} ${tagName ? `in ${tagName}` : "unread"}` : ""}</h2>
           <Button variant="ghost" size="icon" disabled={done.length === 0} aria-label="Undo" title="Undo" onClick={(event) => { move(event.currentTarget.querySelector("svg"), "back"); void undo(); }}>

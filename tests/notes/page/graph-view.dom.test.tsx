@@ -7,6 +7,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 const data = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
 const canvas = vi.hoisted(() => ({ props: {} as Record<string, unknown> }));
 vi.mock("@/hooks/use-note-graph", () => ({ useNoteGraph: () => data.current }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ back: vi.fn(), push: vi.fn() }) }));
 vi.mock("@/components/AppHeader", () => ({ AppHeader: ({ children }: { children: React.ReactNode }) => <header>{children}</header> }));
 vi.mock("@/components/notes/graph/NotesGraphCanvas", () => ({ NotesGraphCanvas: (props: Record<string, unknown>) => { canvas.props = props; return <div>canvas</div>; } }));
 
@@ -61,8 +62,14 @@ describe("NotesGraphView", () => {
     type("little");
     fireEvent.click(screen.getByRole("button", { name: "Little by little" }));
     expect(canvas.props).toMatchObject({ open: "quote", selectedId: "q1", goTo: { id: "q1" } });
-    fireEvent.click(screen.getByRole("button", { name: "Back to graph" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(canvas.props.open).toBeUndefined();
+    // The phone's own Back sends Escape to whatever says it closes.
+    act(() => (canvas.props.onExpandCluster as (kind: string) => void)("quote"));
+    expect(canvas.props.open).toBe("quote");
+    fireEvent.keyDown(document.querySelector("[data-closes-on-back]")!, { key: "Escape" });
+    expect(canvas.props.open).toBeUndefined();
+    expect(document.querySelector("[data-closes-on-back]")).toBeNull();
     type("zzz");
     expect(screen.getByText("Nothing found")).toBeTruthy();
     type("");

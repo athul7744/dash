@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, ListFilter, Search, type LucideIcon } from "lucide-react";
+import { ListFilter, Search, type LucideIcon } from "lucide-react";
 
+import { BackLink } from "@/components/shell/BackLink";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/shared/utils";
@@ -34,7 +34,7 @@ type OptionProps = {
 /**
  * The row under the title: find a node, and what the graph shows. A phone keeps
  * the options in a sheet. Inside an open cluster only the search means anything,
- * so it stands beside the way back.
+ * so it stands alone.
  */
 export function GraphControls({
   searchQuery,
@@ -56,21 +56,10 @@ export function GraphControls({
   onCollapse: () => void;
 }) {
   const [isSheetOpen, setIsSheetOpen] = useState(false);
-  const back = "flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring sm:h-10";
 
   return (
     <div className="flex items-center gap-2 sm:gap-4">
-      {focused ? (
-        <button type="button" onClick={onCollapse} className={cn(back, "-ml-2")}>
-          <ArrowLeft className="size-[18px]" aria-hidden />
-          <span>Back<span className="max-sm:sr-only"> to graph</span></span>
-        </button>
-      ) : (
-        <Link href="/notes" className={cn(back, "-ml-3 max-sm:hidden")}>
-          <ArrowLeft className="size-[18px]" aria-hidden />
-          Notes
-        </Link>
-      )}
+      <BackLink to="/notes" onClick={focused ? onCollapse : undefined} />
 
       <label className="flex h-12 min-w-0 flex-1 items-center gap-3 rounded-full border border-input bg-field px-[18px] text-muted-foreground transition-colors focus-within:border-ring sm:h-10 sm:max-w-72 sm:px-4">
         <Search className="size-[18px] shrink-0 sm:size-4" aria-hidden />

@@ -68,7 +68,7 @@ The local database is the source of truth while the app runs:
 
 | `AppHeader` prop | What it is |
 | --- | --- |
-| `app`, `back` | The route's `AppConfig`, and where Back goes |
+| `app`, `back` | The route's `AppConfig`. `back` is for every screen with no place in the app bar: the phone's title row then starts with an arrow. It goes to the screen before (`useBack`), or to this address when nothing of Dash came before; a function runs instead, as in an open graph cluster. On a desktop a page below an app's front one starts with `BackLink` |
 | `mainAction` | The screen's one main button |
 | `actions` | Other buttons, desktop only |
 | `mobileMenuItems` | The same actions, first in the phone's More menu |

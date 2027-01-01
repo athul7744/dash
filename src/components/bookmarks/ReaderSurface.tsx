@@ -1,17 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
-import { ArrowLeft, Check, ExternalLink, Loader2, Quote } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { Check, ExternalLink, Loader2, Quote } from "lucide-react";
 
 import { AppHeader } from "@/components/AppHeader";
 import { ArticleBody } from "@/components/bookmarks/ArticleBody";
 import { siteAndLength } from "@/components/bookmarks/BookmarkLink";
+import { BackLink } from "@/components/shell/BackLink";
 import { EmptyState } from "@/components/shell/EmptyState";
 import { ArticleBones, TextBones } from "@/components/skeletons/BookmarkBones";
 import { SelectedTagPills } from "@/components/tags/SelectedTagPills";
 import { useToast } from "@/components/toast/ToastProvider";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { useBack } from "@/hooks/use-back";
 import { useArticle } from "@/hooks/use-article";
 import { toBookmark } from "@/hooks/use-bookmarks";
 import { useCachedQuery } from "@/hooks/use-cached-query";
@@ -26,29 +28,16 @@ const bookmarksApp = getApp("bookmarks");
 /** A tap on "Save as quote" can clear the selection just before the button hears of it. */
 const SELECTION_GRACE_MS = 250;
 
-/** Back to where it was opened from: the list, sorting, or a search. */
-function useBack() {
-  const router = useRouter();
-  return () => (window.history.length > 1 ? router.back() : router.push("/bookmarks"));
-}
-
 export function ReaderSurface() {
   // From the path, not the route's params: one prerendered page serves every id.
   const id = decodeURIComponent(usePathname().split("/")[2] ?? "");
-  const back = useBack();
+  const back = useBack("/bookmarks");
   const { data, isLoading } = useCachedQuery<SystemPageBlockRow>("SELECT id, content, sort_rank FROM blocks WHERE id = ? AND type = 'bookmark' AND deleted_at IS NULL", [id]);
   return (
     <>
-      <AppHeader app={bookmarksApp} back={back} />
+      <AppHeader app={bookmarksApp} back="/bookmarks" />
       <div className="mx-auto max-w-2xl px-[var(--app-gutter-x)] pt-5 pb-[calc(var(--mobile-bottom-fab-clearance)+1rem)] sm:pt-8 sm:pb-20">
-        <button
-          type="button"
-          onClick={back}
-          className="mb-5 inline-flex items-center gap-1.5 rounded text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:hidden"
-        >
-          <ArrowLeft className="size-4" aria-hidden />
-          Back
-        </button>
+        <BackLink to="/bookmarks" className="mb-4" />
         {data[0] ? <Reader key={id} bookmark={toBookmark(data[0])} onDone={back} /> : isLoading ? <ArticleBones /> : <EmptyState>This bookmark is not here any more.</EmptyState>}
       </div>
     </>

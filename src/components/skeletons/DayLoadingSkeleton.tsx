@@ -16,7 +16,7 @@ import { dayApp } from "@/lib/shared/destinations";
 export function DayLoadingSkeleton() {
   return (
     <div className="flex h-full w-full min-w-0 flex-col overflow-hidden bg-background">
-      <AppHeader app={dayApp} />
+      <AppHeader app={dayApp} back="/" />
       <div className="mx-auto w-full min-w-0 max-w-3xl space-y-[26px] overflow-x-hidden px-[var(--app-gutter-x)] pt-[18px] pb-40 sm:pt-7">
         <div className="flex items-center justify-between gap-3">
           <div className="space-y-2.5">

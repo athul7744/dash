@@ -18,7 +18,7 @@ export function EventDetailLoadingSkeleton() {
       <AppHeader app={eventsApp} back="/events" />
       <div className="flex-1 overflow-y-auto overflow-x-hidden">
         <div className="mx-auto max-w-2xl px-[var(--app-gutter-x)] pt-[18px] sm:pt-7 lg:max-w-7xl">
-          <Skeleton className="mb-5 h-5 w-24 max-sm:hidden" />
+          <Skeleton className="mt-2 mb-6 h-5 w-16 max-sm:hidden" />
           <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] lg:items-start lg:gap-10">
             {/* left: overview */}
             <div className="min-w-0">

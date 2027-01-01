@@ -253,8 +253,18 @@ You also need a Supabase and a PowerSync project. [SETUP.md](SETUP.md) has the s
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/upcoming-desktop.webp" width="76%" alt="Scheduled events under Upcoming, the next one first, on a desktop">
+  <img src="docs/screenshots/upcoming-phone.webp" width="22%" alt="Scheduled events under Upcoming, the next one first, on a phone">
+</p>
+
+<p align="center">
   <img src="docs/screenshots/event-desktop.webp" width="76%" alt="A monthly night shoot, with its usual gap, a year of dates and its log, on a desktop">
   <img src="docs/screenshots/event-phone.webp" width="22%" alt="A monthly night shoot, with its usual gap, a year of dates and its log, on a phone">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/event-distance-desktop.webp" width="76%" alt="A weekly run, with the distance of each one, the total and the average, on a desktop">
+  <img src="docs/screenshots/event-distance-phone.webp" width="22%" alt="A weekly run, with the distance of each one, the total and the average, on a phone">
 </p>
 
 <p align="center">

@@ -12,6 +12,7 @@ import { useToast } from "@/components/toast/ToastProvider";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useOccurrences } from "@/hooks/use-events";
 import { deleteOccurrence, logOccurrence, type Occurrence } from "@/lib/events/events";
+import { formatAmount } from "@/lib/events/recall";
 import { formatRelativeTime } from "@/lib/shared/utils";
 import { localDateKey } from "@/lib/tracker/day-keys";
 
@@ -28,7 +29,7 @@ const ROW_BTN =
  * row editable via the Compose dialog (date / time / place / note) or deletable.
  * This is the recall surface the card never had — every occurrence is addressable.
  */
-export function OccurrenceLog({ subjectId, placeSuggestions = [] }: { subjectId: string; placeSuggestions?: string[] }) {
+export function OccurrenceLog({ subjectId, placeSuggestions = [], unit = "" }: { subjectId: string; placeSuggestions?: string[]; unit?: string }) {
   const { occurrences, isLoading } = useOccurrences({ thingId: subjectId, limit: 400 });
   const { toast } = useToast();
   const [editing, setEditing] = useState<string | null>(null);
@@ -53,7 +54,7 @@ export function OccurrenceLog({ subjectId, placeSuggestions = [] }: { subjectId:
     toast({
       message: "Entry deleted",
       actionLabel: "Undo",
-      onAction: () => void logOccurrence(o.subjectId, { id: o.id, at: o.at || null, action: o.action, place: o.place, note: o.note, source: o.source, subjectKind: o.subjectKind }),
+      onAction: () => void logOccurrence(o.subjectId, { id: o.id, at: o.at || null, action: o.action, place: o.place, note: o.note, amount: o.amount, source: o.source, subjectKind: o.subjectKind }),
     });
   };
 
@@ -68,7 +69,7 @@ export function OccurrenceLog({ subjectId, placeSuggestions = [] }: { subjectId:
           <FoldingRows>
             {rows.map((o) => (
               <FoldingRow key={o.id} className="">
-                <OccurrenceRow occurrence={o} onEdit={() => setEditing(o.id)} onDelete={() => remove(o)} />
+                <OccurrenceRow occurrence={o} unit={unit} onEdit={() => setEditing(o.id)} onDelete={() => remove(o)} />
               </FoldingRow>
             ))}
           </FoldingRows>
@@ -78,6 +79,7 @@ export function OccurrenceLog({ subjectId, placeSuggestions = [] }: { subjectId:
       <EventEditDialog
         occurrence={editingOcc}
         placeSuggestions={placeSuggestions}
+        unit={unit}
         open={editingOcc !== null}
         onOpenChange={(open) => {
           if (!open) setEditing(null);
@@ -87,7 +89,7 @@ export function OccurrenceLog({ subjectId, placeSuggestions = [] }: { subjectId:
   );
 }
 
-function OccurrenceRow({ occurrence: o, onEdit, onDelete }: { occurrence: Occurrence; onEdit: () => void; onDelete: () => void }) {
+function OccurrenceRow({ occurrence: o, unit, onEdit, onDelete }: { occurrence: Occurrence; unit: string; onEdit: () => void; onDelete: () => void }) {
   const at = o.at ? new Date(o.at) : null;
   const source = o.source === "manual" ? null : SOURCE_LABEL[o.source];
   return (
@@ -127,6 +129,8 @@ function OccurrenceRow({ occurrence: o, onEdit, onDelete }: { occurrence: Occurr
           ) : null}
         </p>
       </div>
+
+      {unit && o.amount !== null ? <span className="flex h-11 shrink-0 items-center text-[15px] font-semibold tabular-nums">{formatAmount(o.amount, unit)}</span> : null}
 
       {/* A phone has no hover to reveal these with, so it gets one menu instead. */}
       <div className="flex h-11 shrink-0 items-center opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 max-sm:hidden pointer-coarse:opacity-100">

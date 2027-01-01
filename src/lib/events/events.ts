@@ -62,6 +62,8 @@ export interface EventItem {
   lastLoggedKey: string | null;
   /** Rounds up to this day (yyyy-MM-dd) were passed over with "Skip this time". */
   skippedThrough: string | null;
+  /** What an entry's amount is in, such as ₹ or km; empty = entries have no amount. */
+  unit: string;
   createdAt: string;
   sortRank: string;
 }
@@ -87,6 +89,8 @@ export interface Occurrence {
   action: string;
   place: string;
   note: string;
+  /** How much, in the event's `unit`. */
+  amount: number | null;
   source: OccurrenceSource;
   /** Kind of the subject entity — denormalized so rows render without a resolve. */
   subjectKind: RefKind;
@@ -141,6 +145,7 @@ export function parseEventContent(raw: string | null | undefined): EventContent 
     lastTaskId: null,
     lastLoggedKey: null,
     skippedThrough: null,
+    unit: "",
     createdAt: "",
   };
   try {
@@ -161,6 +166,7 @@ export function parseEventContent(raw: string | null | undefined): EventContent 
       lastTaskId: typeof parsed.lastTaskId === "string" ? parsed.lastTaskId : null,
       lastLoggedKey: typeof parsed.lastLoggedKey === "string" ? parsed.lastLoggedKey : null,
       skippedThrough: typeof parsed.skippedThrough === "string" ? parsed.skippedThrough : null,
+      unit: typeof parsed.unit === "string" ? parsed.unit : "",
       createdAt: typeof parsed.createdAt === "string" ? parsed.createdAt : "",
     };
   } catch {
@@ -170,7 +176,7 @@ export function parseEventContent(raw: string | null | undefined): EventContent 
 
 /** Parse a `blocks.content` string into occurrence content, tolerating malformed rows. */
 export function parseOccurrenceContent(raw: string | null | undefined): OccurrenceContent {
-  const fallback: OccurrenceContent = { at: "", action: "", place: "", note: "", source: "manual", subjectKind: "event", subjectId: "" };
+  const fallback: OccurrenceContent = { at: "", action: "", place: "", note: "", amount: null, source: "manual", subjectKind: "event", subjectId: "" };
   try {
     const parsed = JSON.parse(raw ?? "{}") as Partial<OccurrenceContent>;
     return {
@@ -178,6 +184,7 @@ export function parseOccurrenceContent(raw: string | null | undefined): Occurren
       action: typeof parsed.action === "string" ? parsed.action : "",
       place: typeof parsed.place === "string" ? parsed.place : "",
       note: typeof parsed.note === "string" ? parsed.note : "",
+      amount: typeof parsed.amount === "number" ? parsed.amount : null,
       source: SOURCES.includes(parsed.source as OccurrenceSource) ? (parsed.source as OccurrenceSource) : "manual",
       subjectKind: typeof parsed.subjectKind === "string" && REF_KIND_SET.has(parsed.subjectKind) ? (parsed.subjectKind as RefKind) : "event",
       subjectId: typeof parsed.subjectId === "string" ? parsed.subjectId : "",
@@ -198,6 +205,7 @@ export interface CreateEventInput {
   schedule?: EventSchedule | null;
   daysBefore?: number;
   defaultPlace?: string;
+  unit?: string;
 }
 
 /**
@@ -227,6 +235,7 @@ export async function createEvent(input: CreateEventInput = {}): Promise<string>
     lastTaskId: null,
     lastLoggedKey: null,
     skippedThrough: null,
+    unit: input.unit?.trim() ?? "",
     createdAt: now,
   };
   await db.execute(
@@ -241,7 +250,7 @@ export async function createEvent(input: CreateEventInput = {}): Promise<string>
 /** Overwrite a thing's editable fields (materialization bookkeeping untouched). */
 export async function updateEvent(
   id: string,
-  patch: Partial<Pick<EventContent, "title" | "link" | "taskTitle" | "taskLink" | "priority" | "schedule" | "daysBefore" | "defaultPlace" | "subjectKind" | "subjectId">> & { tags?: string[] },
+  patch: Partial<Pick<EventContent, "title" | "link" | "taskTitle" | "taskLink" | "priority" | "schedule" | "daysBefore" | "defaultPlace" | "unit" | "subjectKind" | "subjectId">> & { tags?: string[] },
 ): Promise<void> {
   // Tags live in entity_tags.
   if (patch.tags !== undefined) await setEntityTags(id, "event", patch.tags);
@@ -319,6 +328,7 @@ export interface LogOccurrenceInput {
   action?: string;
   place?: string;
   note?: string;
+  amount?: number | null;
   source?: OccurrenceSource;
   /** Kind of the subject entity (defaults to "event" — a standalone tracked thing). */
   subjectKind?: RefKind;
@@ -342,6 +352,7 @@ export async function logOccurrence(thingId: string, input: LogOccurrenceInput =
     action: input.action?.trim() ?? "",
     place: input.place?.trim() ?? "",
     note: input.note?.trim() ?? "",
+    amount: input.amount ?? null,
     source: input.source ?? "manual",
     subjectKind: input.subjectKind ?? "event",
     subjectId: thingId,

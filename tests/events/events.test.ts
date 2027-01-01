@@ -36,11 +36,12 @@ describe("parseOccurrenceContent", () => {
       action: "Repaired",
       place: "Home",
       note: "",
+      amount: null,
       source: "task",
       subjectKind: "note",
       subjectId: "",
     });
-    expect(parseOccurrenceContent("{}")).toEqual({ at: "", action: "", place: "", note: "", source: "manual", subjectKind: "event", subjectId: "" });
+    expect(parseOccurrenceContent("{}")).toEqual({ at: "", action: "", place: "", note: "", amount: null, source: "manual", subjectKind: "event", subjectId: "" });
   });
 
   it("defaults an unknown subjectKind to event", () => {

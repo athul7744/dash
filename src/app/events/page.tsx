@@ -25,7 +25,7 @@ import { searchOccurrences } from "@/lib/search/occurrences";
 import { markLike, toHighlightSegments } from "@/lib/search/match-query";
 import { dispatchOpenEntity } from "@/components/links/EntityRefNode";
 import { eventStanding } from "@/lib/events/events";
-import { RECALL_MONTHS } from "@/lib/events/recall";
+import { formatAmount, RECALL_MONTHS } from "@/lib/events/recall";
 import { getApp } from "@/lib/shared/apps";
 import type { RefKind } from "@/lib/links/tokens";
 import { formatRelativeTime, cn } from "@/lib/shared/utils";
@@ -195,6 +195,12 @@ export default function EventsPage() {
   const subjectLabels = useSubjectLabels(tab === "timeline" ? timelineSubjects : visibleSubjectRefs);
 
   // Browse / fallback rows from the loaded recency window (in-JS substring match).
+  /** What each loaded entry came to, in its event's unit. */
+  const amounts = useMemo(() => {
+    const units = new Map(events.filter((e) => e.unit).map((e) => [e.subjectId ?? e.id, e.unit]));
+    return new Map(occurrences.flatMap((o) => (o.amount !== null && units.has(o.thingId) ? [[o.id, formatAmount(o.amount, units.get(o.thingId)!)] as const] : [])));
+  }, [events, occurrences]);
+
   const fallbackRows = useMemo<TimelineRow[]>(() => {
     const q = timelineQuery.trim().toLowerCase();
     return occurrences
@@ -418,6 +424,7 @@ export default function EventsPage() {
                                 <app.icon className="size-3.5 shrink-0" aria-hidden />
                                 <HL text={o.title} className="min-w-0 truncate" />
                               </button>
+                              {amounts.has(o.id) ? <span className="font-semibold tabular-nums">{amounts.get(o.id)}</span> : null}
                               {o.at ? <span className="text-[13px] text-muted-foreground">{formatRelativeTime(new Date(o.at))}</span> : null}
                               {o.place ? (
                                 <span className="inline-flex items-center gap-0.5 text-[13px] text-muted-foreground">

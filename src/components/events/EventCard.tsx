@@ -99,6 +99,7 @@ export function EventCard({
               subjectKind={event.subjectKind ?? "event"}
               defaultPlace={event.defaultPlace}
               placeSuggestions={placeSuggestions}
+              unit={event.unit}
               inCard
             />
           </span>

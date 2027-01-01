@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import { format, isToday, isYesterday, subDays } from "date-fns";
-import { Check, ChevronDown, Clock, MapPin, Plus, StickyNote, Timer } from "lucide-react";
+import { Check, ChevronDown, Clock, MapPin, Plus, Ruler, StickyNote, Timer } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -13,6 +13,7 @@ import { ActionInput } from "@/components/events/ActionInput";
 import { FormHead } from "@/components/shell/FormHead";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { logOccurrence, updateOccurrence, type Occurrence } from "@/lib/events/events";
+import { parseAmount } from "@/lib/events/recall";
 import type { RefKind } from "@/lib/links/tokens";
 import { logged } from "@/lib/shared/flourish";
 import { cn } from "@/lib/shared/utils";
@@ -35,6 +36,8 @@ interface LogProps {
   subjectKind?: RefKind;
   defaultPlace?: string;
   placeSuggestions?: string[];
+  /** The event's unit, such as ₹ or km. With one, the form asks how much. */
+  unit?: string;
   /**
    * Trigger shape:
    *  - "icon" (default) — a round icon button, matching a card's other actions.
@@ -66,7 +69,7 @@ const TRIGGER_CLASS: Record<NonNullable<LogProps["variant"]>, string> = {
  * and keeps place/note optional. On a card on desktop it opens as a Popover
  * anchored to the trigger; everywhere else (mobile, or on a page) as a Dialog.
  */
-export function EventLogNow({ subjectId, subjectKind = "event", defaultPlace = "", placeSuggestions = [], variant = "icon", label, inCard = false }: LogProps) {
+export function EventLogNow({ subjectId, subjectKind = "event", defaultPlace = "", placeSuggestions = [], unit = "", variant = "icon", label, inCard = false }: LogProps) {
   const [open, setOpen] = useState(false);
   const [seq, setSeq] = useState(0);
   const isDesktop = useMediaQuery("(min-width: 640px)");
@@ -111,8 +114,9 @@ export function EventLogNow({ subjectId, subjectKind = "event", defaultPlace = "
             submitLabel="Log"
             initial={{ place: defaultPlace }}
             placeSuggestions={placeSuggestions}
-            onSubmit={({ action, at, place, note }) => {
-              void logOccurrence(subjectId, { at, action, place, note, source: "manual", subjectKind });
+            unit={unit}
+            onSubmit={({ action, at, place, note, amount }) => {
+              void logOccurrence(subjectId, { at, action, place, note, amount, source: "manual", subjectKind });
               celebrate();
             }}
             onDone={() => setOpen(false)}
@@ -130,6 +134,7 @@ export function EventLogNow({ subjectId, subjectKind = "event", defaultPlace = "
         subjectKind={subjectKind}
         defaultPlace={defaultPlace}
         placeSuggestions={placeSuggestions}
+        unit={unit}
         open={open}
         onOpenChange={setOpen}
         onLogged={celebrate}
@@ -147,6 +152,7 @@ export function EventComposeDialog({
   subjectKind = "event",
   defaultPlace = "",
   placeSuggestions = [],
+  unit = "",
   open,
   onOpenChange,
   onLogged,
@@ -160,8 +166,9 @@ export function EventComposeDialog({
             submitLabel="Log"
             initial={{ place: defaultPlace }}
             placeSuggestions={placeSuggestions}
-            onSubmit={({ action, at, place, note }) => {
-              void logOccurrence(subjectId, { at, action, place, note, source: "manual", subjectKind });
+            unit={unit}
+            onSubmit={({ action, at, place, note, amount }) => {
+              void logOccurrence(subjectId, { at, action, place, note, amount, source: "manual", subjectKind });
               onLogged?.();
             }}
             onDone={() => onOpenChange(false)}
@@ -176,11 +183,13 @@ export function EventComposeDialog({
 export function EventEditDialog({
   occurrence,
   placeSuggestions = [],
+  unit = "",
   open,
   onOpenChange,
 }: {
   occurrence: Occurrence | null;
   placeSuggestions?: string[];
+  unit?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -197,14 +206,17 @@ export function EventEditDialog({
               at: occurrence.at ? new Date(occurrence.at) : null,
               place: occurrence.place,
               note: occurrence.note,
+              amount: occurrence.amount,
             }}
             placeSuggestions={placeSuggestions}
-            onSubmit={({ action, at, place, note }) =>
+            unit={unit}
+            onSubmit={({ action, at, place, note, amount }) =>
               void updateOccurrence(occurrence.id, {
                 at: at?.toISOString(),
                 action: action.trim(),
                 place: place.trim(),
                 note: note.trim(),
+                amount,
               })
             }
             onDone={() => onOpenChange(false)}
@@ -225,17 +237,19 @@ function ComposeForm({
   title,
   initial,
   placeSuggestions,
+  unit,
   submitLabel,
   submitIcon: SubmitIcon = Plus,
   onSubmit,
   onDone,
 }: {
   title: React.ReactNode;
-  initial?: { action?: string; at?: Date | null; place?: string; note?: string };
+  initial?: { action?: string; at?: Date | null; place?: string; note?: string; amount?: number | null };
   placeSuggestions: string[];
+  unit: string;
   submitLabel: string;
   submitIcon?: React.ElementType;
-  onSubmit: (v: { action: string; at: Date | null; place: string; note: string }) => void;
+  onSubmit: (v: { action: string; at: Date | null; place: string; note: string; amount: number | null }) => void;
   onDone: () => void;
 }) {
   const seed = initial?.at ?? new Date();
@@ -245,6 +259,7 @@ function ComposeForm({
   const [minutes, setMinutes] = useState(seed.getMinutes());
   const [place, setPlace] = useState(initial?.place ?? "");
   const [note, setNote] = useState(initial?.note ?? "");
+  const [amount, setAmount] = useState(initial?.amount != null ? String(initial.amount) : "");
   const [whenOpen, setWhenOpen] = useState(false);
   const [rel, setRel] = useState<Rel>(initial?.at ? null : initial?.at === null ? "none" : "now");
   const placeListId = useId();
@@ -322,7 +337,7 @@ function ComposeForm({
   };
 
   const submit = () => {
-    onSubmit({ action, at: rel === "none" ? null : combined, place, note });
+    onSubmit({ action, at: rel === "none" ? null : combined, place, note, amount: parseAmount(amount) });
     onDone();
   };
 
@@ -421,6 +436,22 @@ function ComposeForm({
               </button>
             ))}
           </div>
+        </div>
+      ) : null}
+
+      {unit ? (
+        <div className={FORM_ROW}>
+          <Ruler className={FORM_ICON} />
+          <input
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            inputMode="decimal"
+            placeholder="How much? (optional)"
+            aria-label={`Amount in ${unit}`}
+            aria-invalid={amount.trim() !== "" && parseAmount(amount) === null}
+            className={cn(FORM_INPUT, "aria-invalid:text-destructive")}
+          />
+          <span className="text-muted-foreground">{unit}</span>
         </div>
       ) : null}
 

@@ -31,6 +31,19 @@ export function dueStatus(overdue: boolean, next: Date | null, now: Date): DueSt
   return { tone: "later", label: days <= 60 ? `In ${days} days` : `Due ${format(next, days < 300 ? "MMM d" : "MMM yyyy")}` };
 }
 
+/** An entry's amount in the event's unit: ₹1,200 or 5.5 km. */
+export function formatAmount(amount: number, unit: string): string {
+  const number = amount.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  if (/^\p{Sc}$/u.test(unit)) return `${unit}${number}`;
+  return unit ? `${number} ${unit}` : number;
+}
+
+/** What was typed as an amount, or null when it isn't one. */
+export function parseAmount(text: string): number | null {
+  const plain = text.replace(/[,\s]/g, "");
+  return /^\d*\.?\d+$|^\d+\.$/.test(plain) ? Number(plain) : null;
+}
+
 /** How many days an entry was made on, counted in an aggregate over a subject's entries. */
 export const OCCURRENCE_DAYS_SQL = "COUNT(DISTINCT date(json_extract(content, '$.at'), 'localtime'))";
 

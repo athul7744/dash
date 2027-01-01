@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarClock, Link2, MapPin } from "lucide-react";
+import { CalendarClock, Link2, MapPin, Ruler } from "lucide-react";
 import { v4 as uuidv4 } from "uuid";
 
 import { ScheduleFields } from "@/components/events/ScheduleFields";
@@ -41,6 +41,7 @@ function EventForm({ placeSuggestions, onClose }: { placeSuggestions: string[]; 
   const [schedule, setSchedule] = useState<EventSchedule | null>(null);
   const [defaultPlace, setDefaultPlace] = useState("");
   const [link, setLink] = useState("");
+  const [unit, setUnit] = useState("");
   const [tags, setTags] = useState<string[]>([]);
 
   const create = () => {
@@ -49,7 +50,7 @@ function EventForm({ placeSuggestions, onClose }: { placeSuggestions: string[]; 
     const id = uuidv4();
     onClose();
     router.push(`/events/${id}`);
-    void createEvent({ id, title, schedule, defaultPlace, link: normalizeUrl(link), tags });
+    void createEvent({ id, title, schedule, defaultPlace, unit, link: normalizeUrl(link), tags });
   };
 
   return (
@@ -87,6 +88,10 @@ function EventForm({ placeSuggestions, onClose }: { placeSuggestions: string[]; 
           <div className={FORM_ROW}>
             <Link2 className={FORM_ICON} aria-hidden />
             <input value={link} onChange={(e) => setLink(e.target.value)} inputMode="url" aria-label="Link" placeholder="Link (optional)" className={FORM_INPUT} />
+          </div>
+          <div className={FORM_ROW}>
+            <Ruler className={FORM_ICON} aria-hidden />
+            <input value={unit} onChange={(e) => setUnit(e.target.value)} maxLength={12} aria-label="Measured in" placeholder="Measured in, such as ₹ or km (optional)" className={FORM_INPUT} />
           </div>
           <FormTagsRow tagIds={tags} onChange={setTags} />
         </div>

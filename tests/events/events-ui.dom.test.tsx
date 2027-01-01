@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   occurrences: [] as unknown[],
   aggregates: new Map<string, unknown>(),
   openTasks: new Map<string, Date>(),
+  amounts: { entries: 0, year: 0, total: 0 },
   skip: vi.fn(),
   undoSkip: vi.fn(async () => {}),
   path: "/events/e1",
@@ -64,6 +65,7 @@ vi.mock("@/hooks/use-events", () => ({
   useThingAggregates: () => h.aggregates,
   useThingMonths: () => new Map(),
   useOpenEventTasks: () => h.openTasks,
+  useAmounts: () => h.amounts,
   useSubjectLabels: () => new Map([["b1", "A page about knots"]]),
   useAllOccurrenceSubjects: () => [],
   usePlaceSuggestions: () => [],
@@ -86,10 +88,10 @@ const ago = (days: number) => new Date(Date.now() - days * DAY).toISOString();
 const anEvent = (patch: Partial<EventItem> = {}): EventItem => ({
   id: "e1", title: "Plank", link: "", taskTitle: "", taskLink: "", priority: "medium", schedule: null, daysBefore: 3,
   defaultPlace: "", subjectKind: null, subjectId: null, active: true, lastMaterializedKey: null, lastTaskId: null,
-  lastLoggedKey: null, skippedThrough: null, createdAt: "", sortRank: "a", ...patch,
+  lastLoggedKey: null, skippedThrough: null, unit: "", createdAt: "", sortRank: "a", ...patch,
 });
 const anEntry = (patch: Partial<Occurrence> = {}): Occurrence => ({
-  id: "o1", thingId: "e1", subjectId: "e1", at: ago(0), action: "Did", place: "", note: "Two minutes", source: "manual", subjectKind: "event", ...patch,
+  id: "o1", thingId: "e1", subjectId: "e1", at: ago(0), action: "Did", place: "", note: "Two minutes", amount: null, source: "manual", subjectKind: "event", ...patch,
 });
 const show = (ui: React.ReactElement) => render(<ToastProvider>{ui}</ToastProvider>);
 
@@ -100,6 +102,7 @@ beforeEach(() => {
   h.occurrences = [];
   h.aggregates = new Map();
   h.openTasks = new Map();
+  h.amounts = { entries: 0, year: 0, total: 0 };
   h.skip.mockResolvedValue(h.undoSkip);
   h.path = "/events/e1";
 });
@@ -235,6 +238,17 @@ describe("an event card", () => {
     expect(h.undoSkip).toHaveBeenCalledOnce();
   });
 
+  it("asks how much once the event has a unit, and only takes a number", async () => {
+    show(<EventCard event={anEvent({ unit: "₹" })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Log Plank" }));
+    const field = await screen.findByRole("textbox", { name: "Amount in ₹" });
+    fireEvent.change(field, { target: { value: "lots" } });
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    fireEvent.change(field, { target: { value: "1,200.50" } });
+    fireEvent.click(screen.getByRole("button", { name: "Log" }));
+    expect(h.logOccurrence).toHaveBeenCalledWith("e1", expect.objectContaining({ amount: 1200.5 }));
+  });
+
   it("pauses from its menu only when it has a schedule", async () => {
     const { unmount } = show(<EventCard event={anEvent()} />);
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
@@ -296,13 +310,14 @@ describe("the log", () => {
   });
 
   it("gives a deleted entry back whole", async () => {
-    h.occurrences = [anEntry({ place: "Home", source: "task" })];
-    show(<OccurrenceLog subjectId="e1" />);
+    h.occurrences = [anEntry({ place: "Home", amount: 1200, source: "task" })];
+    show(<OccurrenceLog subjectId="e1" unit="₹" />);
+    expect(screen.getByText(/^₹1,200$/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(h.deleteOccurrence).toHaveBeenCalledWith("o1");
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
     const { at } = h.occurrences[0] as Occurrence;
-    expect(h.logOccurrence).toHaveBeenCalledWith("e1", { id: "o1", at, action: "Did", place: "Home", note: "Two minutes", source: "task", subjectKind: "event" });
+    expect(h.logOccurrence).toHaveBeenCalledWith("e1", { id: "o1", at, action: "Did", place: "Home", note: "Two minutes", amount: 1200, source: "task", subjectKind: "event" });
   });
 });
 
@@ -364,7 +379,7 @@ describe("editing an entry with no date", () => {
     open();
     expect(screen.getByText("No date")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(h.updateOccurrence).toHaveBeenCalledWith("o1", { at: undefined, action: "Ran", place: "", note: "" });
+    expect(h.updateOccurrence).toHaveBeenCalledWith("o1", { at: undefined, action: "Ran", place: "", note: "", amount: null });
   });
 
   it("takes the one that is picked", () => {

@@ -1,4 +1,4 @@
-import { countByMonth, describeGap, dueStatus, recallSince } from "@/lib/events/recall";
+import { countByMonth, describeGap, dueStatus, formatAmount, parseAmount, recallSince } from "@/lib/events/recall";
 
 const now = new Date(2026, 11, 27, 15, 0);
 const day = (offset: number) => new Date(2026, 11, 27 + offset);
@@ -33,6 +33,19 @@ describe("dueStatus", () => {
     [400, "later", "Due Jan 2028"],
   ])("%s days out", (offset, tone, label) => {
     expect(dueStatus(false, day(offset), now)).toEqual({ tone, label });
+  });
+});
+
+describe("amounts", () => {
+  it("writes money before the number and other units after it", () => {
+    expect(formatAmount(12.345, "$")).toBe("$12.35");
+    expect(formatAmount(5.5, "km")).toBe("5.5 km");
+    expect(formatAmount(3, "")).toBe("3");
+  });
+
+  it("reads what people type, and nothing that isn't a number", () => {
+    expect(["1,200.50", " 5 ", ".5", "7."].map(parseAmount)).toEqual([1200.5, 5, 0.5, 7]);
+    expect(["", "lots", "5km", "1.2.3", "-4", "."].map(parseAmount)).toEqual([null, null, null, null, null, null]);
   });
 });
 

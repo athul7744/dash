@@ -173,6 +173,19 @@ export function useOpenEventTasks(events: readonly EventItem[]): Map<string, Dat
   }, [data, events]);
 }
 
+/** What a subject's entries add up to: in the last twelve months, in all, and for each entry that has an amount. */
+export function useAmounts(subjectId: string): { entries: number; year: number; total: number } {
+  const now = new Date();
+  const since = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate()).toISOString();
+  const amount = "json_extract(content, '$.amount')";
+  const { data } = useCachedQuery<{ entries: number; year: number | null; total: number | null }>(
+    `SELECT COUNT(${amount}) AS entries, SUM(${amount}) AS total, SUM(CASE WHEN json_extract(content, '$.at') >= ? THEN ${amount} END) AS year
+     FROM blocks WHERE type = ? AND deleted_at IS NULL AND ${OCCURRENCE_SUBJECT_SQL} = ?`,
+    [since, OCCURRENCE_BLOCK_TYPE, subjectId],
+  );
+  return { entries: data[0]?.entries ?? 0, year: data[0]?.year ?? 0, total: data[0]?.total ?? 0 };
+}
+
 /**
  * Per-thing counts for each of the last twelve months, oldest first — the bars on
  * a card. Only a year of dates leaves SQLite; the months are cut in JS, which

@@ -17,6 +17,7 @@ import { DuePill } from "@/components/events/EventFacts";
 import { EventHeatmap } from "@/components/events/EventHeatmap";
 import { EventLogNow } from "@/components/events/EventLogNow";
 import { EventScheduleDialog } from "@/components/events/EventScheduleDialog";
+import { EventUnitField } from "@/components/events/EventUnitField";
 import { EventSubjectField } from "@/components/events/EventSubjectField";
 import { OccurrenceLog } from "@/components/events/OccurrenceLog";
 import { LinkedFrom } from "@/components/links/LinkedFrom";
@@ -32,10 +33,10 @@ import { useOptimisticTagIds } from "@/hooks/use-entity-tags";
 import { useSettled } from "@/hooks/use-settled";
 import { useAllTags } from "@/hooks/use-tags";
 import { canSkip, useSkipEvent } from "@/hooks/use-skip-event";
-import { useEvent, useEventMaterializer, useOccurrences, useOpenEventTasks, useSubjectLabels, useThingAggregates } from "@/hooks/use-events";
+import { useAmounts, useEvent, useEventMaterializer, useOccurrences, useOpenEventTasks, useSubjectLabels, useThingAggregates } from "@/hooks/use-events";
 import { generateTaskForEvent } from "@/lib/events/materialize";
 import { eventStanding, updateEvent, type EventItem } from "@/lib/events/events";
-import { describeGap } from "@/lib/events/recall";
+import { describeGap, formatAmount } from "@/lib/events/recall";
 import { describeSchedule, formatSchedule } from "@/lib/events/schedule";
 import { reconcileEntityRefs } from "@/lib/links/links";
 import { useTrashAction } from "@/hooks/use-trash-action";
@@ -118,7 +119,7 @@ function EventDetail({ event, tagIds }: { event: EventItem; tagIds: string[] }) 
     else toast({ message: "Name the event first, then make a task.", kind: "failed" });
   };
 
-  const logProps = { subjectId, subjectKind, defaultPlace: event.defaultPlace, placeSuggestions };
+  const logProps = { subjectId, subjectKind, defaultPlace: event.defaultPlace, placeSuggestions, unit: event.unit };
 
   return (
     <>
@@ -208,6 +209,7 @@ function EventDetail({ event, tagIds }: { event: EventItem; tagIds: string[] }) 
                 <Stat label="Last logged" value={lastAtDate ? dayName(lastAtDate, now) : "Never"} warn={due?.tone === "late"} />
               )}
             </div>
+            {event.unit ? <Amounts subjectId={subjectId} unit={event.unit} /> : null}
 
             <EventHeatmap dates={occurrences.map((o) => o.at)} className="mt-2.5" />
 
@@ -228,14 +230,15 @@ function EventDetail({ event, tagIds }: { event: EventItem; tagIds: string[] }) 
               </button>
             </div>
 
-            <div className="mt-2.5">
+            <div className="mt-2.5 grid gap-2.5">
+              <EventUnitField event={event} />
               <EventSubjectField event={event} />
             </div>
           </div>
 
           {/* ── RIGHT: the log ── */}
           <LogColumn count={stats.count}>
-            <OccurrenceLog subjectId={subjectId} placeSuggestions={placeSuggestions} />
+            <OccurrenceLog subjectId={subjectId} placeSuggestions={placeSuggestions} unit={event.unit} />
             <LinkedFrom targetId={event.id} className="mt-4 min-h-11 text-sm sm:min-h-8" />
           </LogColumn>
         </div>
@@ -359,6 +362,22 @@ function LogColumn({ count, children }: { count: number; children: ReactNode }) 
         Log
       </SectionLabel>
       {children}
+    </div>
+  );
+}
+
+/** What the entries add up to. Nothing until one has an amount. */
+function Amounts({ subjectId, unit }: { subjectId: string; unit: string }) {
+  const { entries, year, total } = useAmounts(subjectId);
+  if (entries === 0) return null;
+  return (
+    <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+      <Stat label="Last 12 months" value={formatAmount(year, unit)} />
+      <Stat label="Average" value={formatAmount(total / entries, unit)} sub={`of ${entries}`} />
+      <div className="col-span-2 flex items-baseline justify-between rounded-[18px] border border-border bg-card px-4 py-3 text-[13px] text-muted-foreground">
+        In all
+        <span className="font-heading text-[19px] leading-none font-bold text-foreground">{formatAmount(total, unit)}</span>
+      </div>
     </div>
   );
 }

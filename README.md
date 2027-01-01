@@ -105,6 +105,7 @@ Add a schedule, and Dash makes a task before each one is due and logs the event 
 
 - **Upcoming** lists what is scheduled, soonest first, with anything late at the top
 - Skip a round when you don't need it, with nothing logged
+- Keep a cost or a distance with each entry, and see the total and the average
 
 ### Capture
 

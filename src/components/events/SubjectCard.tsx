@@ -6,8 +6,8 @@ import { DuePill, YearBars } from "@/components/events/EventFacts";
 import { EventLogNow } from "@/components/events/EventLogNow";
 import { EntityTile } from "@/components/shell/EntityTile";
 import { type ThingAggregate } from "@/hooks/use-events";
-import { statsFromAggregate } from "@/lib/events/events";
-import { describeGap, dueStatus } from "@/lib/events/recall";
+import { eventStanding } from "@/lib/events/events";
+import { describeGap } from "@/lib/events/recall";
 import { getApp } from "@/lib/shared/apps";
 import type { RefKind } from "@/lib/links/tokens";
 import { formatRelativeTime } from "@/lib/shared/utils";
@@ -34,10 +34,8 @@ export function SubjectCard({
   months?: readonly number[];
   placeSuggestions?: string[];
 }) {
-  const now = new Date();
-  const stats = statsFromAggregate(aggregate, null, now);
+  const { stats, due } = eventStanding(null, aggregate, null, new Date());
   const gap = stats.expectedGapDays != null ? describeGap(stats.expectedGapDays) : null;
-  const due = dueStatus(stats.overdue, null, now);
   const app = getApp(`${subjectKind}s`);
   const name = label || "Untitled";
 

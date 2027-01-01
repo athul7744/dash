@@ -11,7 +11,8 @@ import { materializeDueEvents } from "@/lib/events/materialize";
 import { buildActionVocabulary, type VocabEntry } from "@/lib/events/actions";
 import { parseBookmarkContent } from "@/lib/bookmarks/bookmarks";
 import { parseQuoteContent } from "@/lib/quotes/quotes";
-import { countByMonth, recallSince } from "@/lib/events/recall";
+import { countByMonth, OCCURRENCE_DAYS_SQL, recallSince } from "@/lib/events/recall";
+import { keyDay } from "@/lib/events/schedule";
 import { stripRefs, type RefKind } from "@/lib/links/tokens";
 import {
   parseEventContent,
@@ -22,6 +23,7 @@ import {
   OCCURRENCE_SUBJECT_SQL,
   type EventItem,
   type Occurrence,
+  type ThingLog,
 } from "@/lib/events/events";
 
 function toEvent(row: SystemPageBlockRow): EventItem {
@@ -122,7 +124,7 @@ export function useAllOccurrenceSubjects(enabled = true): { id: string; kind: Re
   );
 }
 
-export type ThingAggregate = { count: number; firstAt: string | null; lastAt: string | null; kind: RefKind };
+export type ThingAggregate = ThingLog & { kind: RefKind };
 
 /**
  * Per-thing occurrence aggregate (count / first / last / subject kind), done
@@ -133,11 +135,11 @@ export type ThingAggregate = { count: number; firstAt: string | null; lastAt: st
 export function useThingAggregates(): Map<string, ThingAggregate> {
   const userId = useCurrentUserId();
   const pageId = userId ? systemPageId(userId, "event", EVENTS_KEY) : null;
-  const { data = [] } = useCachedQuery<{ thing: string; n: number; first: string | null; last: string | null; kind: string | null }>(
+  const { data = [] } = useCachedQuery<{ thing: string; n: number; days: number; first: string | null; last: string | null; kind: string | null }>(
     pageId
-      ? `SELECT ${OCCURRENCE_SUBJECT_SQL} AS thing, COUNT(*) AS n, MIN(json_extract(content, '$.at')) AS first, MAX(json_extract(content, '$.at')) AS last, MAX(json_extract(content, '$.subjectKind')) AS kind
+      ? `SELECT ${OCCURRENCE_SUBJECT_SQL} AS thing, COUNT(*) AS n, ${OCCURRENCE_DAYS_SQL} AS days, MIN(json_extract(content, '$.at')) AS first, MAX(json_extract(content, '$.at')) AS last, MAX(json_extract(content, '$.subjectKind')) AS kind
          FROM blocks WHERE page_id = ? AND type = ? AND deleted_at IS NULL GROUP BY ${OCCURRENCE_SUBJECT_SQL}`
-      : "SELECT NULL AS thing, 0 AS n, NULL AS first, NULL AS last, NULL AS kind WHERE 1 = 0",
+      : "SELECT NULL AS thing, 0 AS n, 0 AS days, NULL AS first, NULL AS last, NULL AS kind WHERE 1 = 0",
     pageId ? [pageId, OCCURRENCE_BLOCK_TYPE] : [],
   );
   return useMemo(() => {
@@ -146,12 +148,29 @@ export function useThingAggregates(): Map<string, ThingAggregate> {
       if (r.thing)
         map.set(r.thing, {
           count: r.n,
+          days: r.days,
           firstAt: r.first,
           lastAt: r.last,
           kind: (OCCURRENCE_KINDS.has(r.kind ?? "") ? r.kind : "event") as RefKind,
         });
     return map;
   }, [data]);
+}
+
+/** The date of each event's task that is still to do, by event id. An event whose last task is done or gone has none. */
+export function useOpenEventTasks(events: readonly EventItem[]): Map<string, Date> {
+  const ids = useMemo(() => events.flatMap((event) => event.lastTaskId ?? []), [events]);
+  const { data } = useCachedQuery<{ id: string; due_date: string | null }>(`SELECT id, due_date FROM tasks WHERE state = 'pending' AND id IN (${inClause(ids)})`, ids);
+  return useMemo(() => {
+    const dates = new Map(data.map((task) => [task.id, task.due_date]));
+    return new Map(
+      events.flatMap(({ id, lastTaskId, lastMaterializedKey: key }) => {
+        if (!lastTaskId || !dates.has(lastTaskId)) return [];
+        const due = dates.get(lastTaskId);
+        return [[id, due ? new Date(due) : key && !key.startsWith("manual:") ? keyDay(key) : new Date()] as const];
+      }),
+    );
+  }, [data, events]);
 }
 
 /**

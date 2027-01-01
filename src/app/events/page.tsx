@@ -17,14 +17,14 @@ import { EventCard } from "@/components/events/EventCard";
 import { NewEventDialog } from "@/components/events/NewEventDialog";
 import { SubjectCard } from "@/components/events/SubjectCard";
 import { EventsLoadingSkeleton } from "@/components/skeletons/EventsLoadingSkeleton";
-import { useEvents, useEventMaterializer, useOccurrences, useSubjectLabels, useThingAggregates, useThingMonths, useAllOccurrenceSubjects, usePlaceSuggestions } from "@/hooks/use-events";
+import { useEvents, useEventMaterializer, useOccurrences, useOpenEventTasks, useSubjectLabels, useThingAggregates, useThingMonths, useAllOccurrenceSubjects, usePlaceSuggestions } from "@/hooks/use-events";
 import { useNewItemParam } from "@/hooks/use-new-item-param";
 import { useEntityTags } from "@/hooks/use-entity-tags";
 import { useSearchIndexReady } from "@/hooks/use-search-index";
 import { searchOccurrences } from "@/lib/search/occurrences";
 import { markLike, toHighlightSegments } from "@/lib/search/match-query";
 import { dispatchOpenEntity } from "@/components/links/EntityRefNode";
-import { statsFromAggregate } from "@/lib/events/events";
+import { eventStanding } from "@/lib/events/events";
 import { RECALL_MONTHS } from "@/lib/events/recall";
 import { getApp } from "@/lib/shared/apps";
 import type { RefKind } from "@/lib/links/tokens";
@@ -75,6 +75,7 @@ function dayLabel(dayKey: string): string {
 export default function EventsPage() {
   const { events, isLoading } = useEvents();
   const aggregates = useThingAggregates();
+  const openTasks = useOpenEventTasks(events);
   const months = useThingMonths();
   useEventMaterializer();
 
@@ -109,9 +110,8 @@ export default function EventsPage() {
 
     const eventRows = events.map((e) => {
       const agg = aggregates.get(e.subjectId ?? e.id);
-      const cadenceDays = e.schedule?.freq === "interval" ? e.schedule.days : null;
-      const stats = statsFromAggregate(agg, cadenceDays, now);
-      return { type: "event" as const, key: e.id, event: e, agg, scheduled: e.schedule != null, overdue: stats.overdue, lastMs: stats.lastAt ? Date.parse(stats.lastAt) : 0 };
+      const { stats, due } = eventStanding(e, agg, openTasks.get(e.id), now);
+      return { type: "event" as const, key: e.id, event: e, agg, scheduled: e.schedule != null, overdue: due?.tone === "late", lastMs: stats.lastAt ? Date.parse(stats.lastAt) : 0 };
     });
 
     // Non-event subjects that carry occurrences come straight from the SQL
@@ -119,8 +119,8 @@ export default function EventsPage() {
     const subjectRows = [...aggregates.entries()]
       .filter(([id]) => !eventSubjectIds.has(id))
       .map(([id, agg]) => {
-        const stats = statsFromAggregate(agg, null, now);
-        return { type: "subject" as const, key: id, subjectId: id, subjectKind: agg.kind, agg, scheduled: false, overdue: stats.overdue, lastMs: stats.lastAt ? Date.parse(stats.lastAt) : 0 };
+        const { stats, due } = eventStanding(null, agg, null, now);
+        return { type: "subject" as const, key: id, subjectId: id, subjectKind: agg.kind, agg, scheduled: false, overdue: due?.tone === "late", lastMs: stats.lastAt ? Date.parse(stats.lastAt) : 0 };
       });
 
     const all = [...eventRows, ...subjectRows].filter((c) => {
@@ -131,7 +131,7 @@ export default function EventsPage() {
     all.sort((a, b) => Number(b.overdue) - Number(a.overdue) || b.lastMs - a.lastMs);
     return all;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [events, aggregates, tab]);
+  }, [events, aggregates, openTasks, tab]);
 
   // The cards are a JS-computed, overdue-first union (no SQL sort key), so window
   // the render instead of the query: grow on scroll, reset when the tab changes.
@@ -331,7 +331,7 @@ export default function EventsPage() {
               {visibleCards.map((c) => (
                 <LeavingItem key={c.key} className="mb-3 break-inside-avoid [content-visibility:auto] [contain-intrinsic-size:auto_160px] sm:mb-[18px]">
                   {c.type === "event" ? (
-                    <EventCard event={c.event} aggregate={c.agg} months={months.get(c.event.subjectId ?? c.event.id) ?? NO_MONTHS} placeSuggestions={placeSuggestions} tagIds={cardTags.get(c.event.id) ?? []} />
+                    <EventCard event={c.event} aggregate={c.agg} openTask={openTasks.get(c.event.id)} months={months.get(c.event.subjectId ?? c.event.id) ?? NO_MONTHS} placeSuggestions={placeSuggestions} tagIds={cardTags.get(c.event.id) ?? []} />
                   ) : (
                     <SubjectCard subjectId={c.subjectId} subjectKind={c.subjectKind} label={subjectLabels.get(c.subjectId) ?? ""} aggregate={c.agg} months={months.get(c.subjectId) ?? NO_MONTHS} placeSuggestions={placeSuggestions} />
                   )}

@@ -13,6 +13,7 @@
 
 import { differenceInCalendarDays, format } from "date-fns";
 
+import { OCCURRENCE_DAYS_SQL } from "@/lib/events/recall";
 import { dueTime } from "@/lib/tasks/due-time";
 
 /**
@@ -113,10 +114,12 @@ const ROWS_SQL: Record<TaggedKind, string> = {
   highlight: blockRows("json_extract(b.content, '$.at') DESC"),
   // An event that tracks something else keeps its log on that thing, so its
   // history is looked up by the subject rather than by the event.
-  event: `SELECT m.id AS id, b.content AS content, log.n AS log_count, log.first_at AS first_at, log.last_at AS last_at, ${TAG_IDS}
+  event: `SELECT m.id AS id, b.content AS content, log.n AS log_count, log.days AS log_days,
+      (SELECT COALESCE(NULLIF(t.due_date, ''), strftime('%Y-%m-%dT%H:%M:%SZ', 'now')) FROM tasks t WHERE t.id = json_extract(b.content, '$.lastTaskId') AND t.state = 'pending') AS open_task,
+      log.first_at AS first_at, log.last_at AS last_at, ${TAG_IDS}
     FROM (:matched) m JOIN blocks b ON b.id = m.id
     LEFT JOIN (
-      SELECT json_extract(c.content, '$.subjectId') AS subject, COUNT(*) AS n,
+      SELECT json_extract(c.content, '$.subjectId') AS subject, COUNT(*) AS n, ${OCCURRENCE_DAYS_SQL} AS days,
         MIN(json_extract(c.content, '$.at')) AS first_at, MAX(json_extract(c.content, '$.at')) AS last_at
       FROM blocks c
       WHERE c.type = 'occurrence' AND c.deleted_at IS NULL AND c.page_id IN (

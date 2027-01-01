@@ -12,7 +12,7 @@ import { useCachedQuery } from "@/hooks/use-cached-query";
 import { useSettled } from "@/hooks/use-settled";
 import { getPageDescription } from "@/components/notes/page/utils";
 import { bookmarkHost, parseBookmarkContent } from "@/lib/bookmarks/bookmarks";
-import { parseEventContent, statsFromAggregate } from "@/lib/events/events";
+import { eventStanding, parseEventContent } from "@/lib/events/events";
 import { parseHighlightContent } from "@/lib/highlights/highlights";
 import { stripRefs } from "@/lib/links/tokens";
 import { parseQuoteContent } from "@/lib/quotes/quotes";
@@ -65,6 +65,8 @@ type Row = {
   updated_at: string | null;
   preview_content: string | null;
   log_count: number | null;
+  log_days: number | null;
+  open_task: string | null;
   first_at: string | null;
   last_at: string | null;
 };
@@ -89,12 +91,13 @@ function toItem(kind: TaggedKind, row: Row, now: Date): TaggedItem {
     }
     case "event": {
       const event = parseEventContent(row.content);
-      const aggregate = row.log_count ? { count: row.log_count, firstAt: row.first_at, lastAt: row.last_at } : undefined;
-      const stats = statsFromAggregate(aggregate, event.schedule?.freq === "interval" ? event.schedule.days : null, now);
+      const aggregate = row.log_count ? { count: row.log_count, days: row.log_days ?? 0, firstAt: row.first_at, lastAt: row.last_at } : undefined;
+      const { stats, due } = eventStanding(event, aggregate, row.open_task ? new Date(row.open_task) : null, now);
+      const late = due?.tone === "late";
       const log = stats.lastAt
         ? `${formatRelativeTime(new Date(stats.lastAt))}, ${stats.count} ${stats.count === 1 ? "time" : "times"}`
         : "Never logged";
-      return { ...base, title: clean(event.title, "Untitled event"), detail: stats.overdue ? `${log}, overdue` : log, late: stats.overdue };
+      return { ...base, title: clean(event.title, "Untitled event"), detail: late ? `${log}, ${due.label.toLowerCase()}` : log, late };
     }
     case "highlight": {
       const highlight = parseHighlightContent(row.content);

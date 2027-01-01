@@ -19,19 +19,20 @@ export interface DueStatus {
 }
 
 /**
- * The one due pill an event gets. "Overdue" is about the gap since it last
- * happened, so an event with no schedule can be late too; the rest needs a next
- * date. A date just behind us that isn't late by that measure reads as due now.
+ * The one due pill an event gets: how far off its next date is, or how late it is.
+ * "Overdue" is for an event with no date to go by, whose usual gap has passed.
  */
 export function dueStatus(overdue: boolean, next: Date | null, now: Date): DueStatus | null {
-  if (overdue) return { tone: "late", label: "Overdue" };
-  if (!next) return null;
+  if (!next) return overdue ? { tone: "late", label: "Overdue" } : null;
   const days = differenceInCalendarDays(next, now);
-  if (days < 0) return { tone: "soon", label: "Due now" };
+  if (days < 0) return { tone: "late", label: `${-days} ${days === -1 ? "day" : "days"} late` };
   if (days === 0) return { tone: "soon", label: "Due today" };
   if (days === 1) return { tone: "soon", label: "Due tomorrow" };
   return { tone: "later", label: days <= 60 ? `In ${days} days` : `Due ${format(next, days < 300 ? "MMM d" : "MMM yyyy")}` };
 }
+
+/** How many days an entry was made on, counted in an aggregate over a subject's entries. */
+export const OCCURRENCE_DAYS_SQL = "COUNT(DISTINCT date(json_extract(content, '$.at'), 'localtime'))";
 
 export const RECALL_MONTHS = 12;
 

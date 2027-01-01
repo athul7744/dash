@@ -6,7 +6,8 @@ import { ensureSystemPage, nextSortRank } from "@/lib/notes/notes";
 import { db } from "@/lib/powersync/db";
 import { getCurrentUserId } from "@/lib/shared/auth";
 import { SQL_UTC_NOW_EXPRESSION } from "@/lib/shared/debounced-update";
-import type { EventSchedule } from "@/lib/events/schedule";
+import { dueStatus, type DueStatus } from "@/lib/events/recall";
+import { nextScheduledOccurrence, type EventSchedule } from "@/lib/events/schedule";
 import { REF_KIND_LABEL, type RefKind } from "@/lib/links/tokens";
 
 const REF_KIND_SET = new Set<string>(Object.keys(REF_KIND_LABEL));
@@ -376,52 +377,54 @@ export async function deleteSubjectOccurrences(subjectId: string): Promise<void>
 
 // ─── Stats (pure) ──────────────────────────────────────────────────────────
 
-export interface ThingStatsInput {
+/** An aggregate over a subject's entries. */
+export interface ThingLog {
   count: number;
+  /** How many different days they fall on. */
+  days: number;
   firstAt: string | null;
   lastAt: string | null;
-  /** Explicit expected interval (an `interval` schedule's `days`), else null. */
-  cadenceDays: number | null;
 }
 
 export interface ThingStats {
   count: number;
   lastAt: string | null;
-  daysSinceLast: number | null;
-  /** Derived average gap between occurrences, in days. */
-  avgGapDays: number | null;
-  /** Explicit cadence if set, else the derived average gap. */
+  /** Explicit cadence if set, else the average gap between the days it was logged on. */
   expectedGapDays: number | null;
-  overdue: boolean;
-  nextDueAt: string | null;
 }
 
 const MS_PER_DAY = 86_400_000;
 
-/** Derive last-done / cadence / overdue from occurrence aggregates. Pure. */
-export function computeThingStats(input: ThingStatsInput, now: Date = new Date()): ThingStats {
-  const { count, firstAt, lastAt, cadenceDays } = input;
-  const lastMs = lastAt ? Date.parse(lastAt) : NaN;
-  const firstMs = firstAt ? Date.parse(firstAt) : NaN;
-  const daysSinceLast = Number.isNaN(lastMs) ? null : (now.getTime() - lastMs) / MS_PER_DAY;
-  const avgGapDays = count >= 2 && !Number.isNaN(firstMs) && !Number.isNaN(lastMs) ? (lastMs - firstMs) / (count - 1) / MS_PER_DAY : null;
-  const expectedGapDays = cadenceDays ?? avgGapDays;
-  const overdue = expectedGapDays != null && daysSinceLast != null && daysSinceLast > expectedGapDays * 1.15;
-  const nextDueAt = !Number.isNaN(lastMs) && expectedGapDays != null ? new Date(lastMs + expectedGapDays * MS_PER_DAY).toISOString() : null;
-  return { count, lastAt, daysSinceLast, avgGapDays, expectedGapDays, overdue, nextDueAt };
-}
+/** Days it must have been logged on before its usual gap says anything is late. */
+const DAYS_TO_KNOW_A_GAP = 3;
+/** Usual gaps without an entry after which it has stopped, rather than being late. */
+const GAPS_UNTIL_STOPPED = 5;
 
 /**
- * Fold a per-thing occurrence aggregate (or `undefined` when it has none) into
- * stats, applying the empty defaults in one place. `cadenceDays` = an explicit
- * interval, else null (a derived gap is used). Pure.
+ * How an event, or another app's item with entries of its own, stands: its log in
+ * numbers, when it is next due, and the pill that says so. Pure.
+ *
+ * `openTask` is the date of a task it made that is still to do. Until that is done it
+ * is the round that counts, however late, not the one after it. With no schedule the
+ * usual gap decides, once there are enough days to know one and until it has clearly stopped.
  */
-export function statsFromAggregate(
-  agg: { count: number; firstAt: string | null; lastAt: string | null } | undefined,
-  cadenceDays: number | null,
-  now: Date = new Date(),
-): ThingStats {
-  return computeThingStats({ count: agg?.count ?? 0, firstAt: agg?.firstAt ?? null, lastAt: agg?.lastAt ?? null, cadenceDays }, now);
+export function eventStanding(
+  event: Pick<EventContent, "schedule" | "active" | "lastMaterializedKey"> | null,
+  log: ThingLog | undefined,
+  openTask: Date | null | undefined,
+  now: Date,
+): { stats: ThingStats; next: Date | null; due: DueStatus | null } {
+  const { count = 0, days = 0, firstAt = null, lastAt = null } = log ?? {};
+  const schedule = event?.schedule ?? null;
+  const gap = days >= 2 && firstAt && lastAt ? Math.max(1, (Date.parse(lastAt) - Date.parse(firstAt)) / (days - 1) / MS_PER_DAY) : null;
+  const since = lastAt ? (now.getTime() - Date.parse(lastAt)) / MS_PER_DAY : null;
+  const overdue = !schedule && days >= DAYS_TO_KNOW_A_GAP && gap !== null && since !== null && since > Math.max(gap * 1.15, gap + 1) && since <= gap * GAPS_UNTIL_STOPPED;
+  const next = openTask ?? (schedule && event?.active ? nextScheduledOccurrence(schedule, now, event.lastMaterializedKey, lastAt ? new Date(lastAt) : null) : null);
+  return {
+    stats: { count, lastAt, expectedGapDays: schedule?.freq === "interval" ? schedule.days : gap },
+    next,
+    due: dueStatus(overdue, next, now),
+  };
 }
 
 // ─── internals ───────────────────────────────────────────────────────────────

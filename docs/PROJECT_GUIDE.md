@@ -907,7 +907,9 @@ Two block types share one hidden system page (`kind: "event"`, key `"log"`):
 
 Files in `src/lib/events/`:
 
-- `events.ts`: creating, changing and deleting both. `createEvent` takes an `id`, so the page can open before the write ends. `computeThingStats` works out last done, usual gap, overdue and next due.
+- `events.ts`: creating, changing and deleting both. `createEvent` takes an `id`, so the page can open before the write ends. `eventStanding` works out last done, usual gap, the next date and the due pill, for every place that shows one.
+  - **A task it made that is still to do is the round that counts** (`useOpenEventTasks`), so a late one reads "3 days late", not as the round after it.
+  - With a schedule, only dates decide what is late. With none, "Overdue" needs entries on three different days and the usual gap to have passed; two entries on one day are one. After five gaps with no entry it has stopped, and says nothing.
   - **Deleting an item must also call `deleteSubjectOccurrences(subjectId)`,** or its log is left behind. `bookmarks.ts`, `quotes.ts`, `trash.ts` and `TaskCard` (a deleted subtask) do; `deleteNotePage` does it in SQL.
 - `schedule.ts`: when things repeat, pure. `EventSchedule` is `once`, `weekly`, `monthly`, `yearly` or `interval` (every 1 to 365 days, counted from the last entry). `nextOccurrenceOnOrAfter` clamps to the month's length; `dueOccurrence` applies the lead time.
 - `recall.ts`: what a card says, pure: `describeGap`, `dueStatus` (late, soon or later) and `countByMonth`.

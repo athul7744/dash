@@ -7,7 +7,8 @@ vi.mock("@/lib/notes/notes", () => ({ ensureSystemPage: vi.fn(async () => "page-
 vi.mock("@/lib/links/links", () => ({ deleteEntityEdges: vi.fn() }));
 vi.mock("@/lib/shared/auth", () => ({ getCurrentUserId: vi.fn(async () => "user-1") }));
 
-import { computeThingStats, logOccurrence, parseEventContent, parseOccurrenceContent } from "@/lib/events/events";
+import { eventStanding, logOccurrence, parseEventContent, parseOccurrenceContent } from "@/lib/events/events";
+import type { EventSchedule } from "@/lib/events/schedule";
 import { db } from "@/lib/powersync/db";
 
 describe("parseEventContent", () => {
@@ -47,31 +48,48 @@ describe("parseOccurrenceContent", () => {
   });
 });
 
-describe("computeThingStats", () => {
-  const now = new Date("2026-07-20T00:00:00.000Z");
+describe("eventStanding", () => {
+  const now = new Date(2027, 0, 8, 9);
+  const at = (...day: [number, number, number, number?]) => new Date(...day).toISOString();
+  const event = (schedule: EventSchedule | null, patch = {}) => ({ schedule, active: true, lastMaterializedKey: null, ...patch });
+  const log = (count: number, days: number, firstAt: string, lastAt: string) => ({ count, days, firstAt, lastAt });
+  const label = (...args: Parameters<typeof eventStanding>) => eventStanding(...args).due?.label ?? null;
 
-  it("returns empty stats when never logged", () => {
-    const s = computeThingStats({ count: 0, firstAt: null, lastAt: null, cadenceDays: null }, now);
-    expect(s).toMatchObject({ count: 0, lastAt: null, avgGapDays: null, expectedGapDays: null, overdue: false, nextDueAt: null });
+  it("has nothing to say when never logged", () => {
+    expect(eventStanding(event(null), undefined, null, now)).toEqual({ stats: { count: 0, lastAt: null, expectedGapDays: null }, next: null, due: null });
   });
 
-  it("derives average gap and next-due from occurrences", () => {
-    // 4 occurrences spanning 30 days → avg gap 10 days.
-    const s = computeThingStats(
-      { count: 4, firstAt: "2026-06-10T00:00:00.000Z", lastAt: "2026-07-10T00:00:00.000Z", cadenceDays: null },
-      now,
-    );
-    expect(Math.round(s.avgGapDays!)).toBe(10);
-    // last was the 10th, +10d → due the 20th (today) → not yet overdue (needs >1.15×).
-    expect(s.overdue).toBe(false);
-    expect(s.nextDueAt).toBe("2026-07-20T00:00:00.000Z");
+  it("counts a round as late for as long as its task is open, not as the next one", () => {
+    const rent = event({ freq: "monthly", day: 5 }, { lastMaterializedKey: "2027-01-05" });
+    const paid = log(6, 6, at(2026, 6, 5), at(2026, 11, 5));
+    expect(label(rent, paid, new Date(2027, 0, 5), now)).toBe("3 days late");
+    expect(label(rent, paid, new Date(2027, 0, 5), new Date(2027, 0, 4, 9))).toBe("Due tomorrow");
+    // Done: the next one.
+    expect(label(rent, paid, null, now)).toBe("In 28 days");
   });
 
-  it("flags overdue against an explicit cadence", () => {
-    // cadence 3d, last 10 days ago → well past 3×1.15.
-    const s = computeThingStats({ count: 5, firstAt: "2026-06-01T00:00:00.000Z", lastAt: "2026-07-10T00:00:00.000Z", cadenceDays: 3 }, now);
-    expect(s.expectedGapDays).toBe(3);
-    expect(s.overdue).toBe(true);
+  it("never goes by the gap when there is a schedule", () => {
+    const yearly = event({ freq: "yearly", month: 1, day: 10 }, { lastMaterializedKey: "2026-02-10" });
+    expect(label(yearly, log(3, 3, at(2026, 0, 10), at(2026, 1, 10)), null, now)).toBe("In 33 days");
+    expect(label(event({ freq: "interval", days: 3 }), log(5, 5, at(2026, 11, 1), at(2027, 0, 1)), null, now)).toBe("4 days late");
+    expect(label(event({ freq: "interval", days: 3 }, { active: false }), log(5, 5, at(2026, 11, 1), at(2027, 0, 1)), null, now)).toBeNull();
+  });
+
+  it("needs three days of entries before the usual gap makes anything overdue", () => {
+    expect(label(event(null), log(2, 1, at(2027, 0, 6, 8), at(2027, 0, 6, 9)), null, now)).toBeNull();
+    expect(label(event(null), log(9, 2, at(2026, 11, 1), at(2026, 11, 2)), null, now)).toBeNull();
+    expect(label(event(null), log(3, 3, at(2026, 11, 1), at(2026, 11, 29)), null, new Date(2027, 0, 20))).toBe("Overdue");
+    // Two on one day don't shorten the gap: 10 days apart, last done 9 days ago.
+    const { stats, due } = eventStanding(event(null), log(6, 3, at(2026, 11, 10, 9), at(2026, 11, 30, 9)), null, now);
+    expect([stats.expectedGapDays, due]).toEqual([10, null]);
+  });
+
+  it("takes one that has been quiet for five gaps as stopped, not overdue", () => {
+    const daily = log(5, 5, at(2026, 11, 1, 9), at(2026, 11, 9, 9));
+    expect(label(event(null), daily, null, new Date(2026, 11, 18, 9))).toBe("Overdue");
+    expect(label(event(null), daily, null, new Date(2026, 11, 20, 9))).toBeNull();
+    // A schedule says when it is due, so that one stays late.
+    expect(label(event({ freq: "interval", days: 2 }), daily, null, new Date(2026, 11, 20, 9))).toBe("9 days late");
   });
 });
 

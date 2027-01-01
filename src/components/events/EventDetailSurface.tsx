@@ -31,11 +31,11 @@ import { useCachedQuery } from "@/hooks/use-cached-query";
 import { useOptimisticTagIds } from "@/hooks/use-entity-tags";
 import { useSettled } from "@/hooks/use-settled";
 import { useAllTags } from "@/hooks/use-tags";
-import { useEvent, useEventMaterializer, useOccurrences, useSubjectLabels, useThingAggregates } from "@/hooks/use-events";
+import { useEvent, useEventMaterializer, useOccurrences, useOpenEventTasks, useSubjectLabels, useThingAggregates } from "@/hooks/use-events";
 import { generateTaskForEvent } from "@/lib/events/materialize";
-import { statsFromAggregate, updateEvent, type EventItem } from "@/lib/events/events";
-import { describeGap, dueStatus } from "@/lib/events/recall";
-import { describeSchedule, formatSchedule, nextScheduledOccurrence } from "@/lib/events/schedule";
+import { eventStanding, updateEvent, type EventItem } from "@/lib/events/events";
+import { describeGap } from "@/lib/events/recall";
+import { describeSchedule, formatSchedule } from "@/lib/events/schedule";
 import { reconcileEntityRefs } from "@/lib/links/links";
 import { useTrashAction } from "@/hooks/use-trash-action";
 import { dispatchOpenEntity } from "@/components/links/EntityRefNode";
@@ -96,11 +96,9 @@ function EventDetail({ event, tagIds }: { event: EventItem; tagIds: string[] }) 
 
   const now = new Date();
   const s = event.schedule;
-  const cadenceDays = s?.freq === "interval" ? s.days : null;
-  const agg = aggregates.get(subjectId);
-  const stats = statsFromAggregate(agg, cadenceDays, now);
+  const openTasks = useOpenEventTasks(useMemo(() => [event], [event]));
+  const { stats, next, due } = eventStanding(event, aggregates.get(subjectId), openTasks.get(event.id), now);
   const lastAtDate = stats.lastAt ? new Date(stats.lastAt) : null;
-  const next = s ? nextScheduledOccurrence(s, now, event.lastMaterializedKey, lastAtDate) : null;
 
   const commitTitle = () =>
     flush(() => {
@@ -118,7 +116,6 @@ function EventDetail({ event, tagIds }: { event: EventItem; tagIds: string[] }) 
     else toast({ message: "Name the event first, then make a task.", kind: "failed" });
   };
 
-  const due = dueStatus(stats.overdue, event.active ? next : null, now);
   const logProps = { subjectId, subjectKind, defaultPlace: event.defaultPlace, placeSuggestions };
 
   return (
@@ -203,10 +200,10 @@ function EventDetail({ event, tagIds }: { event: EventItem; tagIds: string[] }) 
 
             <div className="mt-5 grid grid-cols-2 gap-2.5">
               <GapStat days={stats.expectedGapDays} />
-              {s && next ? (
-                <Stat label="Next due" value={dayName(next, now)} warn={stats.overdue} />
+              {next ? (
+                <Stat label="Next due" value={dayName(next, now)} warn={due?.tone === "late"} />
               ) : (
-                <Stat label="Last logged" value={lastAtDate ? dayName(lastAtDate, now) : "Never"} warn={stats.overdue} />
+                <Stat label="Last logged" value={lastAtDate ? dayName(lastAtDate, now) : "Never"} warn={due?.tone === "late"} />
               )}
             </div>
 
@@ -277,8 +274,7 @@ function SubjectDetail({ subjectId }: { subjectId: string }) {
   }, [occurrences]);
 
   const now = new Date();
-  const agg = aggregates.get(subjectId);
-  const stats = statsFromAggregate(agg, null, now);
+  const { stats, due } = eventStanding(null, aggregates.get(subjectId), null, now);
   const lastAtDate = stats.lastAt ? new Date(stats.lastAt) : null;
 
   if (isLoading) return <EventDetailLoadingSkeleton />;
@@ -288,7 +284,6 @@ function SubjectDetail({ subjectId }: { subjectId: string }) {
 
   const app = getApp(`${kind}s`);
   const kindLabel = kind.charAt(0).toUpperCase() + kind.slice(1);
-  const due = dueStatus(stats.overdue, null, now);
   const logProps = { subjectId, subjectKind: kind, placeSuggestions };
 
   return (
@@ -312,7 +307,7 @@ function SubjectDetail({ subjectId }: { subjectId: string }) {
 
             <div className="mt-5 grid grid-cols-2 gap-2.5">
               <GapStat days={stats.expectedGapDays} />
-              <Stat label="Last logged" value={lastAtDate ? dayName(lastAtDate, now) : "Never"} warn={stats.overdue} />
+              <Stat label="Last logged" value={lastAtDate ? dayName(lastAtDate, now) : "Never"} warn={due?.tone === "late"} />
             </div>
 
             <EventHeatmap dates={occurrences.map((o) => o.at)} className="mt-2.5" />

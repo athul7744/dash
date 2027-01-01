@@ -17,13 +17,15 @@ describe("describeGap", () => {
 });
 
 describe("dueStatus", () => {
-  it("puts late ahead of any date, and says nothing with neither", () => {
-    expect(dueStatus(true, day(5), now)).toEqual({ tone: "late", label: "Overdue" });
+  it("goes by the gap only when there is no date, and says nothing with neither", () => {
+    expect(dueStatus(true, null, now)).toEqual({ tone: "late", label: "Overdue" });
+    expect(dueStatus(true, day(5), now)?.label).toBe("In 5 days");
     expect(dueStatus(false, null, now)).toBeNull();
   });
 
   it.each([
-    [-2, "soon", "Due now"],
+    [-2, "late", "2 days late"],
+    [-1, "late", "1 day late"],
     [0, "soon", "Due today"],
     [1, "soon", "Due tomorrow"],
     [6, "later", "In 6 days"],

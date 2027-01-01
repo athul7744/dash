@@ -14,9 +14,9 @@ import { type ThingAggregate } from "@/hooks/use-events";
 import { useOptimisticTagIds } from "@/hooks/use-entity-tags";
 import { useTrashAction } from "@/hooks/use-trash-action";
 import { generateTaskForEvent } from "@/lib/events/materialize";
-import { statsFromAggregate, toggleActive, updateEvent, type EventItem } from "@/lib/events/events";
-import { describeGap, dueStatus } from "@/lib/events/recall";
-import { describeSchedule, formatSchedule, nextScheduledOccurrence } from "@/lib/events/schedule";
+import { eventStanding, toggleActive, updateEvent, type EventItem } from "@/lib/events/events";
+import { describeGap } from "@/lib/events/recall";
+import { describeSchedule, formatSchedule } from "@/lib/events/schedule";
 import { stripRefs } from "@/lib/links/tokens";
 import { cn, formatRelativeTime } from "@/lib/shared/utils";
 
@@ -34,12 +34,15 @@ const CARD_BTN =
 export function EventCard({
   event,
   aggregate,
+  openTask,
   months,
   placeSuggestions = [],
   tagIds = [],
 }: {
   event: EventItem;
   aggregate?: ThingAggregate;
+  /** The date of its task that is still to do (`useOpenEventTasks`). */
+  openTask?: Date | null;
   /** Counts for the last twelve months, oldest first. Leave out to draw no bars. */
   months?: readonly number[];
   placeSuggestions?: string[];
@@ -51,12 +54,8 @@ export function EventCard({
   const trash = useTrashAction();
   const { toast } = useToast();
   const s = event.schedule;
-  const today = new Date();
-  const cadenceDays = s?.freq === "interval" ? s.days : null;
-  const stats = statsFromAggregate(aggregate, cadenceDays, today);
+  const { stats, next, due } = eventStanding(event, aggregate, openTask, new Date());
   const lastAtDate = stats.lastAt ? new Date(stats.lastAt) : null;
-  const next = s ? nextScheduledOccurrence(s, today, event.lastMaterializedKey, lastAtDate) : null;
-  const due = dueStatus(stats.overdue, event.active ? next : null, today);
   // A schedule already says how often; the usual gap is news only without one.
   const gap = !s && stats.expectedGapDays != null ? describeGap(stats.expectedGapDays) : null;
   const cadence = s ? formatSchedule(s) : gap ? `About every ${gap.n} ${gap.unit}` : "No schedule";

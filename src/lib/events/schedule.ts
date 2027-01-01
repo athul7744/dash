@@ -95,6 +95,12 @@ export function nextOccurrenceOnOrAfter(schedule: EventSchedule, from: Date, las
   }
 }
 
+/** A key's local day. */
+export function keyDay(key: string): Date {
+  const [year, month, day] = key.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
 /**
  * The next occurrence to surface in the UI. Like `nextOccurrenceOnOrAfter`, but
  * if that occurrence's task has already been materialized (its key ==

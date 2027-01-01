@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
   events: [] as unknown[],
   occurrences: [] as unknown[],
   aggregates: new Map<string, unknown>(),
+  openTasks: new Map<string, Date>(),
   path: "/events/e1",
   push: vi.fn(),
   replace: vi.fn(),
@@ -60,6 +61,7 @@ vi.mock("@/hooks/use-events", () => ({
   useOccurrences: () => ({ occurrences: h.occurrences, isLoading: false }),
   useThingAggregates: () => h.aggregates,
   useThingMonths: () => new Map(),
+  useOpenEventTasks: () => h.openTasks,
   useSubjectLabels: () => new Map([["b1", "A page about knots"]]),
   useAllOccurrenceSubjects: () => [],
   usePlaceSuggestions: () => [],
@@ -95,12 +97,13 @@ beforeEach(() => {
   h.events = [];
   h.occurrences = [];
   h.aggregates = new Map();
+  h.openTasks = new Map();
   h.path = "/events/e1";
 });
 
 describe("the events page", () => {
   it("shows what was logged on other apps' items when there are no events", () => {
-    h.aggregates = new Map([["b1", { count: 2, firstAt: ago(9), lastAt: ago(2), kind: "bookmark" }]]);
+    h.aggregates = new Map([["b1", { count: 2, days: 2, firstAt: ago(9), lastAt: ago(2), kind: "bookmark" }]]);
     show(<EventsPage />);
     expect(screen.getByRole("link", { name: "Open A page about knots" }).getAttribute("href")).toBe("/events/b1");
     expect(screen.queryByText("No events yet.")).toBeNull();
@@ -149,8 +152,8 @@ describe("the events page", () => {
   it("narrows to what is overdue, and back", () => {
     h.events = [anEvent(), anEvent({ id: "e2", title: "Water filter", schedule: { freq: "interval", days: 90 } })];
     h.aggregates = new Map([
-      ["e1", { count: 1, firstAt: ago(1), lastAt: ago(1), kind: "event" }],
-      ["e2", { count: 3, firstAt: ago(400), lastAt: ago(130), kind: "event" }],
+      ["e1", { count: 1, days: 1, firstAt: ago(1), lastAt: ago(1), kind: "event" }],
+      ["e2", { count: 3, days: 3, firstAt: ago(400), lastAt: ago(130), kind: "event" }],
     ]);
     show(<EventsPage />);
     fireEvent.click(screen.getByRole("button", { name: "Overdue" }));
@@ -212,7 +215,7 @@ describe("an event's page", () => {
   beforeEach(() => {
     h.events = [anEvent({ schedule: { freq: "interval", days: 3 } })];
     h.occurrences = [anEntry()];
-    h.aggregates = new Map([["e1", { count: 4, firstAt: ago(6), lastAt: ago(0), kind: "event" }]]);
+    h.aggregates = new Map([["e1", { count: 4, days: 4, firstAt: ago(6), lastAt: ago(0), kind: "event" }]]);
   });
 
   it("goes back to the list, and logs from the phone's button and the header's", () => {

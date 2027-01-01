@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { useQuery } from "@powersync/react";
 
@@ -11,10 +11,11 @@ import { EventCard } from "@/components/events/EventCard";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useEntityTags } from "@/hooks/use-entity-tags";
-import { type ThingAggregate } from "@/hooks/use-events";
+import { useOpenEventTasks, type ThingAggregate } from "@/hooks/use-events";
 import { useArticleWords } from "@/hooks/use-article";
 import { parseBookmarkContent, type Bookmark } from "@/lib/bookmarks/bookmarks";
 import { parseQuoteContent, type Quote } from "@/lib/quotes/quotes";
+import { OCCURRENCE_DAYS_SQL } from "@/lib/events/recall";
 import { parseEventContent, OCCURRENCE_BLOCK_TYPE, OCCURRENCE_SUBJECT_SQL, type EventItem } from "@/lib/events/events";
 import type { Task } from "@/lib/powersync/AppSchema";
 
@@ -122,17 +123,18 @@ export function EntityPopup({
   // Event occurrence aggregate (count / first / last), keyed on the effective
   // subject — an event that tracks another thing logs onto that subject's id.
   // Without it the card's stats read 0 / "Never logged".
-  const eventSubjectId =
-    item?.kind === "event" && blockRow ? parseEventContent(blockRow.content).subjectId ?? item.id : null;
-  const { data: aggRows = [] } = useQuery<{ n: number; first: string | null; last: string | null }>(
+  const event = useMemo(() => (item?.kind === "event" && blockRow ? toEvent(blockRow) : null), [item?.kind, blockRow]);
+  const openTasks = useOpenEventTasks(useMemo(() => (event ? [event] : []), [event]));
+  const eventSubjectId = event ? event.subjectId ?? event.id : null;
+  const { data: aggRows = [] } = useQuery<{ n: number; days: number; first: string | null; last: string | null }>(
     eventSubjectId
-      ? `SELECT COUNT(*) AS n, MIN(json_extract(content, '$.at')) AS first, MAX(json_extract(content, '$.at')) AS last
+      ? `SELECT COUNT(*) AS n, ${OCCURRENCE_DAYS_SQL} AS days, MIN(json_extract(content, '$.at')) AS first, MAX(json_extract(content, '$.at')) AS last
          FROM blocks WHERE type = ? AND ${OCCURRENCE_SUBJECT_SQL} = ?`
-      : "SELECT 0 AS n, NULL AS first, NULL AS last WHERE 0",
+      : "SELECT 0 AS n, 0 AS days, NULL AS first, NULL AS last WHERE 0",
     eventSubjectId ? [OCCURRENCE_BLOCK_TYPE, eventSubjectId] : [],
   );
   const eventAgg: ThingAggregate | undefined = aggRows[0]
-    ? { count: aggRows[0].n, firstAt: aggRows[0].first, lastAt: aggRows[0].last, kind: "event" }
+    ? { count: aggRows[0].n, days: aggRows[0].days, firstAt: aggRows[0].first, lastAt: aggRows[0].last, kind: "event" }
     : undefined;
 
   return (
@@ -155,7 +157,7 @@ export function EntityPopup({
             ) : item.kind === "quote" ? (
               <QuoteCard quote={toQuote(blockRow!)} />
             ) : (
-              <EventCard event={toEvent(blockRow!)} aggregate={eventAgg} tagIds={itemTagIds} />
+              <EventCard event={event!} aggregate={eventAgg} openTask={openTasks.get(event!.id)} tagIds={itemTagIds} />
             )}
           </div>
           <Button variant="secondary" onClick={() => onOpenChange(false)} className="max-sm:h-[52px] max-sm:w-full max-sm:text-base">

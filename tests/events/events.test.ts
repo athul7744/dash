@@ -51,7 +51,7 @@ describe("parseOccurrenceContent", () => {
 describe("eventStanding", () => {
   const now = new Date(2027, 0, 8, 9);
   const at = (...day: [number, number, number, number?]) => new Date(...day).toISOString();
-  const event = (schedule: EventSchedule | null, patch = {}) => ({ schedule, active: true, lastMaterializedKey: null, ...patch });
+  const event = (schedule: EventSchedule | null, patch = {}) => ({ schedule, active: true, lastMaterializedKey: null, skippedThrough: null, ...patch });
   const log = (count: number, days: number, firstAt: string, lastAt: string) => ({ count, days, firstAt, lastAt });
   const label = (...args: Parameters<typeof eventStanding>) => eventStanding(...args).due?.label ?? null;
 

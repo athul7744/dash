@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarClock, Ellipsis, ListPlus, Pause, Play, Tag as TagIcon, Trash2 } from "lucide-react";
+import { CalendarClock, Ellipsis, ListPlus, Pause, Play, SkipForward, Tag as TagIcon, Trash2 } from "lucide-react";
 
 import { DuePill, YearBars } from "@/components/events/EventFacts";
 import { EventLogNow } from "@/components/events/EventLogNow";
@@ -12,6 +12,7 @@ import { useToast } from "@/components/toast/ToastProvider";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { type ThingAggregate } from "@/hooks/use-events";
 import { useOptimisticTagIds } from "@/hooks/use-entity-tags";
+import { canSkip, useSkipEvent } from "@/hooks/use-skip-event";
 import { useTrashAction } from "@/hooks/use-trash-action";
 import { generateTaskForEvent } from "@/lib/events/materialize";
 import { eventStanding, toggleActive, updateEvent, type EventItem } from "@/lib/events/events";
@@ -56,6 +57,7 @@ export function EventCard({
   const s = event.schedule;
   const { stats, next, due } = eventStanding(event, aggregate, openTask, new Date());
   const lastAtDate = stats.lastAt ? new Date(stats.lastAt) : null;
+  const skip = useSkipEvent();
   // A schedule already says how often; the usual gap is news only without one.
   const gap = !s && stats.expectedGapDays != null ? describeGap(stats.expectedGapDays) : null;
   const cadence = s ? formatSchedule(s) : gap ? `About every ${gap.n} ${gap.unit}` : "No schedule";
@@ -138,6 +140,12 @@ export function EventCard({
                   <ListPlus />
                   Make a task
                 </DropdownMenuItem>
+                {canSkip(event) ? (
+                  <DropdownMenuItem onClick={() => void skip(event.id)}>
+                    <SkipForward />
+                    Skip this time
+                  </DropdownMenuItem>
+                ) : null}
                 {s ? (
                   <DropdownMenuItem onClick={() => void toggleActive(event.id)}>
                     {event.active ? <Pause /> : <Play />}

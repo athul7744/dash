@@ -897,7 +897,7 @@ Two block types share one hidden system page (`kind: "event"`, key `"log"`):
   - What it is: `title`, `link`, `priority`, `defaultPlace`, `active`, `createdAt`.
   - Its schedule: `schedule` (`null` means log only), `daysBefore`, and `taskTitle` and `taskLink`, which replace the event's own on the tasks it makes.
   - What it tracks, when that is another item: `subjectKind`, `subjectId`.
-  - The scheduler's notes: `lastMaterializedKey`, `lastTaskId`, `lastLoggedKey`.
+  - The scheduler's notes: `lastMaterializedKey`, `lastTaskId`, `lastLoggedKey`, `skippedThrough`.
 - **Occurrence** (`occurrence`): one dated entry with `at` (an ISO time, or none for an undated entry), `action`, `place`, `note`, `source` (`manual`, `task`, `schedule`), `subjectId` and `subjectKind`.
 
 **An entry belongs to a subject, which can be any item.** An event's entries go to its *effective subject*, `subjectId ?? eventId`.
@@ -911,13 +911,14 @@ Files in `src/lib/events/`:
   - **A task it made that is still to do is the round that counts** (`useOpenEventTasks`), so a late one reads "3 days late", not as the round after it.
   - With a schedule, only dates decide what is late. With none, "Overdue" needs entries on three different days and the usual gap to have passed; two entries on one day are one. After five gaps with no entry it has stopped, and says nothing.
   - **Deleting an item must also call `deleteSubjectOccurrences(subjectId)`,** or its log is left behind. `bookmarks.ts`, `quotes.ts`, `trash.ts` and `TaskCard` (a deleted subtask) do; `deleteNotePage` does it in SQL.
-- `schedule.ts`: when things repeat, pure. `EventSchedule` is `once`, `weekly`, `monthly`, `yearly` or `interval` (every 1 to 365 days, counted from the last entry). `nextOccurrenceOnOrAfter` clamps to the month's length; `dueOccurrence` applies the lead time.
+- `schedule.ts`: when things repeat, pure. `EventSchedule` is `once`, `weekly`, `monthly`, `yearly` or `interval` (every 1 to 365 days, counted from the last entry). `nextOccurrenceOnOrAfter` clamps to the month's length; `dueOccurrence` applies the lead time. Both it and `nextScheduledOccurrence` leave out rounds up to `skippedThrough`.
 - `recall.ts`: what a card says, pure: `describeGap`, `dueStatus` (late, soon or later) and `countByMonth`.
 - `actions.ts`: keeps action words from multiplying, pure. A match in all but case or spacing (`caseKey`) is reused without asking. Stems and typos (`stemKey`, `editDistance`) are only suggested; what you typed is never rewritten.
 - `materialize.ts`: `materializeDueEvents()`, the scheduler. It runs in the browser from the dashboard, `/events` and an event's page (`useEventMaterializer`), and is safe to run twice.
   - **Done → log:** a task it made that is now completed becomes an entry at that time, with no action word.
   - **Due → task:** a due date becomes a task with a fixed id made from the event and the date. It waits while the last task is still pending.
   - `generateTaskForEvent(eventId)` makes a task now, due today, even for a log-only event. Completing it logs an entry with source `task`. Its `manual:` key keeps it apart from the schedule.
+  - `skipOccurrence(eventId)` passes over the next round with nothing logged, and gives the undo. An open task goes to the trash, but one made by hand stays. An interval counts on from the skipped day, or from today if that is past. Changing the schedule forgets the skip.
 
 `src/hooks/use-events.ts` holds the live queries. `useThingAggregates` counts in SQL, so the cards never load every entry. `useSubjectLabels` finds the names of other apps' items.
 
@@ -927,7 +928,7 @@ Components (`src/components/events/`):
 
 - `EventCard`, and `SubjectCard` for another app's item you have logged on, under that app's icon
 - `EventFacts`: `DuePill`, and `YearBars`, twelve bars filled in the months it happened
-- `EventDetailSurface`: the page for either. Facts, `EventHeatmap` (53 weeks), Make a task, the schedule and `EventSubjectField` ("Tracks") at the left from `lg`; the log at the right
+- `EventDetailSurface`: the page for either. Facts, `EventHeatmap` (53 weeks), Make a task, Skip this time (`useSkipEvent`, also in a card's menu), the schedule and `EventSubjectField` ("Tracks") at the left from `lg`; the log at the right
 - `EventLogNow`: the way to log. It always opens a form, so nothing is logged by accident. `variant` is `icon` (other apps' cards), `tint` (an event card) or `main` (the page's button). `EventComposeDialog` is the form for a menu item
 - `ActionInput`: suggests words already used. It is a plain `div`, not a popover, so it can sit inside one
 - `OccurrenceLog`: a thing's log by month. Undo puts a deleted entry back under the same id

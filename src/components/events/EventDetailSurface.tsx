@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { differenceInCalendarDays, format } from "date-fns";
-import { ArrowLeft, ArrowUpRight, ListPlus, Pencil, Plus, Tag as TagIcon, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, ListPlus, Pencil, Plus, SkipForward, Tag as TagIcon, Trash2 } from "lucide-react";
 
 import { AppHeader } from "@/components/AppHeader";
 import { BackLink } from "@/components/shell/BackLink";
@@ -31,6 +31,7 @@ import { useCachedQuery } from "@/hooks/use-cached-query";
 import { useOptimisticTagIds } from "@/hooks/use-entity-tags";
 import { useSettled } from "@/hooks/use-settled";
 import { useAllTags } from "@/hooks/use-tags";
+import { canSkip, useSkipEvent } from "@/hooks/use-skip-event";
 import { useEvent, useEventMaterializer, useOccurrences, useOpenEventTasks, useSubjectLabels, useThingAggregates } from "@/hooks/use-events";
 import { generateTaskForEvent } from "@/lib/events/materialize";
 import { eventStanding, updateEvent, type EventItem } from "@/lib/events/events";
@@ -99,6 +100,7 @@ function EventDetail({ event, tagIds }: { event: EventItem; tagIds: string[] }) 
   const openTasks = useOpenEventTasks(useMemo(() => [event], [event]));
   const { stats, next, due } = eventStanding(event, aggregates.get(subjectId), openTasks.get(event.id), now);
   const lastAtDate = stats.lastAt ? new Date(stats.lastAt) : null;
+  const skip = useSkipEvent();
 
   const commitTitle = () =>
     flush(() => {
@@ -210,11 +212,17 @@ function EventDetail({ event, tagIds }: { event: EventItem; tagIds: string[] }) 
             <EventHeatmap dates={occurrences.map((o) => o.at)} className="mt-2.5" />
 
             <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+              {canSkip(event) ? (
+                <button type="button" onClick={() => void skip(event.id)} title="Pass over the next round, with nothing logged" className={ACTION}>
+                  <SkipForward />
+                  Skip this time
+                </button>
+              ) : null}
               <button type="button" onClick={() => void makeTask()} title="Add a one-off task to your task list for this event" className={ACTION}>
                 <ListPlus />
                 Make a task
               </button>
-              <button type="button" onClick={() => setScheduleOpen(true)} className={ACTION}>
+              <button type="button" onClick={() => setScheduleOpen(true)} className={cn(ACTION, canSkip(event) && "col-span-2")}>
                 {s ? <Pencil /> : <Plus />}
                 {s ? "Edit schedule" : "Add schedule"}
               </button>

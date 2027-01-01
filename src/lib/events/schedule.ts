@@ -23,6 +23,8 @@ export interface DueInput {
   lastMaterializedKey: string | null;
   /** Last logged occurrence — the anchor for an `interval` schedule. */
   lastOccurrence?: Date | null;
+  /** Rounds up to this day (yyyy-MM-dd) were passed over with "Skip this time". */
+  skippedThrough?: string | null;
 }
 
 const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -101,6 +103,14 @@ export function keyDay(key: string): Date {
   return new Date(year, month - 1, day);
 }
 
+/** `nextOccurrenceOnOrAfter`, past the rounds that were skipped. An interval counts on from the skipped day. */
+function nextUnskipped(schedule: EventSchedule, from: Date, lastOccurrence?: Date | null, skippedThrough?: string | null): Date | null {
+  const next = nextOccurrenceOnOrAfter(schedule, from, lastOccurrence);
+  if (!next || !skippedThrough || occurrenceKey(next) > skippedThrough) return next;
+  const skipped = keyDay(skippedThrough);
+  return nextOccurrenceOnOrAfter(schedule, addDays(skipped, 1), skipped);
+}
+
 /**
  * The next occurrence to surface in the UI. Like `nextOccurrenceOnOrAfter`, but
  * if that occurrence's task has already been materialized (its key ==
@@ -113,8 +123,9 @@ export function nextScheduledOccurrence(
   from: Date,
   lastMaterializedKey: string | null,
   lastOccurrence?: Date | null,
+  skippedThrough?: string | null,
 ): Date | null {
-  const next = nextOccurrenceOnOrAfter(schedule, from, lastOccurrence);
+  const next = nextUnskipped(schedule, from, lastOccurrence, skippedThrough);
   if (next && lastMaterializedKey && occurrenceKey(next) === lastMaterializedKey) {
     return nextOccurrenceOnOrAfter(schedule, addDays(next, 1), next);
   }
@@ -176,7 +187,7 @@ export function describeSchedule(input: { schedule: EventSchedule | null; daysBe
  * (is the previous task still open?) is applied by the materializer, not here.
  */
 export function dueOccurrence(input: DueInput, today: Date): { occurrence: Date; key: string } | null {
-  const occurrence = nextOccurrenceOnOrAfter(input.schedule, today, input.lastOccurrence);
+  const occurrence = nextUnskipped(input.schedule, today, input.lastOccurrence, input.skippedThrough);
   if (!occurrence) return null;
   const key = occurrenceKey(occurrence);
   if (key === input.lastMaterializedKey) return null;

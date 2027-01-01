@@ -3,7 +3,7 @@ import { v5 as uuidv5 } from "uuid";
 import { db } from "@/lib/powersync/db";
 import { getCurrentUserId } from "@/lib/shared/auth";
 import { SYSTEM_PAGE_NAMESPACE, systemPageId } from "@/lib/notes/system-pages";
-import { dueOccurrence } from "@/lib/events/schedule";
+import { dueOccurrence, keyDay, nextScheduledOccurrence, occurrenceKey } from "@/lib/events/schedule";
 import {
   deleteOccurrence,
   logOccurrence,
@@ -21,7 +21,7 @@ import {
 } from "@/lib/events/events";
 import type { Task } from "@/lib/powersync/AppSchema";
 import { flushExecutes, flushUpdate } from "@/lib/shared/debounced-update";
-import { purgeEntity } from "@/lib/shared/trash";
+import { purgeEntity, restoreEntity, softDeleteEntity } from "@/lib/shared/trash";
 import { createTask } from "@/lib/tasks/create-task";
 
 /** An event's tag ids — membership lives in `entity_tags`, not `content.tags`. */
@@ -173,6 +173,57 @@ export async function trackCompletionLog(taskId: string): Promise<() => Promise<
   };
 }
 
+async function lastLogged(subjectId: string): Promise<Date | null> {
+  const row = await db.getOptional<{ last: string | null }>(
+    `SELECT MAX(json_extract(content, '$.at')) AS last FROM blocks WHERE type = ? AND deleted_at IS NULL AND ${OCCURRENCE_SUBJECT_SQL} = ?`,
+    [OCCURRENCE_BLOCK_TYPE, subjectId],
+  );
+  return row?.last ? new Date(row.last) : null;
+}
+
+/**
+ * Passes over an event's next round, with nothing logged: its open task goes to the trash,
+ * or the task is never made. Gives the undo, or null when there is nothing to skip.
+ */
+export async function skipOccurrence(eventId: string): Promise<(() => Promise<void>) | null> {
+  while (inFlight) await inFlight.catch(() => {});
+  const read = async () => {
+    const row = await db.getOptional<{ content: string | null }>(`SELECT content FROM blocks WHERE id = ? AND type = ? AND deleted_at IS NULL LIMIT 1`, [eventId, EVENT_BLOCK_TYPE]);
+    return row ? parseEventContent(row.content) : null;
+  };
+  const isOpen = async (taskId: string) => Boolean(await db.getOptional(`SELECT id FROM tasks WHERE id = ? AND state = 'pending'`, [taskId]));
+  const before = await read();
+  if (!before?.schedule || before.schedule.freq === "once") return null;
+  const { lastTaskId: taskId, lastMaterializedKey: key, lastLoggedKey, skippedThrough } = before;
+
+  // An edit to the task may still wait to be saved.
+  await flushExecutes();
+  if (taskId) await flushUpdate(taskId, "tasks");
+  const open = taskId !== null && (await isOpen(taskId));
+  // A task made by hand is no round of the schedule, so it stays.
+  const made = open && key !== null && !key.startsWith("manual:");
+  const now = new Date();
+  const next = made ? keyDay(key) : nextScheduledOccurrence(before.schedule, now, key, await lastLogged(before.subjectId ?? eventId), skippedThrough);
+  if (!next) return null;
+  const round = occurrenceKey(next);
+  // A late interval counts on from today, or its next round could be past as well.
+  const through = before.schedule.freq === "interval" && next < now ? occurrenceKey(now) : round;
+
+  if (made) await softDeleteEntity("task", taskId);
+  await restoreScheduleSlot(eventId, { skippedThrough: through, ...((made || !open) && { lastMaterializedKey: round, lastTaskId: null }) });
+
+  return async () => {
+    while (inFlight) await inFlight.catch(() => {});
+    const later = await read();
+    if (!later) return;
+    // The round after it may have its task by now.
+    const { lastTaskId: laterTask, lastMaterializedKey: laterKey } = later;
+    if (laterTask && laterKey && laterTask !== taskId && laterTask === scheduledTaskId(eventId, laterKey) && (await isOpen(laterTask))) await purgeEntity("task", laterTask);
+    if (made) await restoreEntity("task", taskId);
+    await restoreScheduleSlot(eventId, { lastTaskId: taskId, lastMaterializedKey: key, lastLoggedKey, skippedThrough });
+  };
+}
+
 async function runMaterialize(): Promise<number> {
   const userId = await getCurrentUserId();
   if (!userId) return 0;
@@ -214,14 +265,7 @@ async function runMaterialize(): Promise<number> {
     if (!thing.active || !thing.schedule) continue;
 
     // (2) Due → materialize. An interval schedule is anchored to the last log.
-    let lastOccurrence: Date | null = null;
-    if (thing.schedule.freq === "interval") {
-      const agg = await db.getOptional<{ last: string | null }>(
-        `SELECT MAX(json_extract(content, '$.at')) AS last FROM blocks WHERE type = ? AND deleted_at IS NULL AND ${OCCURRENCE_SUBJECT_SQL} = ?`,
-        [OCCURRENCE_BLOCK_TYPE, subjectId],
-      );
-      lastOccurrence = agg?.last ? new Date(agg.last) : null;
-    }
+    const lastOccurrence = thing.schedule.freq === "interval" ? await lastLogged(subjectId) : null;
 
     const due = dueOccurrence(
       {
@@ -229,6 +273,7 @@ async function runMaterialize(): Promise<number> {
         daysBefore: thing.daysBefore,
         lastMaterializedKey: thing.lastMaterializedKey,
         lastOccurrence,
+        skippedThrough: thing.skippedThrough,
       },
       now,
     );

@@ -8,6 +8,8 @@ const h = vi.hoisted(() => ({
   occurrences: [] as unknown[],
   aggregates: new Map<string, unknown>(),
   openTasks: new Map<string, Date>(),
+  skip: vi.fn(),
+  undoSkip: vi.fn(async () => {}),
   path: "/events/e1",
   push: vi.fn(),
   replace: vi.fn(),
@@ -44,7 +46,7 @@ vi.mock("@/hooks/use-new-item-param", () => ({ useNewItemParam: () => {} }));
 vi.mock("@/hooks/use-search-index", () => ({ useSearchIndexReady: () => false }));
 vi.mock("@/lib/search/occurrences", () => ({ searchOccurrences: vi.fn(async () => []) }));
 vi.mock("@/lib/links/links", () => ({ reconcileEntityRefs: vi.fn() }));
-vi.mock("@/lib/events/materialize", () => ({ generateTaskForEvent: h.generate }));
+vi.mock("@/lib/events/materialize", () => ({ generateTaskForEvent: h.generate, skipOccurrence: h.skip }));
 vi.mock("@/lib/powersync/db", () => ({ db: {} }));
 vi.mock("@/lib/events/events", async (original) => ({
   ...(await original<typeof import("@/lib/events/events")>()),
@@ -84,7 +86,7 @@ const ago = (days: number) => new Date(Date.now() - days * DAY).toISOString();
 const anEvent = (patch: Partial<EventItem> = {}): EventItem => ({
   id: "e1", title: "Plank", link: "", taskTitle: "", taskLink: "", priority: "medium", schedule: null, daysBefore: 3,
   defaultPlace: "", subjectKind: null, subjectId: null, active: true, lastMaterializedKey: null, lastTaskId: null,
-  lastLoggedKey: null, createdAt: "", sortRank: "a", ...patch,
+  lastLoggedKey: null, skippedThrough: null, createdAt: "", sortRank: "a", ...patch,
 });
 const anEntry = (patch: Partial<Occurrence> = {}): Occurrence => ({
   id: "o1", thingId: "e1", subjectId: "e1", at: ago(0), action: "Did", place: "", note: "Two minutes", source: "manual", subjectKind: "event", ...patch,
@@ -98,6 +100,7 @@ beforeEach(() => {
   h.occurrences = [];
   h.aggregates = new Map();
   h.openTasks = new Map();
+  h.skip.mockResolvedValue(h.undoSkip);
   h.path = "/events/e1";
 });
 
@@ -216,6 +219,20 @@ describe("an event card", () => {
     h.generate.mockResolvedValue(null);
     await make();
     expect((await screen.findByText(/Name the event first/)).closest("[data-kind]")?.getAttribute("data-kind")).toBe("failed");
+  });
+
+  it("skips a round from its menu, and takes that back", async () => {
+    const { unmount } = show(<EventCard event={anEvent({ schedule: { freq: "once", date: "2027-01-05" } })} />);
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    await screen.findByRole("menuitem", { name: "Delete" });
+    expect(screen.queryByRole("menuitem", { name: "Skip this time" })).toBeNull();
+    unmount();
+    show(<EventCard event={anEvent({ schedule: { freq: "monthly", day: 5 } })} />);
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Skip this time" }));
+    expect(h.skip).toHaveBeenCalledWith("e1");
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    expect(h.undoSkip).toHaveBeenCalledOnce();
   });
 
   it("pauses from its menu only when it has a schedule", async () => {

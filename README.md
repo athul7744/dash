@@ -104,6 +104,7 @@ An event is anything you want a history of: servicing the car, watering a plant,
 Add a schedule, and Dash makes a task before each one is due and logs the event when you finish it. You can also log events on a note, bookmark or quote.
 
 - **Upcoming** lists what is scheduled, soonest first, with anything late at the top
+- Skip a round when you don't need it, with nothing logged
 
 ### Capture
 

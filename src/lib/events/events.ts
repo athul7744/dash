@@ -60,6 +60,8 @@ export interface EventItem {
   lastTaskId: string | null;
   /** Occurrence key already logged from the scheduled loop (dedupes completion-log). */
   lastLoggedKey: string | null;
+  /** Rounds up to this day (yyyy-MM-dd) were passed over with "Skip this time". */
+  skippedThrough: string | null;
   createdAt: string;
   sortRank: string;
 }
@@ -138,6 +140,7 @@ export function parseEventContent(raw: string | null | undefined): EventContent 
     lastMaterializedKey: null,
     lastTaskId: null,
     lastLoggedKey: null,
+    skippedThrough: null,
     createdAt: "",
   };
   try {
@@ -157,6 +160,7 @@ export function parseEventContent(raw: string | null | undefined): EventContent 
       lastMaterializedKey: typeof parsed.lastMaterializedKey === "string" ? parsed.lastMaterializedKey : null,
       lastTaskId: typeof parsed.lastTaskId === "string" ? parsed.lastTaskId : null,
       lastLoggedKey: typeof parsed.lastLoggedKey === "string" ? parsed.lastLoggedKey : null,
+      skippedThrough: typeof parsed.skippedThrough === "string" ? parsed.skippedThrough : null,
       createdAt: typeof parsed.createdAt === "string" ? parsed.createdAt : "",
     };
   } catch {
@@ -222,6 +226,7 @@ export async function createEvent(input: CreateEventInput = {}): Promise<string>
     lastMaterializedKey: null,
     lastTaskId: null,
     lastLoggedKey: null,
+    skippedThrough: null,
     createdAt: now,
   };
   await db.execute(
@@ -244,7 +249,8 @@ export async function updateEvent(
   if (Object.keys(contentPatch).length === 0) return;
   const current = await readEventContent(id);
   if (!current) return;
-  await writeEventContent(id, { ...current, ...contentPatch });
+  // A skip was of a round of the old schedule.
+  await writeEventContent(id, { ...current, ...contentPatch, ...(contentPatch.schedule !== undefined && { skippedThrough: null }) });
 }
 
 /** Flip a thing's active flag (pausing stops materialization). */
@@ -276,10 +282,10 @@ export async function markLogged(id: string, key: string): Promise<void> {
   await writeEventContent(id, { ...current, lastLoggedKey: key });
 }
 
-/** Put the scheduler's own fields back, for an Undo of what it did since. */
+/** Set the scheduler's own fields: to skip a round, or for an Undo of what it did since. */
 export async function restoreScheduleSlot(
   id: string,
-  slot: Partial<Pick<EventContent, "lastTaskId" | "lastMaterializedKey" | "lastLoggedKey" | "active">>,
+  slot: Partial<Pick<EventContent, "lastTaskId" | "lastMaterializedKey" | "lastLoggedKey" | "skippedThrough" | "active">>,
 ): Promise<void> {
   const current = await readEventContent(id);
   if (!current) return;
@@ -409,7 +415,7 @@ const GAPS_UNTIL_STOPPED = 5;
  * usual gap decides, once there are enough days to know one and until it has clearly stopped.
  */
 export function eventStanding(
-  event: Pick<EventContent, "schedule" | "active" | "lastMaterializedKey"> | null,
+  event: Pick<EventContent, "schedule" | "active" | "lastMaterializedKey" | "skippedThrough"> | null,
   log: ThingLog | undefined,
   openTask: Date | null | undefined,
   now: Date,
@@ -419,7 +425,7 @@ export function eventStanding(
   const gap = days >= 2 && firstAt && lastAt ? Math.max(1, (Date.parse(lastAt) - Date.parse(firstAt)) / (days - 1) / MS_PER_DAY) : null;
   const since = lastAt ? (now.getTime() - Date.parse(lastAt)) / MS_PER_DAY : null;
   const overdue = !schedule && days >= DAYS_TO_KNOW_A_GAP && gap !== null && since !== null && since > Math.max(gap * 1.15, gap + 1) && since <= gap * GAPS_UNTIL_STOPPED;
-  const next = openTask ?? (schedule && event?.active ? nextScheduledOccurrence(schedule, now, event.lastMaterializedKey, lastAt ? new Date(lastAt) : null) : null);
+  const next = openTask ?? (schedule && event?.active ? nextScheduledOccurrence(schedule, now, event.lastMaterializedKey, lastAt ? new Date(lastAt) : null, event.skippedThrough) : null);
   return {
     stats: { count, lastAt, expectedGapDays: schedule?.freq === "interval" ? schedule.days : gap },
     next,

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { format, isThisYear, isToday, isYesterday, parseISO } from "date-fns";
+import { differenceInCalendarDays, format, isThisYear, isToday, isYesterday, parseISO } from "date-fns";
 import { MapPin, Plus, Search } from "lucide-react";
 
 import { AppHeader } from "@/components/AppHeader";
@@ -53,16 +53,23 @@ function HL({ text, className }: { text: string; className?: string }) {
 }
 
 const eventsApp = getApp("events");
-type Tab = "all" | "scheduled" | "overdue" | "timeline";
+type Tab = "all" | "upcoming" | "overdue" | "timeline";
 const TABS: Array<{ value: Tab; label: string }> = [
   { value: "all", label: "All" },
-  { value: "scheduled", label: "Scheduled" },
+  { value: "upcoming", label: "Upcoming" },
   { value: "overdue", label: "Overdue" },
   { value: "timeline", label: "Timeline" },
 ];
-const HEADING: Record<Exclude<Tab, "timeline">, string> = { all: "All events", scheduled: "Scheduled", overdue: "Overdue" };
-const EMPTY: Record<Exclude<Tab, "timeline">, string> = { all: "No events with these tags.", scheduled: "Nothing is scheduled.", overdue: "Nothing is overdue." };
+const HEADING: Record<Exclude<Tab, "timeline">, string> = { all: "All events", upcoming: "Upcoming", overdue: "Overdue" };
+const EMPTY: Record<Exclude<Tab, "timeline">, string> = { all: "No events with these tags.", upcoming: "Nothing is scheduled.", overdue: "Nothing is overdue." };
 const PAGE_SIZE = 24;
+
+/** Where a scheduled event goes in Upcoming, soonest first. */
+function whenDue(next: Date | null, now: Date): string {
+  if (!next) return "Paused";
+  const days = differenceInCalendarDays(next, now);
+  return days < 0 ? "Late" : days === 0 ? "Today" : days <= 7 ? "Next 7 days" : days <= 30 ? "Next 30 days" : "Later";
+}
 
 /** "Today", "Sat, 19 December", and the year once it is not this one. */
 function dayLabel(dayKey: string): string {
@@ -110,8 +117,10 @@ export default function EventsPage() {
 
     const eventRows = events.map((e) => {
       const agg = aggregates.get(e.subjectId ?? e.id);
-      const { stats, due } = eventStanding(e, agg, openTasks.get(e.id), now);
-      return { type: "event" as const, key: e.id, event: e, agg, scheduled: e.schedule != null, overdue: due?.tone === "late", lastMs: stats.lastAt ? Date.parse(stats.lastAt) : 0 };
+      const { stats, next, due } = eventStanding(e, agg, openTasks.get(e.id), now);
+      // A one-off is over once its task is done.
+      const scheduled = next !== null || (e.schedule !== null && e.schedule.freq !== "once");
+      return { type: "event" as const, key: e.id, event: e, agg, scheduled, next, overdue: due?.tone === "late", lastMs: stats.lastAt ? Date.parse(stats.lastAt) : 0 };
     });
 
     // Non-event subjects that carry occurrences come straight from the SQL
@@ -120,14 +129,15 @@ export default function EventsPage() {
       .filter(([id]) => !eventSubjectIds.has(id))
       .map(([id, agg]) => {
         const { stats, due } = eventStanding(null, agg, null, now);
-        return { type: "subject" as const, key: id, subjectId: id, subjectKind: agg.kind, agg, scheduled: false, overdue: due?.tone === "late", lastMs: stats.lastAt ? Date.parse(stats.lastAt) : 0 };
+        return { type: "subject" as const, key: id, subjectId: id, subjectKind: agg.kind, agg, scheduled: false, next: null, overdue: due?.tone === "late", lastMs: stats.lastAt ? Date.parse(stats.lastAt) : 0 };
       });
 
     const all = [...eventRows, ...subjectRows].filter((c) => {
-      if (tab === "scheduled") return c.scheduled;
+      if (tab === "upcoming") return c.scheduled;
       if (tab === "overdue") return c.overdue;
       return true;
     });
+    if (tab === "upcoming") return all.sort((a, b) => (a.next?.getTime() ?? Infinity) - (b.next?.getTime() ?? Infinity) || b.lastMs - a.lastMs);
     all.sort((a, b) => Number(b.overdue) - Number(a.overdue) || b.lastMs - a.lastMs);
     return all;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -161,6 +171,18 @@ export default function EventsPage() {
   }, [cards, cardTags, filterTagIds]);
 
   const visibleCards = useMemo(() => filteredCards.slice(0, loadedCount), [filteredCards, loadedCount]);
+  // Upcoming is in groups by when each is due. The rest is one list, headed even when it is empty.
+  const groups = useMemo(() => {
+    if (tab === "timeline") return [];
+    if (tab !== "upcoming") return [{ label: HEADING[tab], count: filteredCards.length, cards: visibleCards }];
+    const labels = filteredCards.map((c) => whenDue(c.next, now));
+    return [...new Set(labels)].map((label) => ({
+      label,
+      count: labels.filter((other) => other === label).length,
+      cards: visibleCards.filter((_, i) => labels[i] === label),
+    })).filter(({ cards }) => cards.length > 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, filteredCards, visibleCards]);
   const hasMoreCards = visibleCards.length < filteredCards.length;
 
   // Subject labels: only the visible cards on browse; all subjects (for name
@@ -309,8 +331,6 @@ export default function EventsPage() {
           </EmptyState>
         ) : tab !== "timeline" ? (
           <>
-            <CollectionHeading label={HEADING[tab]} count={filteredCards.length} className="mb-3 sm:mb-4" />
-
             {filteredCards.length === 0 ? (
               <EmptyState
                 action={
@@ -326,9 +346,13 @@ export default function EventsPage() {
             ) : null}
 
             {/* content-visibility keeps off-screen cards from costing layout/paint. */}
-            <div key={tab} className="relative animate-fade-slide-in columns-1 gap-[18px] md:columns-2 lg:columns-3">
+            <div key={tab} className="animate-fade-slide-in">
+            {groups.map(({ label, count, cards }) => (
+            <section key={label} className="not-first:mt-5 sm:not-first:mt-4">
+              <CollectionHeading label={label} count={count} late={label === "Late"} className="mb-3 sm:mb-4" />
+              <div className="relative columns-1 gap-[18px] md:columns-2 lg:columns-3">
               <LeavingItems>
-              {visibleCards.map((c) => (
+              {cards.map((c) => (
                 <LeavingItem key={c.key} className="mb-3 break-inside-avoid [content-visibility:auto] [contain-intrinsic-size:auto_160px] sm:mb-[18px]">
                   {c.type === "event" ? (
                     <EventCard event={c.event} aggregate={c.agg} openTask={openTasks.get(c.event.id)} months={months.get(c.event.subjectId ?? c.event.id) ?? NO_MONTHS} placeSuggestions={placeSuggestions} tagIds={cardTags.get(c.event.id) ?? []} />
@@ -338,6 +362,9 @@ export default function EventsPage() {
                 </LeavingItem>
               ))}
               </LeavingItems>
+              </div>
+            </section>
+            ))}
             </div>
 
             {hasMoreCards ? (

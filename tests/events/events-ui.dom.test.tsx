@@ -164,6 +164,26 @@ describe("the events page", () => {
     expect(screen.getByRole("heading", { name: "Plank" })).toBeTruthy();
   });
 
+  it("puts what is due next first in Upcoming, by when", () => {
+    const at = (days: number) => new Date(Date.now() + days * DAY);
+    h.events = [
+      anEvent({ id: "log", title: "Call Mum" }),
+      anEvent({ id: "done", title: "Passport", schedule: { freq: "once", date: "2020-01-01" }, active: false }),
+      anEvent({ id: "off", title: "Gym", schedule: { freq: "weekly", weekday: 1 }, active: false }),
+      anEvent({ id: "far", title: "Car service", schedule: { freq: "interval", days: 180 } }),
+      anEvent({ id: "near", title: "Plants", schedule: { freq: "interval", days: 3 } }),
+      anEvent({ id: "late", title: "Rent", schedule: { freq: "monthly", day: 5 }, lastTaskId: "t5" }),
+    ];
+    h.aggregates = new Map(["far", "near"].map((id) => [id, { count: 1, days: 1, firstAt: ago(1), lastAt: ago(1), kind: "event" }]));
+    h.openTasks = new Map([["late", at(-3)]]);
+    show(<EventsPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Upcoming" }));
+    expect(screen.getAllByRole("heading").map((heading) => heading.textContent).filter((text) => !/Events/.test(text ?? ""))).toEqual([
+      "Late", "Rent", "Next 7 days", "Plants", "Later", "Car service", "Paused", "Gym",
+    ]);
+    expect(screen.getByText("3 days late")).toBeTruthy();
+  });
+
   it("groups the timeline by day and filters it by note", () => {
     h.events = [anEvent()];
     h.occurrences = [anEntry(), anEntry({ id: "o2", action: "Did", note: "Sore", at: ago(1) })];

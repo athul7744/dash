@@ -921,7 +921,7 @@ Files in `src/lib/events/`:
 
 `src/hooks/use-events.ts` holds the live queries. `useThingAggregates` counts in SQL, so the cards never load every entry. `useSubjectLabels` finds the names of other apps' items.
 
-**Cards and Timeline.** All, Scheduled and Overdue show cards, filtered by tag with `TagFilterButton`. Every card's tags are read up front, because the filter runs before the list is cut to what is on screen. The Timeline lists entries, newest first; its search (`searchOccurrences`) covers the whole history and shows up to 300, with the matches marked.
+**Cards and Timeline.** All, Upcoming and Overdue show cards, filtered by tag with `TagFilterButton`. Every card's tags are read up front, because the filter runs before the list is cut to what is on screen. Upcoming has what is scheduled, soonest first, under Late, Today, Next 7 days, Next 30 days, Later and Paused. The Timeline lists entries, newest first; its search (`searchOccurrences`) covers the whole history and shows up to 300, with the matches marked.
 
 Components (`src/components/events/`):
 

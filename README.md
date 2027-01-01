@@ -103,6 +103,8 @@ An event is anything you want a history of: servicing the car, watering a plant,
 
 Add a schedule, and Dash makes a task before each one is due and logs the event when you finish it. You can also log events on a note, bookmark or quote.
 
+- **Upcoming** lists what is scheduled, soonest first, with anything late at the top
+
 ### Capture
 
 - **On Android,** install Dash and share a link or text to it from any app

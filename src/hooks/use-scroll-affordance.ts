@@ -19,7 +19,7 @@ import { useEffect, type RefObject } from "react";
 export function useScrollAffordance(ref: RefObject<HTMLElement | null>, childCount: number): void {
   useEffect(() => {
     const scroller = ref.current;
-    if (!scroller) return;
+    if (!scroller || typeof IntersectionObserver === "undefined") return;
 
     const first = scroller.firstElementChild;
     const last = scroller.lastElementChild;

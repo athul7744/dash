@@ -7,6 +7,23 @@ import { primeAttachmentsLocal, syncAttachmentsAfterSync } from '../storage/atta
 import { watchLockedCopies } from '../notes/locked/clear-copies';
 import { clearRememberedQueries } from '@/hooks/use-cached-query';
 
+/**
+ * The browser can freeze a page someone leaves, to show it again on Back. One frozen in the
+ * middle of a query keeps its turn at the database, and the next page waits until the browser
+ * drops it. It drops a frozen page when another asks for a lock that page holds, so each page
+ * holds one of its own, and a new page asks for the others'. An open tab just keeps its lock.
+ */
+const PAGE_LOCK = "dash-page-";
+if (typeof window !== "undefined" && navigator.locks) {
+  const { locks } = navigator;
+  void locks.request(PAGE_LOCK + crypto.randomUUID(), () => new Promise(() => {}));
+  void locks.query().then(({ held = [] }) => {
+    for (const { name } of held) {
+      if (name?.startsWith(PAGE_LOCK)) locks.request(name, { signal: AbortSignal.timeout(200) }, () => {}).catch(() => {});
+    }
+  });
+}
+
 export const db = new PowerSyncDatabase({
   schema: AppSchema,
   database: {

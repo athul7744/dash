@@ -1149,6 +1149,8 @@ Tracker numbers also use `tabular-nums`.
 
 `src/lib/powersync/db.ts` has `initLocal()`, `connectCloud()`, `reconnectCloud()` and `resetLocalDatabase()`. `initLocal` also opens the search index. The provider asks for persistent storage, so the browser doesn't clear the database. The connector is described under [PowerSync integration](#powersync-integration).
 
+**Pages frozen for Back.** The browser can freeze a page someone leaves, and one frozen in the middle of a query keeps the database from the next page. So each page holds a lock named `dash-page-…`, and a new page asks for the others', which makes the browser drop the frozen ones. Back then loads Dash again. Going between screens inside the app is not affected.
+
 **Uploads the server refuses**
 
 - A refused change goes to the local-only table `rejected_uploads`, and the rest upload. Settings lists it, to try again or discard (`src/lib/powersync/rejected-uploads.ts`).

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { Plus } from "lucide-react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ prefetch: vi.fn(), push: vi.fn() }), usePathname: () => "/tasks" }));
@@ -44,6 +45,19 @@ describe("what steps aside for the keyboard", () => {
     unmount();
     render(<PhoneAppBar tools={<button type="button">Undo</button>} />);
     expect(away("app-bar")).toBe(false);
+  });
+});
+
+describe("MainButton", () => {
+  it("has two presses in one pill with a side, and steps aside whole", () => {
+    const pressed: string[] = [];
+    render(<MainButton action={{ label: "New note", onClick: () => pressed.push("note"), side: { label: "New folder", icon: Plus, onClick: () => pressed.push("folder") } }} placement="phone" />);
+    const pill = document.querySelector("[data-slot=main-button]")!;
+    expect(pill.hasAttribute("data-keyboard-away")).toBe(true);
+    expect(within(pill as HTMLElement).getAllByRole("button")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "New folder" }));
+    fireEvent.click(screen.getByRole("button", { name: "New note" }));
+    expect(pressed).toEqual(["folder", "note"]);
   });
 });
 

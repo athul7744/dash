@@ -1,5 +1,7 @@
 "use client";
 
+import { FolderPlus } from "lucide-react";
+
 import { AppHeader } from "@/components/AppHeader";
 import { NoteScreenSkeleton, NotesGraphControlsSkeleton, NotesGraphSkeleton, NotesListBarSkeleton, NotesOverviewSkeleton } from "@/components/notes/NotesPageSkeleton";
 import { MainButton } from "@/components/shell/MainButton";
@@ -19,7 +21,7 @@ export function NotesLoadingSkeleton({ mode = "overview" }: { mode?: "overview" 
     <div className="flex h-full w-full min-w-0 flex-col overflow-hidden bg-background">
       {mode === "overview" ? (
         <>
-          <AppHeader app={notesApp} mainAction={NEW_NOTE}>
+          <AppHeader app={notesApp} mainAction={{ ...NEW_NOTE, side: { label: "New folder", icon: FolderPlus, onClick: () => {}, disabled: true } }}>
             <NotesListBarSkeleton />
           </AppHeader>
           <main className="flex-1 overflow-hidden px-4 pt-2.5 sm:px-6 sm:pt-4">

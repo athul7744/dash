@@ -78,7 +78,7 @@ The local database is the source of truth while the app runs:
 
 - `src/components/shell/*`: the parts every screen is built from.
   - `AppBar.tsx`: `AppLinks` (desktop), `PhoneAppBar`, and `MoreMenu`, which holds the screen's items, then Year, Graph, Tags, Trash, the guide and Settings. An open note passes `isLong`, which puts the places under "Go to".
-  - `MainButton.tsx`: `MainButton` takes a `MainAction` (`label`, `onClick`, optional `icon` and `disabled`). `PhoneFloat` holds a screen's own control at the same height.
+  - `MainButton.tsx`: `MainButton` takes a `MainAction` (`label`, `onClick`, optional `icon` and `disabled`). A `side` puts a second thing to add in the same pill, as an icon on the right behind a thin line. Notes has New folder there. `PhoneFloat` holds a screen's own control at the same height.
   - `KeyboardInset.tsx`: publishes the height the on-screen keyboard covers as `--keyboard-inset`, and ignores a pinch zoom. It keeps the field being typed in above the keyboard and a note's tools.
   - While a keyboard is up, `<html>` has `data-keyboard`, which hides everything marked `data-keyboard-away`. That is not `data-tabbing`, which `FocusRings` sets while the Tab key is in use.
   - `SystemBarColor.tsx`: gives a phone's status bar the background of the element it is put in. A screen with another color at its top edge needs its own.

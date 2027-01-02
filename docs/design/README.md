@@ -49,6 +49,7 @@ A screen with no desktop board follows the phone-to-desktop table in [Parts](scr
 - **Bookmarks** can show as cards, a list or tiles.
 - **Journal** entries are yellow wherever they are written.
 - **The desktop search field** becomes an icon when the header is tight.
+- **Titles** are in Bricolage Grotesque unless the user picks another font. The boards use Fraunces.
 - **Accents** are more saturated than the screens' boards, and Tasks is blue. [Scheme](screens/Scheme.html) has the values in use, from `src/app/globals.css`.
 - **Hours** in Tracker and Day use the item colors as they are, with a black or white label, the same as the ring. The boards use darker fills with white labels.
 - **Tracker** numbers every hour, swipes between weeks, and has undo and redo.

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Lora, Fraunces, Hanken_Grotesk, Bricolage_Grotesque, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { DEFAULT_DISPLAY_FONT, DISPLAY_FONT_STORAGE_KEY } from "@/lib/shared/display-font";
 import { DRIFT_STORAGE_KEY } from "@/lib/shared/drift";
 import { ThemeProvider } from "@/components/theme-provider";
 import { PowerSyncProvider } from "@/components/powersync-provider";
@@ -31,7 +32,7 @@ const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono"
 // and a background told to hold still never moves.
 // Targets <body> (where the --font-* vars live); the inline script is body's
 // first child, so document.body already exists when it runs.
-const BODY_PREFS_INIT = `try{var f=localStorage.getItem("display-font");if(f&&f!=="fraunces")document.body.setAttribute("data-display-font",f);if(localStorage.getItem("${DRIFT_STORAGE_KEY}")==="off")document.body.setAttribute("data-drift","off")}catch(e){}`;
+const BODY_PREFS_INIT = `try{var f=localStorage.getItem("${DISPLAY_FONT_STORAGE_KEY}");if(f&&f!=="${DEFAULT_DISPLAY_FONT}")document.body.setAttribute("data-display-font",f);if(localStorage.getItem("${DRIFT_STORAGE_KEY}")==="off")document.body.setAttribute("data-drift","off")}catch(e){}`;
 
 export const metadata: Metadata = {
   title: "Dash.",

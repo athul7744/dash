@@ -1104,7 +1104,7 @@ Four roles, set as Tailwind tokens in `src/app/globals.css`:
 | Role | Font | Used for |
 | --- | --- | --- |
 | `font-sans` | Inter | Body text |
-| `font-heading` | The user's choice: Fraunces (default), Hanken Grotesk, Lora or Bricolage Grotesque | Titles, section headings, tabs, filter pills, filled buttons |
+| `font-heading` | The user's choice: Bricolage Grotesque (default), Fraunces, Hanken Grotesk or Lora | Titles, section headings, tabs, filter pills, filled buttons |
 | `font-serif` | Lora | The journal, greetings, empty states, quiet lines such as counts |
 | `font-mono` | Geist Mono | Code and query blocks, math, logs |
 

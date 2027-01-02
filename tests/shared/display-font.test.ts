@@ -9,10 +9,10 @@ import {
 describe("display-font config", () => {
   it("offers the four expected faces in order", () => {
     expect(DISPLAY_FONTS.map((f) => f.value)).toEqual([
+      "bricolage",
       "fraunces",
       "hanken",
       "lora",
-      "bricolage",
     ]);
   });
 

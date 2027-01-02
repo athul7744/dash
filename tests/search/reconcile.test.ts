@@ -21,7 +21,7 @@ it("reads each note's blocks in order, and catches a change made while it was re
     onChangeWithCallback: () => {},
     async getAll(sql: string, params?: unknown[]) {
       const rows = await sqlite.getAll(sql, params);
-      if (/FROM pages WHERE .*updated_at > \?/.test(sql)) {
+      if (/FROM pages WHERE .*search_seen/.test(sql)) {
         midRun?.();
         midRun = null;
       }
@@ -37,7 +37,7 @@ it("reads each note's blocks in order, and catches a change made while it was re
   }
   sqlite.insert("tasks", { id: "t1", title: "Buy milk", state: "pending", updated_at: "2026-01-01" });
 
-  const { ensureSearchIndex, primeSearchIndexLocal } = await import("@/lib/search/search-index");
+  const { CHANGED_NOTES_SQL, ensureSearchIndex, primeSearchIndexLocal } = await import("@/lib/search/search-index");
   const { searchEntities } = await import("@/lib/search/query");
   await ensureSearchIndex();
   await primeSearchIndexLocal();
@@ -49,4 +49,24 @@ it("reads each note's blocks in order, and catches a change made while it was re
   await primeSearchIndexLocal();
   await primeSearchIndexLocal();
   expect((await searchEntities("oat")).map((hit) => hit.id)).toEqual(["t1"]);
+
+  // Edited offline elsewhere: it arrives with an older time than what is here.
+  await sqlite.execute("UPDATE blocks SET content = ? WHERE id = 'n5-1'", [text("lighthouse")]);
+  await sqlite.execute("UPDATE pages SET updated_at = '2026-01-01T10:00' WHERE id = 'n5'");
+  await sqlite.execute("UPDATE tasks SET title = 'Buy rice', updated_at = '2025-12-31' WHERE id = 't1'");
+  await primeSearchIndexLocal();
+  expect((await searchEntities("lighthouse")).map((hit) => hit.id)).toEqual(["n5"]);
+  expect(await searchEntities('"quiet harbour"', { limit: 500 })).toHaveLength(149);
+  expect((await searchEntities("rice")).map((hit) => hit.id)).toEqual(["t1"]);
+
+  // Into the trash and back, with the time it had.
+  await sqlite.execute("UPDATE pages SET deleted_at = '2026-01-04' WHERE id = 'n5'");
+  await primeSearchIndexLocal();
+  expect(await searchEntities("lighthouse")).toEqual([]);
+  await sqlite.execute("UPDATE pages SET deleted_at = NULL WHERE id = 'n5'");
+  await primeSearchIndexLocal();
+  expect((await searchEntities("lighthouse")).map((hit) => hit.id)).toEqual(["n5"]);
+
+  // Nothing changed, nothing read again.
+  expect(await sqlite.getAll(CHANGED_NOTES_SQL)).toEqual([]);
 }, 30_000);

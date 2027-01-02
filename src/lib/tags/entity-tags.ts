@@ -17,8 +17,8 @@ import type { DbContext } from "@/lib/links/links";
 
 export type TagEntityKind = "task" | "bookmark" | "event" | "note" | "highlight";
 
-/** The table whose `updated_at` we bump so a tag change rides the search
- * reconciler's watermark (tag rows themselves have no updated_at). */
+/** The table whose `updated_at` we bump so the search reconciler sees
+ * a tag change (tag rows themselves have no updated_at). */
 const ENTITY_TABLE: Record<TagEntityKind, string> = {
   task: "tasks",
   bookmark: "blocks",
@@ -98,7 +98,7 @@ async function setEntityTagsInner(entityId: string, kind: TagEntityKind, tagIds:
     }
   }
 
-  // Bump the owning row so the search reconciler (watermark on updated_at)
+  // Bump the owning row so the search reconciler, which goes by `updated_at`,
   // re-derives this entity's tag aux — tag rows carry no updated_at of their own.
   if (changed) await bumpUpdatedAt(ctx, ENTITY_TABLE[kind], [entityId]);
 }

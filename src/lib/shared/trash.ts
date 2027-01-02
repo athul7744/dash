@@ -15,7 +15,7 @@ import { deleteEntityTags } from "@/lib/tags/entity-tags";
  * occurrence log) are left intact so a restore is lossless; the real cascade runs
  * only on permanent delete (`purgeEntity`, which delegates to the existing
  * hard-delete functions). `updated_at` is always bumped alongside the flag so the
- * search reconciler's watermark catches the change.
+ * search reconciler sees the change.
  */
 export type TrashKind = "bookmark" | "quote" | "event" | "note" | "task";
 

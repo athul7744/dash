@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
@@ -36,6 +36,18 @@ export function CardPanel({
   children: ReactNode;
 }) {
   const reduce = useReducedMotion();
+  // Just opened, the focus is still on the button that did it, outside the panel.
+  useEffect(() => {
+    if (!open) return;
+    const button = document.querySelector<HTMLElement>(`[aria-controls="${id}"]`);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      onClose();
+    };
+    button?.addEventListener("keydown", onKeyDown);
+    return () => button?.removeEventListener("keydown", onKeyDown);
+  }, [id, open, onClose]);
   const close = () => {
     document.querySelector<HTMLElement>(`[aria-controls="${id}"]`)?.focus({ preventScroll: true });
     onClose();

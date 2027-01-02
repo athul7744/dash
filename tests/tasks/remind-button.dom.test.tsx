@@ -47,3 +47,19 @@ it("keeps the last good number while the field is empty", async () => {
   fireEvent.blur(days);
   expect(days.value).toBe("4");
 });
+
+it("closes on Escape from the button that opened it, with nothing in the panel focused yet", async () => {
+  render(<Bell />);
+  const button = screen.getByRole("button", { name: "Reminders" });
+  const outside = vi.fn();
+  document.addEventListener("keydown", outside);
+  fireEvent.keyDown(button, { key: "Escape" });
+  expect(outside).toHaveBeenCalledTimes(1);
+  fireEvent.click(button);
+  expect(button.getAttribute("aria-expanded")).toBe("true");
+  fireEvent.keyDown(button, { key: "Escape" });
+  expect(button.getAttribute("aria-expanded")).toBe("false");
+  // A dialog around the card stays open.
+  expect(outside).toHaveBeenCalledTimes(1);
+  document.removeEventListener("keydown", outside);
+});

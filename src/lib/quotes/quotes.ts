@@ -73,10 +73,10 @@ export function parseQuoteContent(raw: string | null | undefined): QuoteContent 
 }
 
 /** Append a new quote to the collection. Returns the new block id. */
-export async function createQuote(input: { text?: string; author?: string; link?: string; bookmarkId?: string } = {}): Promise<string> {
+export async function createQuote(input: { id?: string; text?: string; author?: string; link?: string; bookmarkId?: string } = {}): Promise<string> {
   const pageId = await ensureQuotesPage();
   const userId = await getCurrentUserId();
-  const id = uuidv4();
+  const id = input.id ?? uuidv4();
   const now = new Date().toISOString();
   const sortRank = await nextSortRank(pageId, QUOTE_BLOCK_TYPE);
   const content: QuoteContent = {

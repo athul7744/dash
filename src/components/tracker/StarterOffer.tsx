@@ -6,11 +6,10 @@ import { useToast } from "@/components/toast/ToastProvider";
 import { Button } from "@/components/ui/button";
 import { useStarters } from "@/hooks/use-starters";
 import { logger } from "@/lib/shared/logger";
+import { STARTERS_DECLINED_KEY } from "@/lib/shared/starter-id";
 import { cn } from "@/lib/shared/utils";
 import { getActivityDotClass } from "@/lib/tracker/activities";
 import { addStarters } from "@/lib/tracker/starters";
-
-export const STARTERS_DECLINED_KEY = "starters-declined";
 
 /** Offers the ready-made activities and moods while there are none. Settings has them for later. */
 export function StarterOffer() {

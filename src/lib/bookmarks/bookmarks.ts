@@ -87,11 +87,11 @@ export function parseBookmarkContent(raw: string | null | undefined): BookmarkCo
 
 /** Append a new bookmark to the collection. Returns the new block id. */
 export async function createBookmark(
-  input: { url: string; title?: string; note?: string; tags?: string[]; unread?: boolean },
+  input: { id?: string; url: string; title?: string; note?: string; tags?: string[]; unread?: boolean },
 ): Promise<string> {
   const pageId = await ensureBookmarksPage();
   const userId = await getCurrentUserId();
-  const id = uuidv4();
+  const id = input.id ?? uuidv4();
   const now = new Date().toISOString();
   const sortRank = await nextSortRank(pageId, BOOKMARK_BLOCK_TYPE);
   const url = normalizeUrl(input.url);

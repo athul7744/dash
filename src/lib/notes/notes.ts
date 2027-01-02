@@ -53,7 +53,7 @@ function toJson(value: JsonValue | undefined) {
 }
 
 
-async function createNoteBlocks(inputs: CreateBlockInput[]) {
+export async function createNoteBlocks(inputs: CreateBlockInput[]) {
   if (inputs.length === 0) {
     return [] as string[];
   }
@@ -250,18 +250,18 @@ export async function createNoteFromText(title: string, body: string, folderId: 
 }
 
 /** A page with no blocks yet, its title given a number if another page has it. */
-export async function createUniqueNotePage(title: string, folderId: string | null = null): Promise<string> {
+export async function createUniqueNotePage(title: string, folderId: string | null = null, own: Pick<CreatePageInput, "id" | "properties"> = {}): Promise<string> {
   const base = normalizeNotePageTitle(title) || "Untitled";
   let pageId: string | null = null;
   for (let attempt = 1; attempt <= 5 && !pageId; attempt++) {
     const candidate = attempt === 1 ? base : `${base} (${attempt})`;
     try {
-      pageId = await createNotePage({ title: candidate, folderId });
+      pageId = await createNotePage({ ...own, title: candidate, folderId });
     } catch {
       // Title already exists — try the next suffix.
     }
   }
-  return pageId ?? (await createNotePage({ title: `${base} ${uuidv4().slice(0, 6)}`, folderId }));
+  return pageId ?? (await createNotePage({ ...own, title: `${base} ${uuidv4().slice(0, 6)}`, folderId }));
 }
 
 /**

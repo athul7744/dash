@@ -1,7 +1,6 @@
-import { v4 as uuidv4 } from "uuid";
-
 import { db } from "@/lib/powersync/db";
 import { getCurrentUserId } from "@/lib/shared/auth";
+import { starterId } from "@/lib/shared/starter-id";
 import { DEFAULT_ACTIVITIES } from "@/lib/tracker/activities";
 import { DEFAULT_MOODS } from "@/lib/tracker/moods";
 
@@ -34,13 +33,13 @@ export async function addStarters(): Promise<{ activities: number; moods: number
     for (const a of missing.activities) {
       await tx.execute(
         `INSERT INTO activity_types (id, user_id, name, color, category, created_at) VALUES (?, ?, ?, ?, ?, datetime('now'))`,
-        [uuidv4(), userId, a.name, a.color, a.category],
+        [starterId(), userId, a.name, a.color, a.category],
       );
     }
     for (const m of missing.moods) {
       await tx.execute(
         `INSERT INTO moods (id, user_id, label, color, value, created_at) VALUES (?, ?, ?, ?, ?, datetime('now'))`,
-        [uuidv4(), userId, m.label, m.color, m.value],
+        [starterId(), userId, m.label, m.color, m.value],
       );
     }
     return { activities: missing.activities.length, moods: missing.moods.length };

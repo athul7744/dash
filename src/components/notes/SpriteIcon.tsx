@@ -1,15 +1,17 @@
 import { cn } from "@/lib/shared/utils";
 
 /**
- * A Fluent Emoji by name, from its own file in /icons/emoji. An emoji character is
- * drawn as it is, by the device.
+ * A Fluent Emoji by name, from its own file in /icons/emoji unless `picture` has its
+ * SVG. An emoji character is drawn as it is, by the device.
  */
 export function SpriteIcon({
   name,
+  picture,
   size = 16,
   className,
 }: {
   name: string;
+  picture?: string;
   size?: number;
   className?: string;
 }) {
@@ -24,7 +26,7 @@ export function SpriteIcon({
 
   return (
     // eslint-disable-next-line @next/next/no-img-element -- a small local SVG has nothing to optimize
-    <img src={emojiSrc(name)} onLoad={showAtOnce} alt="" width={size} height={size} decoding="sync" draggable={false} className={cn("shrink-0", className)} style={{ width: size, height: size }} />
+    <img src={picture ? `data:image/svg+xml,${encodeURIComponent(picture)}` : emojiSrc(name)} onLoad={showAtOnce} alt="" width={size} height={size} decoding="sync" draggable={false} className={cn("shrink-0", className)} style={{ width: size, height: size }} />
   );
 }
 

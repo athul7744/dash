@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState, useRef, useEffect } from "react";
+import { useCallback, useMemo, useReducer, useState, useRef, useEffect } from "react";
 import { Search, X } from "lucide-react";
 
 import { cn } from "@/lib/shared/utils";
@@ -8,7 +8,7 @@ import { SpriteIcon, isEmoji } from "./SpriteIcon";
 
 import iconMetadata from "@/lib/notes/icon-metadata.json";
 
-type IconEntry = { n: string; t: string[]; c: string };
+type IconEntry = { n: string; t: string[]; c: string; tone?: number };
 
 const CATEGORIES = [
   { id: "all", label: "All" },
@@ -29,10 +29,9 @@ const CATEGORIES = [
 const COLS = 8;
 const ROW_HEIGHT = 36; // size-8 (32px) + gap (4px)
 const OVERSCAN = 3; // extra rows above/below viewport
+const LOAD_AHEAD = 12; // rows below those, whose pictures load before they are reached
 
-/** Half the set is a person or a hand in five skin tones. They show only when asked for by name. */
-const SKIN_TONE = /-(medium-light|medium-dark|light|medium|dark)(?=-|$)/;
-const plainNames = new Set((iconMetadata as IconEntry[]).map((icon) => icon.n));
+/** Skin tones show only when asked for by name. */
 const TONE_WORDS = ["light", "medium", "dark"];
 
 /** Fluent Emoji has no country flags; the device draws these. */
@@ -48,24 +47,37 @@ const flags = COUNTRIES.split(" ").map((code) => ({
 const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
 const wordsOf = (text: string) => text.toLowerCase().split(/[\s-]+/);
 
-const index = [...(iconMetadata as IconEntry[]), ...flags].map((icon) => ({
+const index = [...(iconMetadata as IconEntry[]), ...(flags as IconEntry[])].map((icon) => ({
   ...icon,
   label: isEmoji(icon.n) ? icon.t[1] : icon.n.replace(/-/g, " "),
   name: wordsOf(isEmoji(icon.n) ? icon.t[1] : icon.n),
   words: wordsOf([icon.n, ...icon.t].join(" ")),
-  // "horizontal-traffic-light" has no plain form, so it is no skin tone.
-  isTone: SKIN_TONE.test(icon.n) && plainNames.has(icon.n.replace(SKIN_TONE, "")),
+  // The file in /icons/emoji/sets that has its picture. Skin tones are in none, and the device draws an emoji character.
+  set: isEmoji(icon.n) || icon.tone ? null : icon.c,
 }));
+
+/** Each set's pictures by name, once loaded. A set that failed is empty, so its icons load one by one. */
+const sets = new Map<string, Record<string, string>>();
+const loading = new Map<string, Promise<void>>();
+
+function loadSet(set: string) {
+  const load = loading.get(set) ?? fetch(`/icons/emoji/sets/${set}.json`)
+    .then((answer) => (answer.ok ? answer.json() : Promise.reject()))
+    .then((pictures) => void sets.set(set, pictures))
+    .catch(() => void sets.set(set, {}));
+  loading.set(set, load);
+  return load;
+}
 
 /** What matches by its own name comes before what matches by a word about it. */
 export function findIcons(search: string, category = "all") {
   const text = search.trim();
   // An emoji typed or pasted is itself the answer.
-  if (EMOJI.test(text)) return [{ n: text, label: text }];
+  if (EMOJI.test(text)) return [{ n: text, label: text, set: null }];
   const asked = text ? wordsOf(text) : [];
   const matches = (words: string[]) => asked.every((word) => words.some((one) => one.startsWith(word)));
   const wantsTone = asked.length > 1 && asked.some((word) => TONE_WORDS.includes(word));
-  const found = index.filter((icon) => (category === "all" || icon.c === category) && (wantsTone || !icon.isTone) && matches(icon.words));
+  const found = index.filter((icon) => (category === "all" || icon.c === category) && (wantsTone || !icon.tone) && matches(icon.words));
   return asked.length === 0 ? found : [...found.filter((icon) => matches(icon.name)), ...found.filter((icon) => !matches(icon.name))];
 }
 
@@ -111,6 +123,16 @@ export function IconPickerPanel({
   const startRow = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN);
   const endRow = Math.min(totalRows, Math.ceil((scrollTop + viewportHeight) / ROW_HEIGHT) + OVERSCAN);
   const visibleIcons = filtered.slice(startRow * COLS, endRow * COLS);
+
+  const [, showLoaded] = useReducer((count: number) => count + 1, 0);
+  const wanted = [...new Set(filtered.slice(startRow * COLS, (endRow + LOAD_AHEAD) * COLS).map((icon) => icon.set))].join();
+  useEffect(() => {
+    let open = true;
+    for (const set of wanted.split(",")) if (set && !sets.has(set)) void loadSet(set).then(() => open && showLoaded());
+    return () => {
+      open = false;
+    };
+  }, [wanted]);
 
   return (
     <div className="flex w-72 flex-col gap-1.5">
@@ -189,7 +211,11 @@ export function IconPickerPanel({
                   )}
                   onClick={() => onSelect(icon.n)}
                 >
-                  <SpriteIcon name={icon.n} size={20} />
+                  {icon.set && !sets.has(icon.set) ? (
+                    <span className="size-5 rounded-full bg-muted" />
+                  ) : (
+                    <SpriteIcon name={icon.n} picture={icon.set ? sets.get(icon.set)?.[icon.n] : undefined} size={20} />
+                  )}
                 </button>
               ))}
             </div>

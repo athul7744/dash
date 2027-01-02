@@ -482,6 +482,7 @@ What the editor does:
 - **Cards and the keyboard:** a press on a query or any card never focuses the note, so only a field in it brings up a phone's keyboard.
 - **Icons:** pages, properties and highlights take a Fluent Emoji by name, or any emoji character.
   - Each is its own file in `public/icons/emoji` (`bun run generate:icons`), kept by the service worker once used.
+  - The picker shows dozens at once, so it takes its pictures from one file per category in `public/icons/emoji/sets`, loaded as you scroll near them. Skin tones are in none of them: those, and any icon whose set fails to load, use their own file.
   - `SpriteIcon` gives its `<img>` an `onLoad`. Without one, React holds a change of screen for up to 0.8s until new images load.
   - `findIcons` (`IconPickerPanel.tsx`) searches names, then related words. Skin tones show only when asked for ("waving hand dark").
 

@@ -1,6 +1,7 @@
 /**
- * Generates public/icons/emoji/*.svg and src/lib/notes/icon-metadata.json
- * from the @iconify-json/fluent-emoji-flat package.
+ * Generates public/icons/emoji/*.svg, public/icons/emoji/sets/*.json and
+ * src/lib/notes/icon-metadata.json from @iconify-json/fluent-emoji-flat.
+ * That package is not a dependency: `bun add --no-save` it first.
  *
  * Run: node scripts/generate-icons.mjs
  */
@@ -21,16 +22,15 @@ const height = pkg.height || 32;
 const icons = pkg.icons;
 const names = Object.keys(icons);
 
+const svg = (name) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${icons[name].body}</svg>`;
+
 // ── One small file each: a page loads only the ones it shows ──
 const out = resolve(root, "public/icons/emoji");
 rmSync(out, { recursive: true, force: true });
-mkdirSync(out, { recursive: true });
+mkdirSync(resolve(out, "sets"), { recursive: true });
 for (const name of names) {
-  writeFileSync(
-    resolve(out, `${name}.svg`),
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${icons[name].body}</svg>`,
-    "utf8",
-  );
+  writeFileSync(resolve(out, `${name}.svg`), svg(name), "utf8");
 }
 
 // ── Build metadata ──
@@ -90,16 +90,27 @@ function tagsFromName(name) {
   return [...nameWords, ...extra];
 }
 
+// Half the set is a person or a hand in five skin tones.
+const SKIN_TONE = /-(medium-light|medium-dark|light|medium|dark)(?=-|$)/;
+// "horizontal-traffic-light" has no plain form, so it is no skin tone.
+const isTone = (name) => SKIN_TONE.test(name) && name.replace(SKIN_TONE, "") in icons;
+
 const metadata = names.map((name) => ({
   n: name,
   t: tagsFromName(name),
   c: categorize(name),
+  ...(isTone(name) && { tone: 1 }),
 }));
 
 metadata.sort((a, b) => a.c.localeCompare(b.c) || a.n.localeCompare(b.n));
 
 mkdirSync(resolve(root, "src/lib/notes"), { recursive: true });
 writeFileSync(resolve(root, "src/lib/notes/icon-metadata.json"), JSON.stringify(metadata), "utf8");
+
+// ── One file per category for the picker, which shows dozens at once. Skin tones would triple them ──
+for (const [set, list] of Object.entries(Object.groupBy(metadata.filter((icon) => !icon.tone), (icon) => icon.c))) {
+  writeFileSync(resolve(out, `sets/${set}.json`), JSON.stringify(Object.fromEntries(list.map(({ n }) => [n, svg(n)]))), "utf8");
+}
 
 console.log(`✓ Generated ${names.length} Fluent Emoji files`);
 console.log(`✓ Metadata: src/lib/notes/icon-metadata.json (${(JSON.stringify(metadata).length / 1024).toFixed(0)}KB)`);

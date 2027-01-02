@@ -2,7 +2,7 @@
 
 /** What the icon picker finds, and that every icon it offers has its file. */
 
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 import { SpriteIcon, isEmoji } from "@/components/notes/SpriteIcon";
 import { findIcons } from "@/components/notes/IconPickerPanel";
@@ -12,6 +12,12 @@ const names = (search: string) => findIcons(search).map((icon) => icon.n);
 it("has a file for every icon it offers", () => {
   const files = new Set(readdirSync("public/icons/emoji"));
   expect(findIcons("").filter((icon) => !isEmoji(icon.n) && !files.has(`${icon.n}.svg`))).toEqual([]);
+});
+
+it("has every icon's picture in its set, the same as in its own file", () => {
+  const read = (file: string) => readFileSync(`public/icons/emoji/${file}`, "utf8").trim();
+  const sets = new Map(readdirSync("public/icons/emoji/sets").map((file) => [file.replace(".json", ""), JSON.parse(read(`sets/${file}`))]));
+  expect(findIcons("").filter((icon) => icon.set && sets.get(icon.set)?.[icon.n] !== read(`${icon.n}.svg`))).toEqual([]);
 });
 
 it("never makes a change of screen wait for an icon to load", () => {

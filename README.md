@@ -33,7 +33,7 @@ Press ⌘K (Ctrl K) anywhere to search every item, including the words inside yo
 </p>
 
 - Open tasks are grouped into overdue, today, upcoming and no date
-- A due date can have a time. The Android app reminds you at it; the web app shows it
+- A due date can have a time, and reminders on the days before it. The Android app reminds you at each; the web app shows them
 - Filter by state, tag or priority, and sort by date, priority or title, in either direction
 - On a phone, swipe a task right to finish it
 - Finished subtasks fold away

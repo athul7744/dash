@@ -9,7 +9,6 @@ import { RemindFields } from "@/components/tasks/RemindFields";
 import { useDerivedState } from "@/hooks/use-derived-state";
 import { useTaskReminders } from "@/hooks/use-task-reminders";
 import { logger } from "@/lib/shared/logger";
-import { IS_ANDROID_BUILD } from "@/lib/shared/storage-mode";
 import { cn } from "@/lib/shared/utils";
 import { describeRemind, remindTimes, type RemindPlan } from "@/lib/tasks/remind-plan";
 import { setTaskReminders } from "@/lib/tasks/task-reminders";
@@ -69,7 +68,7 @@ export function RemindPanel({ plan, due, onChange, ...panel }: PanelProps & { pl
       {plan ? (
         <div className="border-t border-border pt-2.5 text-[13px] leading-snug text-muted-foreground">
           <p role="status">{describeRemind(plan, due, new Date())}</p>
-          {IS_ANDROID_BUILD ? null : <p className="mt-1">Dash for Android rings them, on a phone that syncs.</p>}
+          <p className="mt-1">Dash for Android rings them, on a phone that syncs.</p>
         </div>
       ) : null}
     </CardPanel>

@@ -88,7 +88,7 @@ export const GUIDE: readonly GuideSection[] = [
     about: "Things that happen again and again: a haircut, a filter, a call home.",
     tips: [
       { name: "Log it", text: "Make an event once, then press Log each time it happens. Dash works out how often it does." },
-      { name: "Give it a schedule", text: "Dash then adds a task before each one is due, and logs the event when you finish the task." },
+      { name: "Give it a schedule", text: "Dash then adds a task before each one is due, with the reminders you choose, and logs the event when you finish the task." },
       { name: "Measure it", text: "Give it a unit, such as ₹ or km, and each entry can hold an amount. You see the total and the average." },
       { name: "See what is next", text: "Upcoming lists them by date. Skip a round when you don’t need it." },
     ],

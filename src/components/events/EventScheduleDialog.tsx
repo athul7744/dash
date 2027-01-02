@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Bell, CalendarOff, Flag, Link2, Power, Type } from "lucide-react";
+import { CalendarOff, CalendarPlus, Flag, Link2, Power, Type } from "lucide-react";
 
 import { ScheduleFields } from "@/components/events/ScheduleFields";
+import { RemindFields } from "@/components/tasks/RemindFields";
 import { SectionLabel } from "@/components/shell/SectionLabel";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from "@/components/ui/dialog";
@@ -121,8 +122,8 @@ export function EventScheduleDialog({
               </div>
 
               <label className={FORM_ROW}>
-                <Bell className={FORM_ICON} />
-                <span className="flex-1">Days before it&rsquo;s due</span>
+                <CalendarPlus className={FORM_ICON} />
+                <span className="flex-1">Add it days ahead</span>
                 <input
                   type="number"
                   min={0}
@@ -136,6 +137,8 @@ export function EventScheduleDialog({
                   className={FORM_NUMBER}
                 />
               </label>
+
+              <RemindFields label="Remind me of it ahead" plan={event.remind} onChange={(remind) => void updateEvent(event.id, { remind })} />
 
               <div className={FORM_ROW}>
                 <Flag className={FORM_ICON} />
@@ -171,7 +174,7 @@ export function EventScheduleDialog({
           ) : null}
 
           <p className="pt-3 text-[13px] text-muted-foreground">
-            {s ? "Makes a task each time round. Saves as you go." : "No schedule yet: it only keeps a log and makes no tasks."}
+            {s ? event.remind && event.remind.start > event.daysBefore ? `Makes a task each time round, ${event.remind.start} days ahead for its first reminder. Saves as you go.` : "Makes a task each time round. Saves as you go." : "No schedule yet: it only keeps a log and makes no tasks."}
           </p>
         </div>
 

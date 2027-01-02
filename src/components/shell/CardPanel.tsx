@@ -14,7 +14,7 @@ export const PANEL_BUTTON =
 /**
  * A part of a card that opens to edit one thing, such as its link or reminders.
  * The button that opens it also closes it, and carries `aria-expanded` and
- * `aria-controls={id}`; so do the ✕, Escape and Android's back button. What is
+ * `aria-controls={id}`; so do the ✕ and Escape. What is
  * typed is saved as it is typed, so closing never drops anything.
  */
 export function CardPanel({
@@ -48,7 +48,6 @@ export function CardPanel({
           role="group"
           aria-label={title}
           data-no-swipe
-          data-closes-on-back
           initial={reduce ? false : { height: 0, opacity: 0 }}
           animate={{ height: "auto", opacity: 1 }}
           exit={reduce ? undefined : { height: 0, opacity: 0 }}

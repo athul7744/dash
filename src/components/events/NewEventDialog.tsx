@@ -9,11 +9,13 @@ import { ScheduleFields } from "@/components/events/ScheduleFields";
 import { FormHead } from "@/components/shell/FormHead";
 import { FormTagsRow } from "@/components/tags/FormTagsRow";
 import { PlainTagPills } from "@/components/tags/TagPill";
+import { RemindFields } from "@/components/tasks/RemindFields";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { FORM_HEADLINE, FORM_ICON, FORM_INPUT, FORM_ROW, FORM_SUBMIT, FORM_TITLE } from "@/components/ui/form-rows";
 import { createEvent } from "@/lib/events/events";
 import type { EventSchedule } from "@/lib/events/schedule";
+import type { RemindPlan } from "@/lib/tasks/remind-plan";
 import { normalizeUrl } from "@/lib/tasks/tasks";
 
 interface NewEventDialogProps {
@@ -39,6 +41,7 @@ function EventForm({ placeSuggestions, onClose }: { placeSuggestions: string[]; 
   const placeListId = useId();
   const [title, setTitle] = useState("");
   const [schedule, setSchedule] = useState<EventSchedule | null>(null);
+  const [remind, setRemind] = useState<RemindPlan | null>(null);
   const [defaultPlace, setDefaultPlace] = useState("");
   const [link, setLink] = useState("");
   const [unit, setUnit] = useState("");
@@ -50,7 +53,7 @@ function EventForm({ placeSuggestions, onClose }: { placeSuggestions: string[]; 
     const id = uuidv4();
     onClose();
     router.push(`/events/${id}`);
-    void createEvent({ id, title, schedule, defaultPlace, unit, link: normalizeUrl(link), tags });
+    void createEvent({ id, title, schedule, remind: schedule && remind, defaultPlace, unit, link: normalizeUrl(link), tags });
   };
 
   return (
@@ -76,6 +79,7 @@ function EventForm({ placeSuggestions, onClose }: { placeSuggestions: string[]; 
 
         <div className="py-2">
           <ScheduleFields value={schedule} onChange={setSchedule} onClear={() => setSchedule(null)} />
+          {schedule ? <RemindFields label="Remind me of its tasks" plan={remind} onChange={setRemind} /> : null}
           <div className={FORM_ROW}>
             <MapPin className={FORM_ICON} aria-hidden />
             <input value={defaultPlace} onChange={(e) => setDefaultPlace(e.target.value)} list={placeListId} aria-label="Usual place" placeholder="Where, usually? (optional)" className={FORM_INPUT} />

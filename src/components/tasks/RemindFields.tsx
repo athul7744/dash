@@ -3,11 +3,9 @@
 import { useState } from "react";
 import { AlarmClock, BellRing, Repeat } from "lucide-react";
 
-import { ReminderAccess } from "@/components/tasks/DueTimeRow";
 import { FORM_ICON, FORM_NUMBER, FORM_ROW } from "@/components/ui/form-rows";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { IS_ANDROID_BUILD } from "@/lib/shared/storage-mode";
 import { DEFAULT_REMIND, MAX_REMIND_DAYS, type RemindPlan } from "@/lib/tasks/remind-plan";
 
 const REPEATS: Record<string, string> = { 0: "Once", 1: "Every day", 2: "Every 2 days", 3: "Every 3 days", 7: "Every week" };
@@ -71,7 +69,6 @@ export function RemindFields({ plan, label = "Remind me ahead", onChange }: { pl
               className="h-11 rounded-full bg-muted px-3.5 text-base tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:text-sm"
             />
           </label>
-          {IS_ANDROID_BUILD ? <ReminderAccess /> : null}
         </>
       ) : null}
     </>

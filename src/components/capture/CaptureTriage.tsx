@@ -7,6 +7,7 @@ import { AlignLeft, Link2, Loader2, Type } from "lucide-react";
 import { Favicon } from "@/components/tasks/Favicon";
 import { PlainTagPills } from "@/components/tags/TagPill";
 import { FormTagsRow } from "@/components/tags/FormTagsRow";
+import { RemindButton, RemindPanel } from "@/components/tasks/RemindButton";
 import { TaskMetadataEditor } from "@/components/tasks/TaskMetadataEditor";
 import { CaptureSaved } from "@/components/capture/CaptureSaved";
 import { CAPTURE_APP, CaptureTypes } from "@/components/capture/CaptureTypes";
@@ -29,11 +30,12 @@ import {
   PLATFORM_LABELS,
   type CaptureTarget,
 } from "@/lib/shared/capture";
+import type { RemindPlan } from "@/lib/tasks/remind-plan";
 import { getCurrentUserId } from "@/lib/shared/auth";
 import { type IncomingSharePayload } from "@/lib/shared/share";
 import { getApp } from "@/lib/shared/apps";
 import { cn } from "@/lib/shared/utils";
-import { getLinkHost } from "@/lib/tasks/tasks";
+import { getDueDateInfo, getLinkHost } from "@/lib/tasks/tasks";
 
 const META_DEBOUNCE_MS = 450;
 
@@ -75,6 +77,9 @@ export function CaptureTriage({
   const [text, setText] = useState(initial.text);
   const [author, setAuthor] = useState("");
   const [dueDate, setDueDate] = useState<Date | undefined>(undefined);
+  const [remind, setRemind] = useState<RemindPlan | null>(null);
+  const [remindOpen, setRemindOpen] = useState(false);
+  const remindDue = dueDate && getDueDateInfo(dueDate).when === "later" ? dueDate : null;
   const [tags, setTags] = useState<string[]>([]);
   const [metaLoading, setMetaLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -130,7 +135,7 @@ export function CaptureTriage({
     setText(v);
   };
 
-  const fields = { url, title, text, author, dueDate, tags };
+  const fields = { url, title, text, author, dueDate, remind, tags };
   const canSave = canSaveCapture(target, fields);
 
   const handleSave = async () => {
@@ -161,6 +166,8 @@ export function CaptureTriage({
     setText("");
     setAuthor("");
     setDueDate(undefined);
+    setRemind(null);
+    setRemindOpen(false);
     setTags([]);
     titleEditedRef.current = false;
     textEditedRef.current = false;
@@ -288,18 +295,22 @@ export function CaptureTriage({
           ) : null}
           {target === "bookmark" ? null : linkRow(target === "quote" ? "Where it's from (optional)" : "Link (optional)")}
           {target === "task" ? (
-            <div className={FORM_ROW}>
-              <TaskMetadataEditor
-                dueDate={dueDate}
-                onDueDateChange={setDueDate}
-                selectedTagIds={tags}
-                onSelectedTagIdsChange={setTags}
-                density="default"
-                dueDateFormat="MMM d, yyyy"
-                showTags={false}
-                className="mt-0 -ml-2"
-              />
-            </div>
+            <>
+              <div className={FORM_ROW}>
+                <TaskMetadataEditor
+                  dueDate={dueDate}
+                  onDueDateChange={setDueDate}
+                  selectedTagIds={tags}
+                  onSelectedTagIdsChange={setTags}
+                  density="default"
+                  dueDateFormat="MMM d, yyyy"
+                  showTags={false}
+                  className="mt-0 -ml-2"
+                />
+                {remindDue ? <RemindButton plan={remind} due={remindDue} open={remindOpen} controls="capture-remind" onToggle={() => setRemindOpen(!remindOpen)} /> : null}
+              </div>
+              {remindDue ? <RemindPanel id="capture-remind" plan={remind} due={remindDue} open={remindOpen} onClose={() => setRemindOpen(false)} onChange={setRemind} className="px-0" /> : null}
+            </>
           ) : null}
           {target === "bookmark" || target === "task" ? <FormTagsRow tagIds={tags} onChange={setTags} /> : null}
         </div>

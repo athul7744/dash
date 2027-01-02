@@ -69,6 +69,16 @@ export function buildFolderTree(rows: readonly FolderRow[], counts: ReadonlyMap<
   return build(null, 0);
 }
 
+/** The folders with something in `counts`, in them or further in, and those numbers in place of their own. */
+export function foldersWith(tree: readonly FolderNode[], counts: ReadonlyMap<string, number>): FolderNode[] {
+  return tree.flatMap((node) => {
+    const children = foldersWith(node.children, counts);
+    const count = counts.get(node.id) ?? 0;
+    const total = children.reduce((sum, child) => sum + child.total, count);
+    return total > 0 ? [{ ...node, children, count, total }] : [];
+  });
+}
+
 /** Every folder in the order the tree shows them. */
 export function flattenFolders(tree: readonly FolderNode[]): FolderNode[] {
   return tree.flatMap((node) => [node, ...flattenFolders(node.children)]);

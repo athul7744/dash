@@ -3,7 +3,7 @@
 import { useState, type DragEvent } from "react";
 
 import { useToast } from "@/components/toast/ToastProvider";
-import { folderProblem, moveFolder, setPageFolder } from "@/lib/notes/folders";
+import { folderProblem, moveItems, setPageFolder } from "@/lib/notes/folders";
 
 /**
  * Dragging a note or a folder onto a folder, with a mouse. A phone has the picker
@@ -33,7 +33,7 @@ export function useFolderDrop(folderId: string | null) {
     const movedId = event.dataTransfer.getData(TYPES.folder);
     try {
       if (noteId) await setPageFolder(noteId, folderId);
-      else if (movedId && movedId !== folderId) await moveFolder(movedId, folderId);
+      else if (movedId && movedId !== folderId) await moveItems({ folderIds: [movedId], pageIds: [] }, folderId);
     } catch (error) {
       toast({ message: folderProblem(error, noteId ? "Couldn't move the note" : "Couldn't move the folder"), kind: "failed" });
     }

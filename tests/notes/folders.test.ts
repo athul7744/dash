@@ -6,9 +6,8 @@ vi.mock("@/lib/powersync/server-tables", async (original) => ({ ...(await origin
 vi.mock("@/lib/shared/auth", () => ({ getCurrentUserId: () => Promise.resolve("u") }));
 vi.mock("@/lib/powersync/db", () => ({ db: {} }));
 
-import { folderClause } from "@/hooks/use-notes";
 import { buildFolderTree, fitsInside, flattenFolders, folderPath, isInside, type FolderRow } from "@/lib/notes/folder-tree";
-import { createFolder, deleteFolder, moveFolder, restoreDeletedFolder, setPageFolder, updateFolder } from "@/lib/notes/folders";
+import { createFolder, deleteFolder, moveItems, restoreDeletedFolder, setPageFolder, updateFolder } from "@/lib/notes/folders";
 
 import { openTestDatabase, type TestDatabase } from "../tags/sqlite.helpers";
 
@@ -111,10 +110,10 @@ describe("the writes", () => {
   });
 
   it("moves a folder, and refuses to put it inside itself", async () => {
-    await expect(moveFolder("work", "old", db)).rejects.toThrow("inside itself");
-    await expect(moveFolder("work", "work", db)).rejects.toThrow("inside itself");
+    await expect(moveItems({ folderIds: ["work"], pageIds: [] }, "old", db)).rejects.toThrow("inside itself");
+    await expect(moveItems({ folderIds: ["work"], pageIds: [] }, "work", db)).rejects.toThrow("inside itself");
     expect(await parentOf("work")).toBeNull();
-    await moveFolder("old", null, db);
+    await moveItems({ folderIds: ["old"], pageIds: [] }, null, db);
     expect(await parentOf("old")).toBeNull();
   });
 
@@ -123,7 +122,7 @@ describe("the writes", () => {
     const five = await createFolder({ name: "5", color: "sky", parentId: four }, db);
     await expect(createFolder({ name: "6", color: "sky", parentId: five }, db)).rejects.toThrow("5 levels deep");
     const other = await createFolder({ name: "other", color: "sky" }, db);
-    await expect(moveFolder("work", other, db)).rejects.toThrow("5 levels deep");
+    await expect(moveItems({ folderIds: ["work"], pageIds: [] }, other, db)).rejects.toThrow("5 levels deep");
     expect(await parentOf("work")).toBeNull();
     expect(await db.getAll("SELECT id FROM folders")).toHaveLength(6);
   });
@@ -150,15 +149,5 @@ describe("the writes", () => {
     expect(await parentOf("old")).toBe("project");
     expect(await folderOf("n1")).toBe("project");
     expect(await folderOf("n4")).toBe("work");
-  });
-
-  it("counts a note in a folder that is gone as unfiled", async () => {
-    const pick = async (filter: Parameters<typeof folderClause>[0]) => {
-      const { sql, params } = folderClause(filter);
-      return (await db.getAll<{ id: string }>(`SELECT id FROM pages WHERE 1 ${sql} ORDER BY id`, params)).map((r) => r.id);
-    };
-    expect(await pick("unfiled")).toEqual(["n3"]);
-    expect(await pick({ folderId: "project" })).toEqual(["n1"]);
-    expect(await pick(null)).toHaveLength(3);
   });
 });

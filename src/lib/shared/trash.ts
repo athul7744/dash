@@ -4,7 +4,7 @@ import { deleteBookmark } from "@/lib/bookmarks/bookmarks";
 import { deleteQuote } from "@/lib/quotes/quotes";
 import { deleteEvent, deleteSubjectOccurrences } from "@/lib/events/events";
 import { deleteNotePage } from "@/lib/notes/notes";
-import { deleteEntityEdges } from "@/lib/links/links";
+import { deleteEntityEdges, type DbContext } from "@/lib/links/links";
 import { deleteEntityTags } from "@/lib/tags/entity-tags";
 
 /**
@@ -58,6 +58,14 @@ export async function softDeleteEntity(kind: TrashKind, id: string): Promise<voi
       break;
   }
   await cascadeOccurrences(id, true);
+}
+
+/** Move many notes to the trash, or bring them back, as part of a larger write. */
+export async function setNotesTrashed(tx: DbContext, ids: readonly string[], trashed: boolean): Promise<void> {
+  const fields = `deleted_at = ${trashed ? NOW : "NULL"}, updated_at = ${NOW}`;
+  const flagged = `deleted_at IS ${trashed ? "" : "NOT "}NULL`;
+  await tx.execute(`UPDATE pages SET ${fields} WHERE id IN (SELECT value FROM json_each(?)) AND ${flagged}`, [JSON.stringify(ids)]);
+  await tx.execute(`UPDATE blocks SET ${fields} WHERE type = 'occurrence' AND json_extract(content, '$.subjectId') IN (SELECT value FROM json_each(?)) AND ${flagged}`, [JSON.stringify(ids)]);
 }
 
 /** Restore an entity from the trash. A task that was finished comes back finished: its day still lists it by `completed_at`. */

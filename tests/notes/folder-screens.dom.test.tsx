@@ -162,7 +162,7 @@ describe("the picker", () => {
   });
 
   it("leaves out where a folder being moved can't go", () => {
-    render(<FolderPicker value={null} onPick={() => {}} movingId="w" allowCreate={false} noneLabel="Top level" />);
+    render(<FolderPicker value={null} onPick={() => {}} movingIds={["w"]} allowCreate={false} noneLabel="Top level" />);
     expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Top level", "Home"]);
   });
 });

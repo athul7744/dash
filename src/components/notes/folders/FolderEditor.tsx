@@ -12,7 +12,7 @@ import { FORM_HEADLINE, FORM_ICON, FORM_ROW, FORM_TITLE, SHEET_DELETE, SHEET_SUB
 import { FolderSelector } from "@/components/notes/folders/FolderPicker";
 import { useFolders } from "@/hooks/use-folders";
 import { folderPath } from "@/lib/notes/folder-tree";
-import { createFolder, deleteFolder, FOLDER_NAME_MAX, folderProblem, moveFolder, restoreDeletedFolder, updateFolder } from "@/lib/notes/folders";
+import { createFolder, deleteFolder, FOLDER_NAME_MAX, folderProblem, moveItems, restoreDeletedFolder, updateFolder } from "@/lib/notes/folders";
 import { haptic } from "@/lib/shared/haptics";
 import { cn } from "@/lib/shared/utils";
 import { getTagDotClass, TAG_COLORS } from "@/lib/tasks/colors";
@@ -158,9 +158,9 @@ function Editor({
           <ParentRow
             parent={parent}
             value={parentId}
-            movingId={folder?.id}
+            movingIds={folder ? [folder.id] : undefined}
             onPick={(next) => {
-              if (folder) void moveFolder(folder.id, next).catch(failed);
+              if (folder) void moveItems({ folderIds: [folder.id], pageIds: [] }, next).catch(failed);
               else setNewParentId(next);
             }}
           />
@@ -180,7 +180,7 @@ function Editor({
   );
 }
 
-function ParentRow({ parent, value, movingId, onPick }: { parent: string; value: string | null; movingId?: string; onPick: (parentId: string | null) => void }) {
+function ParentRow({ parent, value, movingIds, onPick }: { parent: string; value: string | null; movingIds?: string[]; onPick: (parentId: string | null) => void }) {
   return (
     <div className={FORM_ROW}>
       <FolderInput className={FORM_ICON} aria-hidden />
@@ -192,7 +192,7 @@ function ParentRow({ parent, value, movingId, onPick }: { parent: string; value:
         forFolder
         align="end"
         value={value}
-        movingId={movingId}
+        movingIds={movingIds}
         onPick={onPick}
         triggerProps={{ type: "button", className: "flex h-11 min-w-0 items-center gap-1.5 rounded-full bg-muted px-4 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:px-3" }}
       >

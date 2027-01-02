@@ -20,6 +20,8 @@ import { TAG_COLORS } from "@/lib/tasks/colors";
 const NONE = "no-folder";
 const CREATE = "create-folder";
 
+const NO_FOLDERS: readonly string[] = [];
+
 const byName = (_value: string, search: string, keywords?: string[]) => defaultFilter(keywords?.[0] ?? "", search);
 
 const ITEM = "min-h-10 gap-3 rounded-xl! px-2.5 max-sm:min-h-[46px] max-sm:text-base [&>svg:last-child]:hidden";
@@ -32,20 +34,21 @@ export function FolderMark({ color, className }: { color: string; className?: st
 }
 
 type FolderPickerProps = {
-  value: string | null;
+  /** Undefined when there is no one place to tick. */
+  value: string | null | undefined;
   onPick: (folderId: string | null) => void;
   /** What picking no folder is called. */
   noneLabel?: string;
   /** Picking a place for a folder, which can only go so deep. */
   forFolder?: boolean;
-  /** The folder being moved, if there is one: it can't go into itself or anything inside it. */
-  movingId?: string;
+  /** The folders being moved, if any: one can't go into itself or anything inside it. */
+  movingIds?: readonly string[];
   /** Offer to make a folder with the name typed. */
   allowCreate?: boolean;
 };
 
 /** Every folder as a tree, to pick one. Mounted only while open, so its search starts empty. */
-export function FolderPicker({ value, onPick, noneLabel = "No folder", forFolder = false, movingId, allowCreate = true }: FolderPickerProps) {
+export function FolderPicker({ value, onPick, noneLabel = "No folder", forFolder = false, movingIds = NO_FOLDERS, allowCreate = true }: FolderPickerProps) {
   const { rows, tree } = useFolders();
   const { toast } = useToast();
   const [query, setQuery] = useState("");
@@ -53,8 +56,8 @@ export function FolderPicker({ value, onPick, noneLabel = "No folder", forFolder
   const creating = useRef(false);
 
   const folders = useMemo(
-    () => flattenFolders(tree).filter((folder) => !movingId || !isInside(rows, folder.id, movingId)),
-    [tree, rows, movingId],
+    () => flattenFolders(tree).filter((folder) => !movingIds.some((id) => isInside(rows, folder.id, id))),
+    [tree, rows, movingIds],
   );
   const name = query.trim();
   const canCreate = allowCreate && name !== "" && !folders.some((folder) => folder.name.toLowerCase() === name.toLowerCase());
@@ -86,7 +89,7 @@ export function FolderPicker({ value, onPick, noneLabel = "No folder", forFolder
           {folders.map((folder) => {
             // A name found on its own needs the folders above it to tell it from another.
             const above = folderPath(tree, folder.id).slice(0, -1).map((parent) => parent.name).join(" › ");
-            const isTooDeep = forFolder && !fitsInside(rows, folder.id, movingId);
+            const isTooDeep = forFolder && (movingIds.length > 0 ? movingIds.some((id) => !fitsInside(rows, folder.id, id)) : !fitsInside(rows, folder.id));
             return (
               <CommandItem key={folder.id} disabled={isTooDeep} value={folder.id} keywords={[folder.name]} onSelect={() => onPick(folder.id)} className={ITEM}>
                 <span className="flex min-w-0 flex-1 items-center gap-3" style={query ? undefined : { paddingLeft: Math.min(folder.depth, 6) * 18 }}>

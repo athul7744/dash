@@ -61,18 +61,42 @@ export async function updateFolder(id: string, changes: { name?: string; color?:
   );
 }
 
-/** Put a folder, with all that is in it, in another or at the top level. */
-export async function moveFolder(id: string, parentId: string | null, database: Database = db): Promise<void> {
+/** Folders and notes acted on together, by id. */
+export interface FolderItems {
+  folderIds: string[];
+  pageIds: string[];
+}
+
+/** Where moved items were, to put them back. */
+export interface MovedItems {
+  to: string | null;
+  folders: { id: string; parent_id: string | null; sort_rank: string | null }[];
+  pages: { id: string; folder_id: string | null }[];
+}
+
+/** Put folders, with all that is in them, and notes in a folder, or at the top. All of them, or none if one can't go there. */
+export async function moveItems({ folderIds, pageIds }: FolderItems, to: string | null, database: Database = db): Promise<MovedItems> {
   return database.writeTransaction(async (tx) => {
     const rows = await tx.getAll<FolderRow>("SELECT * FROM folders");
-    const folder = rows.find((row) => row.id === id);
-    if (!folder || (folder.parent_id ?? null) === parentId) return;
-    if (isInside(rows, parentId, id)) throw new FolderPlaceError("A folder can't go inside itself");
-    if (!fitsInside(rows, parentId, id)) throw new FolderPlaceError(TOO_DEEP);
-    await tx.execute(
-      `UPDATE folders SET parent_id = ?, sort_rank = ?, updated_at = ${SQL_UTC_NOW_EXPRESSION} WHERE id = ?`,
-      [parentId, await rankInside(parentId, tx), id],
-    );
+    const folders = folderIds.flatMap((id) => rows.filter((row) => row.id === id && (row.parent_id ?? null) !== to));
+    for (const { id } of folders) {
+      if (isInside(rows, to, id)) throw new FolderPlaceError("A folder can't go inside itself");
+      if (!fitsInside(rows, to, id)) throw new FolderPlaceError(TOO_DEEP);
+    }
+    for (const { id } of folders)
+      await tx.execute(`UPDATE folders SET parent_id = ?, sort_rank = ?, updated_at = ${SQL_UTC_NOW_EXPRESSION} WHERE id = ?`, [to, await rankInside(to, tx), id]);
+    const pages = await tx.getAll<{ id: string; folder_id: string | null }>("SELECT id, folder_id FROM pages WHERE id IN (SELECT value FROM json_each(?)) AND folder_id IS NOT ?", [JSON.stringify(pageIds), to]);
+    await tx.execute("UPDATE pages SET folder_id = ? WHERE id IN (SELECT value FROM json_each(?))", [to, JSON.stringify(pages.map((page) => page.id))]);
+    return { to, folders: folders.map(({ id, parent_id, sort_rank }) => ({ id, parent_id, sort_rank })), pages };
+  });
+}
+
+/** Put moved items back, except one that has been moved again since. */
+export async function undoMove({ to, folders, pages }: MovedItems, database: Database = db): Promise<void> {
+  await database.writeTransaction(async (tx) => {
+    for (const { id, parent_id, sort_rank } of folders)
+      await tx.execute(`UPDATE folders SET parent_id = ?, sort_rank = ?, updated_at = ${SQL_UTC_NOW_EXPRESSION} WHERE id = ? AND parent_id IS ?`, [parent_id, sort_rank, id, to]);
+    for (const { id, folder_id } of pages) await tx.execute("UPDATE pages SET folder_id = ? WHERE id = ? AND folder_id IS ?", [folder_id, id, to]);
   });
 }
 
@@ -87,26 +111,32 @@ export async function setPageFolder(pageId: string, folderId: string | null, dat
  * device that doesn't sync has none.
  */
 export async function deleteFolder(id: string, database: Database = db): Promise<DeletedFolder | null> {
-  return database.writeTransaction(async (tx) => {
-    const [folder] = await tx.getAll<StoredFolder>("SELECT * FROM folders WHERE id = ?", [id]);
-    if (!folder) return null;
-    const folders = await tx.getAll<{ id: string }>("SELECT id FROM folders WHERE parent_id = ?", [id]);
-    const pages = await tx.getAll<{ id: string }>("SELECT id FROM pages WHERE folder_id = ?", [id]);
-    await tx.execute(`UPDATE folders SET parent_id = ?, updated_at = ${SQL_UTC_NOW_EXPRESSION} WHERE parent_id = ?`, [folder.parent_id, id]);
-    await tx.execute("UPDATE pages SET folder_id = NULL WHERE folder_id = ?", [id]);
-    await tx.execute("DELETE FROM folders WHERE id = ?", [id]);
-    return { folder, folderIds: folders.map((row) => row.id), pageIds: pages.map((row) => row.id) };
-  });
+  return database.writeTransaction((tx) => deleteFolderIn(tx, id));
+}
+
+/** The same, as part of a larger write. */
+export async function deleteFolderIn(tx: DbContext, id: string): Promise<DeletedFolder | null> {
+  const [folder] = await tx.getAll<StoredFolder>("SELECT * FROM folders WHERE id = ?", [id]);
+  if (!folder) return null;
+  const folders = await tx.getAll<{ id: string }>("SELECT id FROM folders WHERE parent_id = ?", [id]);
+  const pages = await tx.getAll<{ id: string }>("SELECT id FROM pages WHERE folder_id = ?", [id]);
+  await tx.execute(`UPDATE folders SET parent_id = ?, updated_at = ${SQL_UTC_NOW_EXPRESSION} WHERE parent_id = ?`, [folder.parent_id, id]);
+  await tx.execute("UPDATE pages SET folder_id = NULL WHERE folder_id = ?", [id]);
+  await tx.execute("DELETE FROM folders WHERE id = ?", [id]);
+  return { folder, folderIds: folders.map((row) => row.id), pageIds: pages.map((row) => row.id) };
 }
 
 /** Put a deleted folder back under its own id, with what was in it and hasn't been moved since. */
-export async function restoreDeletedFolder({ folder, folderIds, pageIds }: DeletedFolder, database: Database = db): Promise<void> {
-  await database.writeTransaction(async (tx) => {
-    await tx.execute(
-      `INSERT INTO folders (id, user_id, name, color, parent_id, sort_rank, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ${SQL_UTC_NOW_EXPRESSION})`,
-      [folder.id, folder.user_id, folder.name, folder.color, folder.parent_id, folder.sort_rank, folder.created_at],
-    );
-    for (const id of folderIds) await tx.execute("UPDATE folders SET parent_id = ? WHERE id = ? AND parent_id IS ?", [folder.id, id, folder.parent_id]);
-    for (const id of pageIds) await tx.execute("UPDATE pages SET folder_id = ? WHERE id = ? AND folder_id IS NULL", [folder.id, id]);
-  });
+export async function restoreDeletedFolder(deleted: DeletedFolder, database: Database = db): Promise<void> {
+  await database.writeTransaction((tx) => restoreFolderIn(tx, deleted));
+}
+
+/** The same, as part of a larger write. */
+export async function restoreFolderIn(tx: DbContext, { folder, folderIds, pageIds }: DeletedFolder): Promise<void> {
+  await tx.execute(
+    `INSERT INTO folders (id, user_id, name, color, parent_id, sort_rank, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ${SQL_UTC_NOW_EXPRESSION})`,
+    [folder.id, folder.user_id, folder.name, folder.color, folder.parent_id, folder.sort_rank, folder.created_at],
+  );
+  for (const id of folderIds) await tx.execute("UPDATE folders SET parent_id = ? WHERE id = ? AND parent_id IS ?", [folder.id, id, folder.parent_id]);
+  await tx.execute("UPDATE pages SET folder_id = ? WHERE id IN (SELECT value FROM json_each(?)) AND folder_id IS NULL", [folder.id, JSON.stringify(pageIds)]);
 }

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 /** The picker shows dozens of icons at once, so their pictures come a category at a time. */
 
 const fetched = vi.fn();
-const pictureOf = async (name: string) => (await screen.findByRole("button", { name })).querySelector("img")?.getAttribute("src");
+const pictureOf = async (name: string) => (await screen.findByTitle(name)).querySelector("img")?.getAttribute("src");
 
 async function open() {
   const { IconPickerPanel } = await import("@/components/notes/IconPickerPanel");

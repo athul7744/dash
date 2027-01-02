@@ -31,7 +31,7 @@ import { assembleDoc, type BlockDocumentRow } from "@/lib/notes/editor/block-doc
 import { BlockDocumentPersister, type BlockPersisterConfig } from "@/lib/notes/editor/block-persister";
 import type { Extensions } from "@tiptap/core";
 import { STAMP_META } from "@/lib/notes/editor/block-id-plugin";
-import { splitBlock, tabKey, outdentBlock, mergeBlockBackward, mergeBlockForward, typeBelowBlock } from "@/lib/notes/editor/block-commands";
+import { addLineAtCaret, arrowOut, splitBlock, tabKey, outdentBlock, mergeBlockBackward, mergeBlockForward, typeBelowBlock } from "@/lib/notes/editor/block-commands";
 import { insertMarkdown, clipboardMarkdown, copiedText, insertBlockNodes, pasteUrlAsLink } from "@/lib/notes/editor/markdown-paste";
 import { clipboardImageFiles, imageFilesFrom, insertImageFiles } from "@/lib/notes/editor/image-insert";
 import { markdownFilesFrom } from "@/lib/notes/import/pick-markdown-files";
@@ -149,8 +149,11 @@ export function useSingleBlockEditor({
       // must beat the native list lift/joinBackward. Each command returns false
       // when it doesn't apply, so the key then falls through to those plugins.
       handleKeyDown(view, event) {
-        if (event.ctrlKey || event.metaKey || event.altKey) return false;
         const dispatch = view.dispatch.bind(view);
+        if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.altKey) return addLineAtCaret(event.shiftKey ? "above" : "below")(view.state, dispatch);
+        if (event.ctrlKey || event.metaKey || event.altKey) return false;
+        if (event.key === "ArrowDown" && !event.shiftKey) return arrowOut("below", () => view.endOfTextblock("down"))(view.state, dispatch);
+        if (event.key === "ArrowUp" && !event.shiftKey) return arrowOut("above", () => view.endOfTextblock("up"))(view.state, dispatch);
         if (event.key === "Enter" && !event.shiftKey) return splitBlock(view.state, dispatch);
         if (event.key === "Tab") return (event.shiftKey ? outdentBlock : tabKey)(view.state, dispatch);
         if (event.key === "Backspace" && !event.shiftKey) return mergeBlockBackward(view.state, dispatch);

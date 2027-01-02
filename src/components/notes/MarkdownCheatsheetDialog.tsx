@@ -60,6 +60,7 @@ const GROUPS: Group[] = [
   {
     title: "Getting around",
     items: [
+      { keys: "Ctrl Enter", label: "Add a line below this block (with Shift, above)" },
       { keys: "Ctrl F", label: "Find in this note" },
       { keys: "Ctrl .", label: "Fold or unfold this part" },
     ],

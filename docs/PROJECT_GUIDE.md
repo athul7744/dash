@@ -465,6 +465,12 @@ The editor's menus are one shared overlay each, placed by `menu-position.tsx` an
 
 What the editor does:
 
+- **A line beside a block that isn't text** (code, a table, a picture, a colored block), since Enter stays inside one:
+  - The block menu's Add above and Add below work on any block.
+  - A "+" shows in the gap under such a block on hover or a tap, and over the first one.
+  - `LastLine.tsx` puts "Add a line" under a note that ends in one.
+  - Ctrl+Enter adds a line below; with Shift, above. The down arrow at the end of a note that ends in one adds a line too, and the up arrow at the start (`arrowOut`).
+  - Enter on an empty colored line turns it plain, as it does an empty checkbox.
 - **Style:** the block menu's Style gives a block a color or a callout, never both (`setBlockStyle`). The colors are `INK_COLORS`, each with one `--ink` and `--mark` in `globals.css`. A to-do or code takes a color only.
 - **Text color and highlight:** `TextColorButton` colors the chosen words, or what is typed next. A row keeps its text plain and lists the colored parts in an `ink` attribute. An unknown mark would make an older Dash show the note empty; it ignores an attribute.
 - **Callouts:** note, tip, important and warning. Each is a quote with a `callout` attribute, so an older Dash shows a quote. In Markdown they are GitHub's alerts.

@@ -24,6 +24,7 @@ import type { BlockPersisterConfig } from "@/lib/notes/editor/block-persister";
 
 import { useSingleBlockEditor, type SingleBlockEditorHandlers } from "./useSingleBlockEditor";
 import { BlockMenuLayer } from "./BlockMenuLayer";
+import { LastLine } from "./LastLine";
 import { LinkMenuLayer } from "./LinkMenuLayer";
 import { TableToolbarLayer } from "./TableToolbarLayer";
 import { TextToolbarLayer } from "./TextToolbarLayer";
@@ -141,6 +142,7 @@ function SingleBlockEditorInner({
     <div ref={surfaceRef} className={`group/note-editor relative ${SURFACE_CLASS}`}>
       <div className={animateEntrance ? "animate-fade-slide-in" : undefined}>
         <EditorContent editor={editor} />
+        {isReadOnly ? null : <LastLine editor={editor} />}
       </div>
       {isReadOnly ? null : <BlockMenuLayer editor={editor} />}
       <LinkMenuLayer editor={editor} containerRef={surfaceRef} />

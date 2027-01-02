@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ChevronRight, Heading1, Heading2, Heading3, Heading4, Heading5, IndentDecrease, IndentIncrease, Paintbrush, Trash2, Type, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, Heading1, Heading2, Heading3, Heading4, Heading5, IndentDecrease, IndentIncrease, ListEnd, ListStart, Paintbrush, Trash2, Type, X } from "lucide-react";
 
 import { TEXT_STYLES, type BlockContextMenuActionId, type BlockContextMenuTextStyle, type getMoveOptions } from "@/components/notes/block-context-menu-options";
 import { EDITOR_MENU_ACTION, EDITOR_MENU_DELETE, EDITOR_MENU_HEADING, EDITOR_MENU_LINE } from "@/components/notes/editor/menu-position";
@@ -9,6 +9,8 @@ import { INK_COLORS, inkName } from "@/lib/notes/editor/ink";
 import { cn } from "@/lib/shared/utils";
 
 const ACTION_ICONS: Record<BlockContextMenuActionId, typeof ArrowUp> = {
+  "add-above": ListStart,
+  "add-below": ListEnd,
   "move-up": ArrowUp,
   "move-down": ArrowDown,
   indent: IndentIncrease,
@@ -25,6 +27,11 @@ export const TEXT_STYLE_ICONS: Record<BlockContextMenuTextStyle, typeof ArrowUp>
   "heading-4": Heading4,
   "heading-5": Heading5,
 };
+
+const ADDS: ReturnType<typeof getMoveOptions> = [
+  { id: "add-above", label: "Add above", disabled: false },
+  { id: "add-below", label: "Add below", disabled: false },
+];
 
 const STYLE_CELL = "flex size-11 items-center justify-center rounded-xl outline-none hover:bg-accent focus:bg-accent aria-checked:bg-accent sm:size-9";
 const CHIP = "flex h-11 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-popover-foreground outline-none hover:bg-accent focus:bg-accent aria-checked:bg-accent sm:h-8";
@@ -136,7 +143,7 @@ export function BlockContextMenuContent({ textStyle, style, moves, onTextStyle, 
       </button>
       <div className={EDITOR_MENU_LINE} />
       <div className="grid grid-cols-2">
-        {moves.map(({ id, label, disabled }) => {
+        {[...ADDS, ...moves].map(({ id, label, disabled }) => {
           const { props, icon } = entry(id);
           return (
             <button key={id} {...props} disabled={disabled} className={EDITOR_MENU_ACTION}>

@@ -1,6 +1,6 @@
 export type BlockContextMenuTextStyle = "paragraph" | "heading-1" | "heading-2" | "heading-3" | "heading-4" | "heading-5";
 
-export type BlockContextMenuActionId = "move-up" | "move-down" | "indent" | "outdent" | "style" | "delete";
+export type BlockContextMenuActionId = "add-above" | "add-below" | "move-up" | "move-down" | "indent" | "outdent" | "style" | "delete";
 
 /** What a line of text can be turned into, in the order the menu shows them. */
 export const TEXT_STYLES: { id: BlockContextMenuTextStyle; label: string }[] = [

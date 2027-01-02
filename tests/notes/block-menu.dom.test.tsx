@@ -23,7 +23,7 @@ describe("the block menu", () => {
 
   it("names every action, marks what the line is, and turns it into another", () => {
     const { onAction, onTextStyle } = show();
-    for (const name of ["Style", "Move up", "Move down", "Indent", "Outdent", "Delete"]) expect(screen.getByText(name)).toBeTruthy();
+    for (const name of ["Style", "Add above", "Add below", "Move up", "Move down", "Indent", "Outdent", "Delete"]) expect(screen.getByText(name)).toBeTruthy();
     expect(screen.getByRole("menuitemradio", { name: "Heading 2" }).getAttribute("aria-checked")).toBe("true");
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Text" }));
     expect(onTextStyle).toHaveBeenCalledWith("paragraph");

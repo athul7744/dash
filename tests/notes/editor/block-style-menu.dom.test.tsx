@@ -6,6 +6,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { Editor } from "@tiptap/core";
 
 import { BLOCK_MENU_EVENT } from "@/components/notes/editor/blockNodeViewDom";
+import { LastLine } from "@/components/notes/editor/LastLine";
 import { BlockMenuLayer } from "@/components/notes/editor/BlockMenuLayer";
 import { assembleDoc } from "@/lib/notes/editor/block-document";
 import { buildNoteEditorExtensions } from "@/lib/notes/editor/extensions";
@@ -68,4 +69,23 @@ it("closes when the note changes under it, so it never acts on another block", (
   act(() => editor.view.dispatch(editor.state.tr.delete(0, second)));
   expect(screen.queryByRole("menu")).toBeNull();
   expect(editor.getText()).toContain("b3");
+});
+
+it("adds a line above the block, closes, and is ready to type", () => {
+  const { editor } = setUp({ type: "paragraph", content: [{ type: "text", text: "First" }] });
+  act(() => void editor.view.dom.dispatchEvent(new CustomEvent(BLOCK_MENU_EVENT, { detail: { pos: 0, x: 10, y: 10, bottom: 30 } })));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Add above" }));
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(editor.view.hasFocus()).toBe(true);
+  editor.view.dispatch(editor.state.tr.insertText("Before"));
+  expect(editor.state.doc.children.map((block) => block.textContent)).toEqual(["Before", "First"]);
+});
+
+it("offers a line under a note that ends in code, until there is one", () => {
+  const { editor } = setUp({ type: "codeBlock", content: [{ type: "text", text: "a" }] });
+  render(<LastLine editor={editor} />);
+  act(() => fireEvent.click(screen.getByRole("button", { name: "Add a line" })));
+  expect(editor.state.doc.childCount).toBe(2);
+  expect(editor.view.hasFocus()).toBe(true);
+  expect(screen.queryByRole("button", { name: "Add a line" })).toBeNull();
 });

@@ -266,9 +266,9 @@ export const splitBlock: BlockCommand = (state, dispatch) => {
   if (dispatch) {
     const tr = state.tr;
 
-    // Enter on an empty checkbox → exit the checklist: turn it into a plain
-    // paragraph in place.
-    if (isTask && line.content.size === 0) {
+    // Enter on an empty checkbox or colored line → leave it: turn it into a
+    // plain paragraph in place.
+    if ((isTask || line.attrs.color) && line.content.size === 0) {
       const contentPos = $from.before();
       tr.setNodeMarkup(contentPos, paragraph, {});
       tr.setNodeAttribute($from.before(blockDepth), "blockType", "text");
@@ -620,6 +620,54 @@ export function typeBelowBlock(state: EditorState, dispatch: Dispatch, text: str
   const { selection } = state;
   if (!(selection instanceof NodeSelection) || !selection.node.isBlock || !selection.node.isAtom) return false;
   return splitBlock(state, (tr) => dispatch(tr.insertText(text)));
+}
+
+/** An empty line over the block at `pos`, or under it and what is nested in it, with the caret in it. */
+export function addLine(pos: number, side: "above" | "below"): BlockCommand {
+  return (state, dispatch) => {
+    const block = state.doc.nodeAt(pos);
+    if (!block) return false;
+    const at = side === "above" ? pos : pos + block.nodeSize;
+    if (dispatch) {
+      const tr = state.tr.insert(at, createEmptyTextBlock(state.schema));
+      dispatch(tr.setSelection(TextSelection.create(tr.doc, at + 2)).scrollIntoView());
+    }
+    return true;
+  };
+}
+
+/** An empty line beside the block the caret is in, whatever it is. */
+export function addLineAtCaret(side: "above" | "below"): BlockCommand {
+  return (state, dispatch) => {
+    const { $from } = state.selection;
+    const depth = blockDepthAt($from);
+    return depth !== null && addLine($from.before(depth), side)(state, dispatch);
+  };
+}
+
+/**
+ * An arrow past the first or last line of a note that starts or ends in code, a table,
+ * a picture or a colored block. There is no line there to move to, so this adds one.
+ * `isAtEdge` tells whether the caret is on the outer line of its text.
+ */
+export function arrowOut(side: "above" | "below", isAtEdge: () => boolean): BlockCommand {
+  return (state, dispatch) => {
+    const { selection } = state;
+    const { $from } = selection;
+    const isNode = selection instanceof NodeSelection;
+    if (!isNode && !(selection.empty && $from.parent.isTextblock)) return false;
+    const depth = blockDepthAt($from);
+    if (depth === null) return false;
+    // A plain line has Enter.
+    if (!isNode && $from.depth === depth + 1 && LINE_TYPES.has($from.parent.type.name) && !$from.parent.attrs.color) return false;
+    for (let d = 0; d < (isNode ? depth + 1 : $from.depth); d += 1) {
+      const node = $from.node(d);
+      // The cells of a row are side by side: any of them is on the edge.
+      if (node.type.name !== "tableRow" && $from.index(d) !== (side === "above" ? 0 : node.childCount - 1)) return false;
+    }
+    if (!isNode && !isAtEdge()) return false;
+    return addLine($from.before(1), side)(state, dispatch);
+  };
 }
 
 /** A block is coloured or is a callout, never both. */

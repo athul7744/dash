@@ -15,6 +15,7 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 import type { NodeViewRendererProps } from "@tiptap/core";
 import type { Decoration } from "@tiptap/pm/view";
 
+import { addLine } from "@/lib/notes/editor/block-commands";
 import { toggleFold } from "@/lib/notes/editor/folding";
 
 export const BLOCK_MENU_EVENT = "note-block-menu";
@@ -33,8 +34,11 @@ const GRIP_SVG =
   '<circle cx="9" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="18" r="1"/>' +
   '<circle cx="15" cy="6" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="18" r="1"/></svg>';
 
+const ADD_SVG =
+  '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+
 /** What the space around a block goes by (`globals.css`). A colored line is a box like the rest. */
-function blockKind(first: PMNode | null): "text" | "heading" | "todo" | "rule" | "box" {
+export function blockKind(first: PMNode | null): "text" | "heading" | "todo" | "rule" | "box" {
   if (first?.type.name === "horizontalRule") return "rule";
   if (first?.attrs.color) return "box";
   if (first?.type.name === "paragraph") return "text";
@@ -86,6 +90,28 @@ export function createBlockNodeView(props: NodeViewRendererProps) {
     );
   });
 
+  // Shown on a block that isn't a line of text, where Enter adds no line beside it (`globals.css`).
+  const adds = (["above", "below"] as const).map((side) => {
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = `note-block-add note-block-add-${side} note-edit-only not-in-picture`;
+    add.setAttribute("contenteditable", "false");
+    add.setAttribute("aria-label", `Add a line ${side}`);
+    add.title = `Add a line ${side}`;
+    add.tabIndex = -1; // The block menu has the same, for the keyboard.
+    add.innerHTML = ADD_SVG;
+    add.addEventListener("mousedown", (event) => event.preventDefault());
+    add.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const pos = typeof getPos === "function" ? getPos() : null;
+      if (pos == null) return;
+      addLine(pos, side)(editor.view.state, editor.view.dispatch);
+      editor.view.focus();
+    });
+    return add;
+  });
+
   // Shown only where there is something to fold (`folding.ts` marks those blocks).
   const fold = document.createElement("button");
   fold.type = "button";
@@ -114,7 +140,7 @@ export function createBlockNodeView(props: NodeViewRendererProps) {
   const contentDOM = document.createElement("div");
   contentDOM.className = "note-block-content";
 
-  dom.append(grip, contentDOM, fold);
+  dom.append(grip, contentDOM, fold, ...adds);
   applyBlockStyles(dom, node);
   applyFold(props.decorations);
 
@@ -130,7 +156,7 @@ export function createBlockNodeView(props: NodeViewRendererProps) {
     },
     // The buttons aren't ProseMirror-managed content.
     ignoreMutation(mutation: MutationRecord | { type: string; target: Node }) {
-      return grip.contains(mutation.target as Node) || fold.contains(mutation.target as Node);
+      return grip.contains(mutation.target as Node) || fold.contains(mutation.target as Node) || adds.some((add) => add.contains(mutation.target as Node));
     },
   };
 }

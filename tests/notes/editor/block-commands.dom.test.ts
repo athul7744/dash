@@ -16,7 +16,7 @@ import { NodeSelection } from "@tiptap/pm/state";
 import { NotesDocument, BlockNode, asBlockContent } from "@/lib/notes/editor/block-schema";
 import { TaskLine } from "@/components/notes/editor/TaskLineNode";
 import { BlockIdPlugin } from "@/lib/notes/editor/block-id-plugin";
-import { splitBlock, indentBlock, outdentBlock, mergeBlockBackward, mergeBlockForward, moveBlockUp, moveBlockDown, tabKey, typeBelowBlock, type BlockCommand } from "@/lib/notes/editor/block-commands";
+import { addLine, addLineAtCaret, arrowOut, splitBlock, indentBlock, outdentBlock, mergeBlockBackward, mergeBlockForward, moveBlockUp, moveBlockDown, tabKey, typeBelowBlock, type BlockCommand } from "@/lib/notes/editor/block-commands";
 import { assembleDoc, decomposeDoc, type BlockDocumentRow } from "@/lib/notes/editor/block-document";
 import { buildNoteEditorExtensions } from "@/lib/notes/editor/extensions";
 import { serializeNoteDocument } from "@/lib/notes/notes-content";
@@ -498,6 +498,50 @@ describe("keys on real notes", () => {
     editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, 1)));
     expect(typeBelowBlock(editor.state, editor.view.dispatch.bind(editor.view), "Z")).toBe(true);
     expect(read(editor)).toEqual(["horizontalRule:", "Z|", "ab"]);
+  });
+
+  it("adds a line over the first block, and under the last and what it holds", () => {
+    const first = note(["horizontalRule"], ["table", "ab"]);
+    expect(run(first, addLine(0, "above"))).toBe(true);
+    expect(read(first)).toEqual(["|", "horizontalRule:", "ab"]);
+    const last = note(["paragraph", "ab", ["paragraph", "k"]]);
+    run(last, addLine(0, "below"));
+    expect(last.state.doc.childCount).toBe(2);
+    expect(read(last)).toEqual(["ab", "k", "|"]);
+  });
+
+  it("adds a line beside the block the caret is in, out of code, a table or a quote", () => {
+    const added = (side: "above" | "below", ...lines: Line[]) => {
+      const editor = note(...lines);
+      expect(run(editor, addLineAtCaret(side))).toBe(true);
+      return read(editor);
+    };
+    expect(added("below", ["codeBlock", "a|b"], ["paragraph", "x"])).toEqual(["codeBlock:ab", "|", "x"]);
+    expect(added("below", ["table", "a|b"])).toEqual(["ab", "|"]);
+    expect(added("above", ["table", "a|b"])).toEqual(["|", "ab"]);
+  });
+
+  it("an arrow leaves the block a note starts or ends in, and only from its edge", () => {
+    const moved = (side: "above" | "below", lines: Line[], isAtEdge = true) => {
+      const editor = note(...lines);
+      return run(editor, arrowOut(side, () => isAtEdge)) ? read(editor) : (editor.destroy(), null);
+    };
+    expect(moved("below", [["codeBlock", "ab|"]])).toEqual(["codeBlock:ab", "|"]);
+    expect(moved("above", [["table", "|ab"]])).toEqual(["|", "ab"]);
+    expect(moved("below", [["codeBlock", "|ab"]], false)).toBeNull();
+    expect(moved("below", [["codeBlock", "ab|"], ["paragraph", "x"]])).toBeNull();
+    expect(moved("below", [["paragraph", "ab|"]])).toBeNull();
+  });
+
+  it("Enter on an empty colored line leaves the color", () => {
+    const editor = note(["paragraph", "ab|"]);
+    editor.view.dispatch(editor.state.tr.setNodeAttribute(1, "color", "blue"));
+    run(editor, splitBlock);
+    expect(editor.state.doc.lastChild!.firstChild!.attrs.color).toBe("blue");
+    run(editor, splitBlock);
+    expect(editor.state.doc.childCount).toBe(2);
+    expect(editor.state.doc.lastChild!.firstChild!.attrs.color).toBeNull();
+    editor.destroy();
   });
 
   it("Tab stays in the note, and nests every selected line", () => {

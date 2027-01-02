@@ -19,6 +19,7 @@ import {
 } from "@/components/notes/block-context-menu-options";
 
 import {
+  addLine,
   moveBlockUp,
   moveBlockDown,
   indentBlock,
@@ -122,6 +123,11 @@ export function BlockMenuLayer({ editor }: { editor: Editor | null }) {
     if (actionId === "style") return setMenu({ ...menu, styling: true });
     setMenu(null);
     switch (actionId) {
+      case "add-above":
+      case "add-below":
+        editor.commands.command(({ state, dispatch }) => addLine(pos, actionId === "add-above" ? "above" : "below")(state, dispatch));
+        // In the same press, or a phone keeps its keyboard down.
+        return editor.view.focus();
       case "move-up": return runOnBlock(moveBlockUp);
       case "move-down": return runOnBlock(moveBlockDown);
       case "indent": return runOnBlock(indentBlock);

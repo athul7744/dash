@@ -2,7 +2,8 @@ import * as React from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Task } from "@/lib/powersync/AppSchema";
 import { usePowerSync } from "@powersync/react";
-import { Check, Trash2, CornerDownRight, Undo2, ListPlus, Plus, Tag as TagIcon, Ellipsis } from "lucide-react";
+import { differenceInCalendarDays } from "date-fns";
+import { Check, Link2, Trash2, CornerDownRight, Undo2, ListPlus, Plus, Tag as TagIcon, Ellipsis } from "lucide-react";
 import { DURATION, EASE } from "@/lib/shared/motion";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,12 +33,14 @@ import { useSwipeAction } from "@/hooks/use-swipe-action";
 import { useOptimisticTagIds } from "@/hooks/use-entity-tags";
 import { stripRefs } from "@/lib/links/tokens";
 import { createTask } from "@/lib/tasks/create-task";
-import { asTaskPriority } from "@/lib/tasks/tasks";
+import type { RemindPlan } from "@/lib/tasks/remind-plan";
+import { asTaskPriority, getDueDateInfo } from "@/lib/tasks/tasks";
 import { logLinkedEvents, recordTaskState, restoreTaskStates, trackTaskCompletion } from "@/lib/tasks/undo-state";
 import { logger } from "@/lib/shared/logger";
 import { deleteSubjectOccurrences } from "@/lib/events/events";
+import { RemindButton, RemindPanel, TaskRemindButton, TaskRemindPanel } from "@/components/tasks/RemindButton";
 import { TaskMetadataEditor } from "@/components/tasks/TaskMetadataEditor";
-import { TaskLink } from "@/components/tasks/TaskLink";
+import { LinkButton, LinkPanel } from "@/components/tasks/TaskLink";
 import { TagSelector } from "@/components/tags/TagSelector";
 import { SelectedTagPills } from "@/components/tags/SelectedTagPills";
 
@@ -124,6 +127,8 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNe
   const [priority, setPriority] = useDerivedState(task.priority, asTaskPriority);
   const [link, setLink] = useDerivedState(task.link, (l) => l || "");
   const [dueDate, setDueDate] = useDerivedState(task.due_date, (d) => (d ? new Date(d) : undefined));
+  /** Of a new task only: a saved one keeps its own. */
+  const [remind, setRemind] = React.useState<RemindPlan | null>(null);
   const [selectedTagIds, setSelectedTagIds] = useOptimisticTagIds(tagIds);
   const [optimisticState, setOptimisticState] = useDerivedState(persistedTaskState, (s) => s);
   const taskTrashToast = useTaskTrashToast();
@@ -142,6 +147,9 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNe
     });
   // A task without subtasks has no subtask panel until one is asked for.
   const [composing, setComposing] = React.useState(false);
+  /** What is open for editing under the card's head. */
+  const [panel, setPanel] = React.useState<"link" | "remind" | null>(null);
+  const closePanel = () => setPanel(null);
 
   const [newSubtaskTitle, setNewSubtaskTitle] = React.useState("");
   const [isSaving, setIsSaving] = React.useState(false);
@@ -231,6 +239,7 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNe
         priority,
         link,
         dueDate: dueDate ?? null,
+        remind: dueDate ? remind : null,
         tags: selectedTagIds,
       });
       writeDraft("task", "");
@@ -392,6 +401,12 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNe
   const shownSubtasks = combinedSubtasks.filter((st) => isTrashed || showFinished || justDone.has(st.id) || stateOf(st) !== 'completed');
   const showSubtaskPanel = !isNew && (combinedSubtasks.length > 0 || (composing && !isTrashed));
 
+  /** The due date while there is still a day before it to be reminded on. */
+  const remindDue = dueDate && !isDone && !isTrashed && getDueDateInfo(dueDate).when === "later" ? dueDate : null;
+  const remindOpen = panel === "remind";
+  const bell = { open: remindOpen, controls: `${task.id}-remind`, onToggle: () => setPanel(remindOpen ? null : "remind") };
+  const remindPanel = { id: `${task.id}-remind`, open: remindOpen, onClose: closePanel };
+
   const swipe = useSwipeAction(!isNew && !isTrashed, () => void toggleTaskState(task));
 
   return (
@@ -421,12 +436,12 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNe
           isTrashed ? "border-rose-200/60 bg-rose-50/40 dark:border-rose-800/30 dark:bg-rose-950/15" : isNew ? "border-app/35 bg-app-tint" : "border-border bg-card",
         )}
       >
-      <div className={cn("flex py-2.5 pr-3.5", isNew || isTrashed ? "pl-4" : "pl-1.5")}>
+      <div className={cn("flex pt-2.5 pb-[7px] pr-3.5", isNew || isTrashed ? "pl-4" : "pl-1.5")}>
         {!isNew && !isTrashed && (
           <CheckButton done={isDone} label={stripRefs(title) || "task"} onToggle={() => void toggleTaskState(task)} />
         )}
-        <div className={cn("min-w-0 flex-1 pt-2.5", !isNew && !isTrashed && "pl-1")}>
-          <div className="flex items-start gap-2.5">
+        <div className={cn("@container/card min-w-0 flex-1 pt-2.5", isTrashed ? "flex gap-2" : !isNew && "pl-1")}>
+          <div className="flex min-w-0 flex-1 items-start gap-3">
             <RefField
               value={title}
               autoFocus={isNew}
@@ -450,6 +465,8 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNe
                 justDone.has(task.id) ? "just-done text-muted-foreground" : isDone || isTrashed ? "text-muted-foreground line-through" : "text-card-foreground",
               )}
             />
+
+            {remindDue ? isNew ? <RemindButton plan={remind} {...bell} due={remindDue} /> : <TaskRemindButton taskId={task.id} {...bell} due={remindDue} /> : null}
 
             {!isTrashed && (
               <DropdownMenu>
@@ -477,7 +494,7 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNe
             )}
           </div>
 
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5">
+          <div className={cn("flex h-9 items-center gap-2", isTrashed ? "-mt-1.5" : "mt-0.5")}>
             {!isTrashed && (
               <>
                 <TaskMetadataEditor
@@ -490,23 +507,23 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNe
                   selectedTagIds={selectedTagIds}
                   onSelectedTagIdsChange={setSelectedTagIds}
                   density="compact"
-                  dueDateFormat="MMM d, yyyy"
+                  dueDateFormat={dueDate && Math.abs(differenceInCalendarDays(dueDate, new Date())) < 300 ? "MMM d" : "MMM d, yyyy"}
+                  className="shrink-0 flex-nowrap"
                   showTags={false}
                 />
-                <SelectedTagPills tagIds={selectedTagIds} linked={!isNew} />
+                {/* One line high, so a tag with no room wraps out of sight; the tag button has the count. */}
+                <div className="@container min-w-0 flex-1">
+                  <SelectedTagPills tagIds={selectedTagIds} linked={!isNew} className="h-9 content-start gap-y-4 overflow-hidden py-[7px] @max-[44px]:hidden" />
+                </div>
               </>
             )}
 
-            <div className="ml-auto flex items-center gap-1 max-sm:-my-1 max-sm:gap-2">
+            <div className="-mr-0.5 ml-auto flex shrink-0 items-center max-sm:-mr-1.5">
               {!isTrashed && (
                 <>
-                  <TaskLink
-                    link={link}
-                    onLinkChange={(value) => {
-                      setLink(value);
-                      if (!isNew) handleUpdate("link", value.trim() || null);
-                    }}
-                  />
+                  {isNew || link || panel === "link" ? (
+                    <LinkButton link={link} open={panel === "link"} controls={`${task.id}-link`} onToggle={() => setPanel(panel === "link" ? null : "link")} />
+                  ) : null}
                   <TagSelector
                     selectedTagIds={selectedTagIds}
                     onSelectedTagIdsChange={(ids) => {
@@ -516,14 +533,14 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNe
                     showSelectedTags={false}
                     align="end"
                     triggerProps={{ "aria-label": "Tags", title: "Tags" }}
-                    triggerContent={<TagIcon className="size-4" aria-hidden />}
-                    triggerClassName={TOOL}
+                    triggerContent={
+                      <>
+                        <TagIcon className="size-4" aria-hidden />
+                        {selectedTagIds.length > 1 ? <span className="text-xs leading-none font-semibold" aria-hidden>{selectedTagIds.length}</span> : null}
+                      </>
+                    }
+                    triggerClassName={cn(TOOL, selectedTagIds.length > 1 && "w-auto min-w-7 gap-1 px-1.5 max-sm:w-auto max-sm:min-w-9")}
                   />
-                  {!isNew && !showSubtaskPanel && (
-                    <button type="button" aria-label="Add a subtask" title="Add a subtask" onClick={() => setComposing(true)} className={TOOL}>
-                      <ListPlus className="size-4" aria-hidden />
-                    </button>
-                  )}
                 </>
               )}
 
@@ -539,6 +556,18 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNe
                     <Ellipsis className="size-4" aria-hidden />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-48">
+                    {isTrashed || showSubtaskPanel ? null : (
+                      <DropdownMenuItem onClick={() => setComposing(true)}>
+                        <ListPlus aria-hidden />
+                        Add a subtask
+                      </DropdownMenuItem>
+                    )}
+                    {isTrashed || link ? null : (
+                      <DropdownMenuItem onClick={() => setPanel("link")}>
+                        <Link2 aria-hidden />
+                        Add a link
+                      </DropdownMenuItem>
+                    )}
                     <DropdownMenuItem variant="destructive" onClick={() => trashTask(task)}>
                       <Trash2 aria-hidden />
                       {isTrashed ? "Delete permanently" : "Move to trash"}
@@ -552,6 +581,20 @@ export function TaskCard({ task, subtasks, tagIds = [], isNew, onNewCancel, onNe
           {showLinks && !isTrashed && !isNew ? <LinkedFrom targetId={task.id} className="mt-1.5" /> : null}
         </div>
       </div>
+
+      {isTrashed ? null : (
+        <LinkPanel
+          id={`${task.id}-link`}
+          link={link}
+          open={panel === "link"}
+          onClose={closePanel}
+          onLinkChange={(value) => {
+            setLink(value);
+            if (!isNew) handleUpdate("link", value.trim() || null);
+          }}
+        />
+      )}
+      {remindDue ? isNew ? <RemindPanel plan={remind} onChange={setRemind} {...remindPanel} due={remindDue} /> : <TaskRemindPanel taskId={task.id} {...remindPanel} due={remindDue} /> : null}
 
       {showSubtaskPanel && (
         <div data-no-swipe className="border-t border-border bg-muted/40 px-3.5 pt-3.5 pb-1.5 dark:bg-black/45">

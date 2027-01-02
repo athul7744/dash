@@ -5,7 +5,7 @@ import { format } from "date-fns";
 import { Calendar as CalendarIcon } from "lucide-react";
 
 import { Calendar } from "@/components/ui/calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Picker, PickerContent, PickerTrigger } from "@/components/ui/picker";
 import { DueTimeRow } from "@/components/tasks/DueTimeRow";
 import { TagSelector } from "@/components/tags/TagSelector";
 import { cn } from "@/lib/shared/utils";
@@ -38,6 +38,11 @@ const VARIANTS = {
   },
 } as const;
 
+/**
+ * In a narrow `@container/card`, such as a desktop column, the date and its badge
+ * don't both fit beside the tags. Today keeps the badge, which can hold a time;
+ * any other day keeps the date, red once it has passed.
+ */
 export function TaskMetadataEditor({
   dueDate,
   onDueDateChange,
@@ -59,18 +64,20 @@ export function TaskMetadataEditor({
   return (
     <>
       <div className={cn("flex flex-wrap items-center gap-2", variant.row, className)}>
-        <Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
-          <PopoverTrigger
+        <Picker open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
+          <PickerTrigger
             className={cn(
               "relative flex shrink-0 items-center rounded-lg leading-none whitespace-nowrap outline-none transition-colors after:absolute after:inset-x-0 after:-inset-y-2 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
               variant.dueTrigger,
-              !dueDate && "text-muted-foreground"
+              !dueDate && "text-muted-foreground",
+              showDueBadge && dueDateInfo.when === "today" && "@max-[275px]/card:hidden",
+              showDueBadge && dueDateInfo.when === "overdue" && "@max-[275px]/card:text-red-700 dark:@max-[275px]/card:text-red-300",
             )}
           >
-            <CalendarIcon className="mr-1.5 size-[15px] shrink-0 text-muted-foreground" aria-hidden />
+            <CalendarIcon className="mr-1.5 size-[15px] shrink-0 text-muted-foreground @max-[290px]/card:hidden" aria-hidden />
             {dueDate ? `${format(dueDate, dueDateFormat)}${time && !(showDueBadge && dueDateInfo.when === "today") ? `, ${time}` : ""}` : <span>Pick a date</span>}
-          </PopoverTrigger>
-          <PopoverContent className="w-auto p-0" align="start">
+          </PickerTrigger>
+          <PickerContent title="Due date" className="w-auto p-0">
             <Calendar
               mode="single"
               selected={dueDate}
@@ -82,8 +89,8 @@ export function TaskMetadataEditor({
               initialFocus
             />
             <DueTimeRow time={time} onChange={(next) => onDueDateChange(withDueTime(dueDate ?? new Date(), next))} />
-          </PopoverContent>
-        </Popover>
+          </PickerContent>
+        </Picker>
 
         {showDueBadge && (
           <button
@@ -93,6 +100,7 @@ export function TaskMetadataEditor({
               "relative inline-flex shrink-0 cursor-pointer items-center rounded-[7px] px-2 py-1 text-xs leading-[1.2] font-semibold whitespace-nowrap outline-none transition-opacity after:absolute after:inset-x-0 after:-inset-y-2.5 hover:opacity-85 focus-visible:ring-2 focus-visible:ring-ring",
               dueDateInfo.bg,
               dueDateInfo.text,
+              dueDateInfo.when !== "today" && "@max-[275px]/card:hidden",
             )}
           >
             {dueDateInfo.label}

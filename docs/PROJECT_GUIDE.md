@@ -125,6 +125,12 @@ Start from these parts before writing new chrome. [The design reference](design/
 - For a long dialog, give `DialogContent` grid rows and make the middle one `min-h-0 overflow-y-auto`, so the title and buttons stay in place (see `SettingsDialog`).
 - A dialog over another dims it. A popover scrolls when it runs out of room.
 
+**Editing in place**
+
+- **A field or two** (a link, reminders) opens inside its card with `CardPanel` (`src/components/shell/`), never in a popup. The button that opens it stays lit and closes it too, as do its ✕, Escape and Android's back button. A card has one open at a time.
+- **Something to pick from** (tags, a date, an icon, a color, a folder) uses `ui/picker`: a sheet on a phone, a popover beside its button on a desktop.
+- **Menus** stay `DropdownMenu`, and `Popover` itself is left for things only read.
+
 **Adding things**
 
 - Add opens a dialog, and nothing is written until it is saved: `NewItemDialog` (`src/components/capture/`) for quotes and bookmarks, `NewEventDialog` for events. Tasks opens one draft at the top of the list. Notes asks for a title and can start without one.
@@ -617,20 +623,20 @@ Components:
 - `src/components/tasks/TaskFilterBar.tsx`: the filter row. State, priority and tag pills scroll, active ones first; the tag filter (`TagFilterButton`, with a count) and the sort menu stay pinned at the right. It holds no state: the page passes every value and setter.
   - `.pill-scroller` fades the pills at an edge only while there is more to scroll to, the one cue that the row scrolls. `useScrollAffordance` sets `more-start` and `more-end` for it.
 - `src/components/shell/SortMenu.tsx`, shared with Bookmarks: a button with the order's name (a short one on a phone) and arrows for its direction, over a menu of the orders it is given (`SortOption`), here `TASK_SORT_OPTIONS`. The last row, Reverse, turns the order around. An order without an icon fails to compile.
-- `src/components/tasks/TaskCard.tsx`: edits a task in place: title, priority, due date, tags, state and subtasks. Saves merge through `debouncedUpdate()`; deletes and subtasks show at once.
+- `src/components/tasks/TaskCard.tsx`: edits a task in place: title, priority, due date, tags, state and subtasks. Saves merge through `debouncedUpdate()`; deletes and subtasks show at once. Under the title is one row that never wraps: date, badge, tags, then actions. Tags with no room are hidden, and the tag button counts them. A narrow desktop column shows the date or the badge, not both (`@container/card`). Adding a link or a subtask is in the menu; a link, once added, shows as its site icon in the row. The link and the reminders open between the card's head and its subtasks (`LinkPanel`, `RemindPanel`).
   - Subtask progress is a bar in segments with "N of M". Finished subtasks fold behind a toggle; a trashed card shows them all.
   - A draft is saved through `createTask()` (`src/lib/tasks/create-task.ts`), the path capture, `/share` and events also use. If that fails, the draft and its text stay on screen with the error.
   - An unfinished draft's text is kept on the device and comes back if Dash was closed mid-way (`src/lib/shared/draft.ts`).
 - **A due date can hold a time** (`dueTime`, `withDueTime` in `src/lib/tasks/due-time.ts`), set in `DueTimeRow` under the calendar. It is in the same `due_date` column, marked by one second past the minute, so it needs no column of its own, and a plain day or the moment a task was made never reads as one. Only the Android app reminds at it; here it is shown.
+- **Reminders ahead of the due date** (`RemindButton`, a bell beside the priority, with the next day next to it) are a `RemindPlan`: the days before of the first one, the days between (0 for once), and a clock time. They end the day before it is due. Only the Android app rings them; here they are set and shown. Only a task has them; an event holds a plan for the tasks it makes.
+  - `remind-plan.ts` has the rules, pure. `task-reminders.ts` saves a plan as a `reminder` block on a hidden system page (`kind: "reminder"`, key `"log"`), with the task as `subjectId`, so `tasks` needs no column. Its id is made from the task's. It goes with the task, in `deleteSubjectOccurrences`.
+  - A new task passes its plan to `createTask()` as `remind`.
 - `src/components/tasks/TaskMetadataEditor.tsx`: the due-date picker and due badge, used by the task card and the capture form. Both hide its tag picker (`showTags={false}`) and place tags themselves.
 
 **Completing a task** goes through `trackTaskCompletion` (`src/lib/tasks/undo-state.ts`), from the circle or a swipe to the right on a phone (`useSwipeAction`). Outside the Tasks page use `useCompleteTask` (`src/hooks/use-complete-task.ts`), which also completes the subtasks and shows the toast.
 
 - The caller records the task and subtasks first (`recordTaskState`); Undo writes those rows back.
 - A task whose title links an event logs that event (`logLinkedEvents`). Undo removes the log.
-- **Reminders ahead of the due date** (`RemindButton`, a bell beside the priority, with the next day next to it) are a `RemindPlan`: the days before of the first one, the days between (0 for once), and a clock time. They end the day before it is due. Only the Android app rings them; here they are set and shown. Only a task has them; an event holds a plan for the tasks it makes.
-  - `remind-plan.ts` has the rules, pure. `task-reminders.ts` saves a plan as a `reminder` block on a hidden system page (`kind: "reminder"`, key `"log"`), with the task as `subjectId`, so `tasks` needs no column. Its id is made from the task's. It goes with the task, in `deleteSubjectOccurrences`.
-  - A new task passes its plan to `createTask()` as `remind`.
 - Undo also takes back what the scheduler did (`trackCompletionLog` in `src/lib/events/materialize.ts`): the event log, and the next task if one was made. If you have changed that next task, both stay.
 - Completing a subtask, or reopening a task, shows no toast.
 - Completing or reopening writes the state and `completed_at` together (`setTaskState` in `src/lib/tasks/tasks.ts`), so the task shows on its day. Undo (`restoreTaskStates`) and the trash layer write their own.
@@ -877,7 +883,7 @@ The route is `src/app/quotes/page.tsx`. Quotes are `quote` blocks on one hidden 
 - `src/lib/quotes/quotes.ts` creates, changes and deletes them; `updateQuote` takes only what changed. `src/hooks/use-quotes.ts` is the live query.
 - `QuoteCard` is the card, newest first. It picks its background from the id, and its text size from the length (`look.ts`).
 - `DashboardQuote` is the quote of the day, which favors favorites. It is the dashboard's section and, as `variant="hero"`, the `HeroPanel` on `/quotes`. `src/components/quotes/hero.ts` holds its height and `Drift` colors, shared with the skeleton.
-- The source `link` is a `TaskLink`: an icon among the card's actions, shown once there is a link or one is being added. The quote of the day links from its author line. The address can be searched.
+- The source `link` is a `LinkButton` among the card's actions, shown once there is a link or one is being added, and a `LinkPanel` at the card's foot. The quote of the day links from its author line. The address can be searched.
 
 ## Bookmarks App Structure
 

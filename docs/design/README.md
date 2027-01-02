@@ -54,6 +54,7 @@ A screen with no desktop board follows the phone-to-desktop table in [Parts](scr
 - **Hours** in Tracker and Day use the item colors as they are, with a black or white label, the same as the ring. The boards use darker fills with white labels.
 - **Tracker** numbers every hour, swipes between weeks, and has undo and redo.
 - **Notes** can fold, be searched, be made read-only, and hold tasks, callouts and colored text; the heading being read stays at the top. See "In a note" in [Parts](screens/Parts.html).
+- **Task cards** keep the date, tags and actions on one row, with the bell beside the priority. A link or reminders open inside the card, under that row.
 - **Folders, password-locked notes, the welcome and the guide** have no board.
 - **Graph** has options, a key that hides apps or tags, a card for the picked item, and items with no links gathered by app.
 - **Focus rings** show only while moving with the Tab key, never after a tap or a click (`FocusRings.tsx`).

@@ -356,16 +356,62 @@ describe("subtasks", () => {
     add("a");
     showCard("a");
     expect(screen.queryByRole("textbox", { name: "Add subtask" })).toBeNull();
-    click("Add a subtask");
+    click("More actions");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Add a subtask" }));
     const field = screen.getByRole("textbox", { name: "Add subtask" });
     expect(document.activeElement).toBe(field);
     fireEvent.blur(field);
     expect(screen.queryByRole("textbox", { name: "Add subtask" })).toBeNull();
 
-    click("Add a subtask");
+    click("More actions");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Add a subtask" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Add subtask" }), { target: { value: "Step one" } });
     fireEvent.keyDown(screen.getByRole("textbox", { name: "Add subtask" }), { key: "Enter" });
     expect((screen.getByRole("textbox", { name: "Subtask title" }) as HTMLInputElement).value).toBe("Step one");
+  });
+
+  it("opens the link in the card, and removes it only from Remove link", async () => {
+    add("a", { link: "https://x.example" });
+    showCard("a");
+    const opener = () => screen.getByRole("button", { name: "Link: x.example" });
+    const isOpen = async () => {
+      await wait(500);
+      return screen.queryByRole("group", { name: "Link" }) !== null;
+    };
+    fireEvent.click(opener());
+    expect(opener().getAttribute("aria-expanded")).toBe("true");
+    // Three ways to close it, and none touches the link.
+    fireEvent.click(opener());
+    expect(await isOpen()).toBe(false);
+    fireEvent.click(opener());
+    click("Close link");
+    expect(await isOpen()).toBe(false);
+    expect(document.activeElement).toBe(opener());
+    fireEvent.click(opener());
+    fireEvent.keyDown(screen.getByRole("group", { name: "Link" }), { key: "Escape" });
+    expect(await isOpen()).toBe(false);
+    await wait(1500);
+    expect(task("a").link).toBe("https://x.example");
+
+    fireEvent.click(opener());
+    click("Remove link");
+    await wait(1500);
+    expect(task("a").link).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Link: / })).toBeNull();
+  });
+
+  it("adds a link from the menu, and has one thing open at a time", async () => {
+    add("a", { due_date: day(20) });
+    showCard("a");
+    click("More actions");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Add a link" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Link address" }), { target: { value: "https://y.example" } });
+    click("Reminders");
+    await wait(500);
+    expect(screen.queryByRole("group", { name: "Link" })).toBeNull();
+    expect(screen.getByRole("group", { name: "Reminders" })).toBeTruthy();
+    await wait(1500);
+    expect(task("a").link).toBe("https://y.example");
   });
 });
 

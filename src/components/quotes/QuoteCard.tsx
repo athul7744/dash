@@ -10,7 +10,7 @@ import { LinkedFrom } from "@/components/links/LinkedFrom";
 import { RefField } from "@/components/links/RefField";
 import { quoteTextClass } from "@/components/quotes/look";
 import { ShareItem } from "@/components/shell/ShareItem";
-import { TaskLink } from "@/components/tasks/TaskLink";
+import { LinkButton, LinkPanel } from "@/components/tasks/TaskLink";
 import { useCachedQuery } from "@/hooks/use-cached-query";
 import { useDebouncedSave } from "@/hooks/use-debounced-save";
 import { linkQuote, toggleFavorite, updateQuote, type Quote } from "@/lib/quotes/quotes";
@@ -45,7 +45,7 @@ export function QuoteCard({ quote }: { quote: Quote }) {
   const [text, setText] = useState(quote.text);
   const [author, setAuthor] = useState(quote.author);
   const [link, setLink] = useState(quote.link);
-  const [addingLink, setAddingLink] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
   // From the id, so a quote keeps its look as others come and go around it.
   let sum = 0;
   for (const char of quote.id) sum = (sum * 31 + char.charCodeAt(0)) >>> 0;
@@ -110,18 +110,7 @@ export function QuoteCard({ quote }: { quote: Quote }) {
           aria-label="Author or source"
           className="h-9 min-w-0 flex-1 truncate bg-transparent font-serif text-[15px] text-foreground/80 italic outline-none placeholder:text-foreground/55 max-sm:h-11 max-sm:text-base"
         />
-        {link || addingLink ? (
-          <TaskLink
-            link={link}
-            iconOnly
-            defaultOpen={addingLink}
-            onClose={() => setAddingLink(false)}
-            onLinkChange={(value) => {
-              setLink(value);
-              scheduleSave(text, author, value);
-            }}
-          />
-        ) : null}
+        {link || linkOpen ? <LinkButton link={link} open={linkOpen} controls={`${quote.id}-link`} onToggle={() => setLinkOpen(!linkOpen)} /> : null}
         <EventLogNow subjectId={quote.id} subjectKind="quote" variant="icon" />
         <button
           type="button"
@@ -141,7 +130,7 @@ export function QuoteCard({ quote }: { quote: Quote }) {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-44">
             {link ? null : (
-              <DropdownMenuItem onClick={() => setAddingLink(true)}>
+              <DropdownMenuItem onClick={() => setLinkOpen(true)}>
                 <Link2 aria-hidden />
                 Add a link
               </DropdownMenuItem>
@@ -157,6 +146,20 @@ export function QuoteCard({ quote }: { quote: Quote }) {
 
       {quote.bookmarkId ? <FromBookmark id={quote.bookmarkId} /> : null}
       <LinkedFrom targetId={quote.id} className="relative mt-1 pr-3 pb-2" />
+
+      <div className="relative -mr-2 -mb-2 -ml-5">
+        <LinkPanel
+          id={`${quote.id}-link`}
+          link={link}
+          open={linkOpen}
+          onClose={() => setLinkOpen(false)}
+          onLinkChange={(value) => {
+            setLink(value);
+            scheduleSave(text, author, value);
+          }}
+          className="border-foreground/10 px-5"
+        />
+      </div>
     </article>
   );
 }

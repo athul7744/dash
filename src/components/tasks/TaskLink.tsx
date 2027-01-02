@@ -1,100 +1,94 @@
 "use client";
 
-import * as React from "react";
-import { Link2, ExternalLink, X } from "lucide-react";
+import { ExternalLink, Link2, Trash2 } from "lucide-react";
+
+import { CardPanel, PANEL_BUTTON } from "@/components/shell/CardPanel";
+import { Favicon } from "@/components/tasks/Favicon";
 import { Input } from "@/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/shared/utils";
 import { getLinkHost, normalizeUrl } from "@/lib/tasks/tasks";
-import { Favicon } from "@/components/tasks/Favicon";
 
-interface TaskLinkProps {
-  link: string;
-  onLinkChange: (value: string) => void;
-  /** The site's icon without its name, where there is no room for both. */
-  iconOnly?: boolean;
-  /** Opens the editor at once, for a chip that a menu item brings up. */
-  defaultOpen?: boolean;
-  /** The editor closed. */
-  onClose?: () => void;
+/** A card's link as its site's icon, or a link icon while there is none. Opens and closes its `LinkPanel`. */
+export function LinkButton({ link, open, controls, onToggle }: { link: string; open: boolean; controls: string; onToggle: () => void }) {
+  const host = getLinkHost(link);
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      aria-controls={controls}
+      title={host ? link : "Add link"}
+      aria-label={host ? `Link: ${host.replace(/^www\./, "")}` : "Add link"}
+      className={cn(
+        "relative grid size-7 shrink-0 place-items-center rounded-lg text-muted-foreground outline-none transition-colors after:absolute after:-inset-1 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:size-9",
+        open && "bg-foreground/10 text-foreground",
+      )}
+    >
+      {host ? <Favicon url={link} className="shrink-0" /> : <Link2 className="size-4" aria-hidden />}
+    </button>
+  );
 }
 
-/**
- * Combined favicon + domain chip that opens an inline editor popover. When a link
- * is set the chip shows the favicon and domain; clicking it opens an editor with
- * an open-in-browser button (left), the editable URL (center), and a remove button
- * (right). With no link set, the chip is an "add link" button.
- */
-export function TaskLink({ link, onLinkChange, iconOnly = false, defaultOpen = false, onClose }: TaskLinkProps) {
-  const [isOpen, setIsOpen] = React.useState(defaultOpen);
-  const changeOpen = (open: boolean) => {
-    setIsOpen(open);
-    if (!open) onClose?.();
-  };
-  const host = getLinkHost(link);
-  const domain = host?.replace(/^www\./, "");
-
+/** Where a card's link is typed, opened or removed. */
+export function LinkPanel({
+  id,
+  link,
+  open,
+  onClose,
+  onLinkChange,
+  className,
+}: {
+  id: string;
+  link: string;
+  open: boolean;
+  onClose: () => void;
+  onLinkChange: (value: string) => void;
+  className?: string;
+}) {
   return (
-    <Popover open={isOpen} onOpenChange={changeOpen}>
-      <PopoverTrigger
-        title={host ? link : "Add link"}
-        aria-label={host ? `Link: ${domain}` : "Add link"}
-        className={cn(
-          "relative flex h-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none transition-[color,background-color,opacity] after:absolute after:-inset-1 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:h-9 max-sm:min-w-9",
-          host
-            ? "max-w-[10rem] gap-1.5 px-1.5 text-[13px]"
-            : "w-7"
-        )}
-      >
-        {host ? (
+    <CardPanel
+      id={id}
+      title="Link"
+      open={open}
+      onClose={onClose}
+      className={className}
+      actions={
+        getLinkHost(link) ? (
           <>
-            <Favicon url={link} className="shrink-0" />
-            {iconOnly ? null : <span className="hidden truncate sm:inline">{domain}</span>}
-          </>
-        ) : (
-          <Link2 className="size-4" aria-hidden />
-        )}
-      </PopoverTrigger>
-      <PopoverContent className="w-80 p-1.5" align="end">
-        <div className="flex items-center gap-1">
-          {host && (
-            <a
-              href={normalizeUrl(link)}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Open in browser"
-              className="flex size-9 max-sm:size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-primary transition-colors"
-            >
-              <ExternalLink className="h-4 w-4" />
+            <a href={normalizeUrl(link)} target="_blank" rel="noopener noreferrer" aria-label="Open link" title="Open link" className={PANEL_BUTTON}>
+              <ExternalLink className="size-4" aria-hidden />
             </a>
-          )}
-          <Input
-            type="url"
-            inputMode="url"
-            placeholder="https://example.com"
-            value={link}
-            onChange={(e) => onLinkChange(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                changeOpen(false);
-              }
-            }}
-            autoFocus
-            className="flex-1"
-          />
-          {host && (
             <button
               type="button"
+              aria-label="Remove link"
               title="Remove link"
-              onClick={() => { onLinkChange(""); changeOpen(false); }}
-              className="flex size-9 max-sm:size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-destructive transition-colors"
+              onClick={() => {
+                onLinkChange("");
+                onClose();
+              }}
+              className={cn(PANEL_BUTTON, "hover:text-destructive")}
             >
-              <X className="h-4 w-4" />
+              <Trash2 className="size-4" aria-hidden />
             </button>
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
+          </>
+        ) : null
+      }
+    >
+      <Input
+        type="url"
+        inputMode="url"
+        aria-label="Link address"
+        placeholder="https://example.com"
+        value={link}
+        onChange={(event) => onLinkChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter") return;
+          event.preventDefault();
+          onClose();
+        }}
+        // Only to type a new one: a phone's keyboard would hide the buttons of one that is there.
+        autoFocus={!link}
+      />
+    </CardPanel>
   );
 }

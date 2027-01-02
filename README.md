@@ -143,6 +143,22 @@ You also need a Supabase and a PowerSync project. [SETUP.md](SETUP.md) has the s
 ## More screenshots
 
 <details>
+<summary>Getting started</summary>
+<br>
+
+<p align="center">
+  <img src="docs/screenshots/welcome-desktop.webp" width="76%" alt="The first page of the tour, with a ring of colored hours, on a desktop">
+  <img src="docs/screenshots/welcome-phone.webp" width="22%" alt="The first page of the tour, with a ring of colored hours, on a phone">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/guide-desktop.webp" width="76%" alt="How Dash works, with a button for each part and what the dashboard is for, on a desktop">
+  <img src="docs/screenshots/guide-phone.webp" width="22%" alt="How Dash works, with a button for each part and what the dashboard is for, on a phone">
+</p>
+
+</details>
+
+<details>
 <summary>Dashboard and search</summary>
 <br>
 
@@ -304,8 +320,8 @@ You also need a Supabase and a PowerSync project. [SETUP.md](SETUP.md) has the s
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/settings-desktop.webp" width="76%" alt="Settings, with the theme and typeface choices, on a desktop">
-  <img src="docs/screenshots/settings-phone.webp" width="22%" alt="Settings, with the theme and typeface choices, on a phone">
+  <img src="docs/screenshots/settings-desktop.webp" width="76%" alt="Settings, a short menu with a page for each part, on a desktop">
+  <img src="docs/screenshots/settings-phone.webp" width="22%" alt="Settings, a short menu with a page for each part, on a phone">
 </p>
 
 <p align="center">

@@ -13,12 +13,12 @@ import { useCommandPalette } from "@/components/command/CommandPaletteProvider";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { dispatchOpenSettings } from "@/components/shell/open-settings";
 import { APPS } from "@/lib/shared/apps";
-import { graphApp, homeApp, tagsApp, trashApp, yearApp } from "@/lib/shared/destinations";
+import { graphApp, guideApp, homeApp, tagsApp, trashApp, yearApp } from "@/lib/shared/destinations";
 import { isLogViewerEnabled, subscribeToLogs } from "@/lib/shared/logger";
 import { cn } from "@/lib/shared/utils";
 
 /** Everywhere the app bar has no room for: reached from the More menu. */
-const PLACES = [yearApp, graphApp, tagsApp, trashApp];
+const PLACES = [yearApp, graphApp, tagsApp, trashApp, guideApp];
 
 /**
  * The six apps and Dash, with the current one named. One set of links in two
@@ -132,7 +132,8 @@ export function MoreMenu({ items, current, placement, isLong = false }: { items?
       {PLACES.map(({ id, href, name, icon: Icon }) => (
         <DropdownMenuItem
           key={id}
-          render={<Link href={href} aria-current={id === current ? "page" : undefined} />}
+          // The guide opens at the app it was asked from.
+          render={<Link href={id === guideApp.id && current ? `${href}#${current}` : href} aria-current={id === current ? "page" : undefined} />}
           className={cn(id === current && "font-semibold")}
         >
           <Icon aria-hidden />

@@ -48,6 +48,12 @@ describe("what steps aside for the keyboard", () => {
 });
 
 describe("MoreMenu", () => {
+  it("opens the guide at the app it was asked from", async () => {
+    render(<MoreMenu placement="phone" current="events" />);
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    expect((await screen.findByRole("menuitem", { name: "How Dash works" })).getAttribute("href")).toBe("/guide#events");
+  });
+
   it("has Settings on a desktop too, for a header too narrow for its own button", async () => {
     render(<MoreMenu placement="desktop" />);
     fireEvent.click(screen.getByRole("button", { name: "More" }));

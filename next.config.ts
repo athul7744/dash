@@ -41,6 +41,7 @@ const APP_SHELLS = [
   "/tags/_",
   "/year",
   "/trash",
+  "/guide",
 ];
 
 /**

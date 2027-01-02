@@ -14,7 +14,7 @@ import {
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery } from "@powersync/react";
-import { CalendarDays, ChevronDown, ChevronUp, Flag, Network, NotebookPen, Plus, Tags, Trash2, X, Zap, type LucideIcon } from "lucide-react";
+import { BookOpen, CalendarDays, ChevronDown, ChevronUp, Flag, Network, NotebookPen, Plus, Tags, Trash2, X, Zap, type LucideIcon } from "lucide-react";
 
 import { useSearchIndexReady } from "@/hooks/use-search-index";
 import { formatDateLabel, parseDayQuery } from "@/lib/notes/date-tokens";
@@ -75,6 +75,7 @@ const PLACES: { id: string; label: string; href: string; icon: LucideIcon }[] = 
   { id: "year", label: "Year", href: "/year", icon: Flag },
   { id: "tags", label: "Tags", href: "/tags", icon: Tags },
   { id: "trash", label: "Trash", href: "/trash", icon: Trash2 },
+  { id: "guide", label: "How Dash works", href: "/guide", icon: BookOpen },
 ];
 
 /** kind → app label, for the "Show all N in <App>" overflow rows. */

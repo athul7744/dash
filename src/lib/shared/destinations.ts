@@ -1,10 +1,10 @@
-import { CalendarDays, Flag, Network, Tags, Trash2 } from "lucide-react";
+import { BookOpen, CalendarDays, Flag, Network, Tags, Trash2 } from "lucide-react";
 
 import { DashIcon } from "@/components/shell/DashIcon";
 import { type AppConfig } from "@/lib/shared/apps";
 
 /**
- * The cross-app destinations: a day, the year, the tags, the graph, the trash.
+ * The cross-app destinations: a day, the year, the tags, the graph, the trash, the guide.
  *
  * None is an app — none owns a store, and none belongs in the switcher's app
  * list — but each needs the identity an app has, because the same shell renders
@@ -63,4 +63,12 @@ export const trashApp: AppConfig = {
   description: "Restore or permanently delete removed items",
   href: "/trash",
   icon: Trash2,
+};
+
+export const guideApp: AppConfig = {
+  id: "guide",
+  name: "How Dash works",
+  description: "What each app is for, and how to put things in it",
+  href: "/guide",
+  icon: BookOpen,
 };

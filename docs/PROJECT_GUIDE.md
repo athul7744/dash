@@ -77,7 +77,7 @@ The local database is the source of truth while the app runs:
 | `children` | A row under the title, such as filters |
 
 - `src/components/shell/*`: the parts every screen is built from.
-  - `AppBar.tsx`: `AppLinks` (desktop), `PhoneAppBar`, and `MoreMenu`, which holds the screen's items, then Year, Graph, Tags, Trash and Settings. An open note passes `isLong`, which puts the places under "Go to".
+  - `AppBar.tsx`: `AppLinks` (desktop), `PhoneAppBar`, and `MoreMenu`, which holds the screen's items, then Year, Graph, Tags, Trash, the guide and Settings. An open note passes `isLong`, which puts the places under "Go to".
   - `MainButton.tsx`: `MainButton` takes a `MainAction` (`label`, `onClick`, optional `icon` and `disabled`). `PhoneFloat` holds a screen's own control at the same height.
   - `KeyboardInset.tsx`: publishes the height the on-screen keyboard covers as `--keyboard-inset`, and ignores a pinch zoom. It keeps the field being typed in above the keyboard and a note's tools.
   - While a keyboard is up, `<html>` has `data-keyboard`, which hides everything marked `data-keyboard-away`. That is not `data-tabbing`, which `FocusRings` sets while the Tab key is in use.
@@ -166,6 +166,7 @@ The header never waits for data. Draw loading states below the real one.
 - `src/app/year/page.tsx`: highlights by year (see [Highlights](#highlights))
 - `src/app/tags/layout.tsx` + `src/app/tags/page.tsx` + `src/app/tags/[id]/page.tsx`: every tag, and what carries one (see [Tags](#tags))
 - `src/app/trash/page.tsx`: the shared trash
+- `src/app/guide/page.tsx`: how Dash works (see [First Run And The Guide](#first-run-and-the-guide))
 - `src/app/api/bookmark-metadata/route.ts`: reads a web page's title, description and image, for signed-in users only
 - `src/app/api/bookmark-page/route.ts`: passes a whole page's bytes through, as a file, for its text
 - `src/app/api/remote-image/route.ts`: passes a remote image's bytes through, under the same guards. All three read through `fetchPublic` (`src/lib/web-fetch/fetch-public.ts`), which checks each redirect too
@@ -985,7 +986,7 @@ There are four write patterns:
 
 - **`src/lib/shared/apps.ts`** holds each app's route, name and icon. The header, the app links and search all read it, so start there when adding an app.
 - **Colors** come from `[data-app="<id>"]` in `src/app/globals.css`. A new app needs a block there, in light and dark.
-- **Places that are not apps** (Dash, a day, the year, the graph, tags, the trash) have their `AppConfig` in `src/lib/shared/destinations.ts`, shared with their loading skeletons.
+- **Places that are not apps** (Dash, a day, the year, the graph, tags, the trash, the guide) have their `AppConfig` in `src/lib/shared/destinations.ts`, shared with their loading skeletons.
 - **Tab title and icon:** every app and place has a `layout.tsx` (Dash uses the root one) that sets its title (`"<Name> | Dash."`) and a `public/icon-<name>.svg`.
 - **The app icon:** `scripts/generate-app-icon.mjs` draws every copy. `src/components/shell/DashIcon.ts` must match it.
 - **Storage with no new table:** an app can keep its rows in a hidden system page, as Quotes, Bookmarks, Events and highlights do. Extend `SystemPageKind` in `src/lib/notes/system-pages.ts` and add a small library and hook, as in `src/lib/quotes/`.

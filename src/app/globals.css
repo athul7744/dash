@@ -207,6 +207,8 @@
 .dark [data-app="graph"] { --app-accent: #ff8a4c; --app-tint: #381b0c; }
 [data-app="trash"] { --app-accent: #475569; --app-tint: #e7eaef; }
 .dark [data-app="trash"] { --app-accent: #94a3b8; --app-tint: #1b1f27; }
+[data-app="guide"] { --app-accent: #5b45d6; --app-tint: #e9e6fd; }
+.dark [data-app="guide"] { --app-accent: #a596ff; --app-tint: #1f1a40; }
 [data-app="tags"] { --app-accent: #5c5c68; --app-tint: #ececf0; }
 .dark [data-app="tags"] { --app-accent: #a3a3ad; --app-tint: #1b1b20; }
 

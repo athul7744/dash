@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useReducer, useState, useRef, useEffect } from "react";
 import { Search, X } from "lucide-react";
 
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/shared/utils";
 import { SpriteIcon, isEmoji } from "./SpriteIcon";
 
@@ -26,8 +27,11 @@ const CATEGORIES = [
   { id: "flags", label: "Flags" },
 ] as const;
 
-const COLS = 8;
-const ROW_HEIGHT = 36; // size-8 (32px) + gap (4px)
+const GAP = 4;
+/** The grid beside its button on a desktop. */
+const DESKTOP = { cols: 8, cell: 32, height: 208 };
+/** On a phone the grid fills the sheet, with as many of these as fit across. */
+const PHONE_CELL = 44;
 const OVERSCAN = 3; // extra rows above/below viewport
 const LOAD_AHEAD = 12; // rows below those, whose pictures load before they are reached
 
@@ -93,6 +97,10 @@ export function IconPickerPanel({
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("all");
   const [scrollTop, setScrollTop] = useState(0);
+  const isPhone = useMediaQuery("(max-width: 639px)");
+  const [phoneGrid, setPhoneGrid] = useState({ cols: 7, cell: PHONE_CELL, height: 400 });
+  const { cols, cell, height } = isPhone ? phoneGrid : DESKTOP;
+  const rowHeight = cell + GAP;
   const inputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -100,6 +108,16 @@ export function IconPickerPanel({
   useEffect(() => {
     if (!window.matchMedia("(pointer: coarse)").matches) inputRef.current?.focus();
   }, []);
+
+  useEffect(() => {
+    const grid = scrollRef.current;
+    if (!isPhone || !grid || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() =>
+      setPhoneGrid({ cols: Math.max(1, Math.floor((grid.clientWidth + GAP) / (PHONE_CELL + GAP))), cell: PHONE_CELL, height: grid.clientHeight }),
+    );
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, [isPhone]);
 
   // Reset scroll when filter changes
   useEffect(() => {
@@ -111,21 +129,20 @@ export function IconPickerPanel({
 
   const filtered = useMemo(() => findIcons(query, category), [query, category]);
 
-  const totalRows = Math.ceil(filtered.length / COLS);
-  const totalHeight = totalRows * ROW_HEIGHT;
-  const viewportHeight = 208; // max-h-52 = 13rem = 208px
+  const totalRows = Math.ceil(filtered.length / cols);
+  const totalHeight = totalRows * rowHeight;
 
   const handleScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
     setScrollTop(e.currentTarget.scrollTop);
   }, []);
 
   // Calculate visible row range
-  const startRow = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN);
-  const endRow = Math.min(totalRows, Math.ceil((scrollTop + viewportHeight) / ROW_HEIGHT) + OVERSCAN);
-  const visibleIcons = filtered.slice(startRow * COLS, endRow * COLS);
+  const startRow = Math.max(0, Math.floor(scrollTop / rowHeight) - OVERSCAN);
+  const endRow = Math.min(totalRows, Math.ceil((scrollTop + height) / rowHeight) + OVERSCAN);
+  const visibleIcons = filtered.slice(startRow * cols, endRow * cols);
 
   const [, showLoaded] = useReducer((count: number) => count + 1, 0);
-  const wanted = [...new Set(filtered.slice(startRow * COLS, (endRow + LOAD_AHEAD) * COLS).map((icon) => icon.set))].join();
+  const wanted = [...new Set(filtered.slice(startRow * cols, (endRow + LOAD_AHEAD) * cols).map((icon) => icon.set))].join();
   useEffect(() => {
     let open = true;
     for (const set of wanted.split(",")) if (set && !sets.has(set)) void loadSet(set).then(() => open && showLoaded());
@@ -135,7 +152,7 @@ export function IconPickerPanel({
   }, [wanted]);
 
   return (
-    <div className="flex w-72 flex-col gap-1.5">
+    <div className="flex w-72 flex-col gap-1.5 max-sm:w-full max-sm:min-w-0">
       {/* Search */}
       <div className="relative">
         <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -185,16 +202,17 @@ export function IconPickerPanel({
       </div>
       <div
         ref={scrollRef}
-        className="max-h-52 overflow-y-auto overscroll-contain rounded-md"
+        className="max-h-52 overflow-y-auto overscroll-contain rounded-md max-sm:h-[45dvh] max-sm:max-h-none"
         onScroll={handleScroll}
       >
         {filtered.length > 0 ? (
           <div style={{ height: totalHeight, position: "relative" }}>
             <div
-              className="grid grid-cols-8 gap-1"
+              className="grid gap-1"
               style={{
                 position: "absolute",
-                top: startRow * ROW_HEIGHT,
+                gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+                top: startRow * rowHeight,
                 left: 0,
                 right: 0,
               }}
@@ -206,15 +224,15 @@ export function IconPickerPanel({
                   title={icon.label}
                   aria-label={icon.label}
                   className={cn(
-                    "flex size-8 items-center justify-center rounded-[10px] transition-colors hover:bg-muted",
+                    "flex size-8 items-center justify-center rounded-[10px] max-sm:h-11 max-sm:w-full transition-colors hover:bg-muted",
                     value === icon.n ? "bg-accent" : ""
                   )}
                   onClick={() => onSelect(icon.n)}
                 >
                   {icon.set && !sets.has(icon.set) ? (
-                    <span className="size-5 rounded-full bg-muted" />
+                    <span className="size-5 rounded-full bg-muted max-sm:size-[30px]" />
                   ) : (
-                    <SpriteIcon name={icon.n} picture={icon.set ? sets.get(icon.set)?.[icon.n] : undefined} size={20} />
+                    <SpriteIcon name={icon.n} picture={icon.set ? sets.get(icon.set)?.[icon.n] : undefined} size={isPhone ? 30 : 20} />
                   )}
                 </button>
               ))}

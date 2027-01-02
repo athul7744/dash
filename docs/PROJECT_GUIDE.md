@@ -144,7 +144,7 @@ Start from these parts before writing new chrome. [The design reference](design/
 
 - **`loading.tsx`** exists in `src/app/` and in `tasks`, `quotes`, `bookmarks`, `events`, `events/[id]` and `day/[date]`. Each draws the real header over a skeleton from `src/components/skeletons/*`. `tracker` and `notes` return `null`, because their layouts hold the screen.
 - **The layouts of `notes`, `tracker` and `tags`** hold their screens with no `<Suspense>` around them. With one, a visit before the code has arrived shows its empty fallback, a blank screen.
-- **`src/components/AppBootSkeleton.tsx`** covers a cold start, while the local database opens. It picks a skeleton by pathname. A route without one, such as sign-in, gets `BrandLoader`.
+- **`src/components/AppBootSkeleton.tsx`** covers a cold start, while the local database opens. It picks a skeleton by pathname. On a device never welcomed the home screen gets `BrandLoader`, since the welcome may come next. So does a route without one, such as sign-in.
 - **`src/components/ui/skeleton.tsx`** has `Skeleton`, a shimmer bone, and `SkeletonWave`, for a long list. `.skeleton-late` hides bones for the first 400 ms. Content then slides up a little (`.skeleton-settle-in`), without a fade.
 
 The header never waits for data. Draw loading states below the real one.
@@ -564,6 +564,23 @@ The home route (`src/app/page.tsx`) is the dashboard and the app's `start_url`. 
 - **Today's tasks:** `TodayTasks` lists up to five overdue or due tasks, then counts the rest. It completes one with `useCompleteTask` (see [Tasks](#tasks-app-structure)).
 - **Search and capture:** the search field opens search (`useCommandPalette()`, or ⌘/Ctrl+K anywhere). Capture opens `QuickCapture` (or ⌘/Ctrl+I). On a phone the top row holds Capture, Settings and the More menu.
 
+## First Run And The Guide
+
+Someone new gets three things, each leading to the next.
+
+- **The welcome** (`src/components/welcome/Welcome.tsx`) takes the whole home screen: a page for each app in its color, one for days, one for tags and the graph, and one for capture, then the starter activities and moods, then light or dark. A page is a picture that moves in, a title and one line saying how things get in. It asks for no permission.
+  - `useFirstRun` (`src/hooks/use-first-run.ts`) decides what `/` shows. Only a database with nothing in it is welcomed, so an update and a second device are not. It asks only after the first sync: before that, an empty database says nothing.
+  - `first-run` in `localStorage` holds the stage: nothing, `starting`, then `done`.
+  - The starter set is added at the end: activities and moods (`addStarters`), then examples (`addExamples`). Turning it down also stops `StarterOffer` from asking.
+  - Escape, the left arrow key and a swipe go to the page before.
+- **Get started** (`src/components/dashboard/GetStarted.tsx`) is the first section on Dash while the stage is `starting`, and the hero's nudge points to it. It has one thing to try in each app, a tag and a link. A step ticks when its rows exist, wherever they were made; nothing stores a tick, and examples don't count. It stays until it is hidden.
+- **The examples** (`src/lib/shared/starter-set.ts`) are a few tasks, bookmarks and quotes, an event and a note, under one tag. The note (`starter-note.ts`) has one of most things a note can hold; `starter-note.dom.test.ts` checks it against the editor's schema. They hold no hours or moods, and the event has no schedule, which would make tasks of its own.
+  - Everything Dash makes itself has an id with a fixed ending (`src/lib/shared/starter-id.ts`), so it can be found on any device with no list kept. Use `starterId()` for anything added to the set.
+  - `removeStarterSet` deletes it all for good, from Settings → Data or the Get started list. It keeps an activity with hours, and the moods once a day is rated. What was added to an example goes with it: subtasks, lines, files, a bookmark's saved page.
+- **The guide** (`/guide`, words in `src/lib/shared/guide.ts`) has a part for each app: what it is for, how to put things in, and what it works with. More opens it at the app you are in (`/guide#tasks`), and search lists it. When a feature changes, change its words here too.
+
+The pictures (`src/components/welcome/Pictures.tsx`) are shared by the welcome and the guide. Each starts moving when `arrived` turns true, and holds still under reduced motion. Use invented data in them.
+
 ## Tasks App Structure
 
 The route is `src/app/tasks/page.tsx`. It runs the list and tag queries on local SQLite, holds the state, priority and tag filters and the paging, and keeps draft tasks in memory until they are saved.
@@ -626,7 +643,7 @@ Components:
 - A hidden view must be told it is hidden. On a phone the year views draw their floating flag and Insights buttons in `<body>`, so they take an `active` prop.
 - A view slides in from the side its tab is on.
 
-**Starting out.** Activities and moods start empty. `StarterOffer` offers a set on the week view until there are some or it is declined, and Settings can add it at any time. Both call `addStarters` (`src/lib/tracker/starters.ts`), which skips names and values in use. Nothing is offered before the first sync.
+**Starting out.** Activities and moods start empty. The [welcome](#first-run-and-the-guide) offers a set first. `StarterOffer` offers a set on the week view until there are some or it is declined, and Settings can add it at any time. Both call `addStarters` (`src/lib/tracker/starters.ts`), which skips names and values in use. Nothing is offered before the first sync.
 
 **`src/hooks/use-time-grid.ts`** owns the grid for *any* set of days, so the week and the Day page share one implementation: activity types, `time_logs`, `daily_ratings`, the optimistic overlay and both writers. `setCell` says "this hour becomes that activity, or nothing". The brush stays with each screen.
 

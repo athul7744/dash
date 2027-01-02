@@ -16,6 +16,7 @@ import { TasksLoadingSkeleton } from "@/components/skeletons/TasksLoadingSkeleto
 import { TrackerLoadingSkeleton } from "@/components/skeletons/TrackerLoadingSkeleton";
 import { TrashLoadingSkeleton } from "@/components/skeletons/TrashLoadingSkeleton";
 import { YearLoadingSkeleton } from "@/components/skeletons/YearLoadingSkeleton";
+import { useMaybeFirstRun } from "@/hooks/use-first-run";
 
 type TrackerView = "week" | "activity" | "mood";
 
@@ -28,6 +29,7 @@ type TrackerView = "week" | "activity" | "mood";
  */
 export function AppBootSkeleton() {
   const path = usePathname();
+  const maybeFirstRun = useMaybeFirstRun();
 
   if (path.startsWith("/tracker")) {
     // /tracker/<view>; bare /tracker (server-redirected to week) also lands here.
@@ -52,6 +54,7 @@ export function AppBootSkeleton() {
   }
   if (path.startsWith("/year")) return <YearLoadingSkeleton />;
   if (path.startsWith("/trash")) return <TrashLoadingSkeleton />;
-  if (path === "/") return <DashboardLoadingSkeleton />;
+  // The welcome may be next, which looks nothing like the dashboard.
+  if (path === "/" && !maybeFirstRun) return <DashboardLoadingSkeleton />;
   return <BrandLoader />;
 }

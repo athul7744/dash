@@ -119,6 +119,10 @@ Tasks, notes, bookmarks, events and highlights share one set of tags. Open a tag
 
 Type `[[` in any item to link it to another, or to a day. Each link shows on both sides, and the graph draws them all.
 
+### Getting started
+
+The first time you open Dash, a short tour shows what each app is for, and offers a starter set: activities, moods, and an example in each app. Settings can remove it all at once. A list on the dashboard then has one thing to try in each app. **How Dash works**, in the menu, explains every part and opens at the app you are in.
+
 ### Trash and undo
 
 Deleting a task, note, bookmark, quote or event moves it to the Trash and offers Undo. It waits there until you restore it or delete it for good.

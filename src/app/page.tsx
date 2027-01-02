@@ -9,11 +9,17 @@ import { DashboardQuote } from "@/components/dashboard/DashboardQuote";
 import { DashFrame } from "@/components/dashboard/DashFrame";
 import { TodayTasks } from "@/components/dashboard/TodayTasks";
 import { TodayTracking } from "@/components/dashboard/TodayTracking";
+import { Welcome } from "@/components/welcome/Welcome";
+import { useFirstRun } from "@/hooks/use-first-run";
 import { useEventMaterializer } from "@/hooks/use-events";
 import { useNewItemParam } from "@/hooks/use-new-item-param";
 import { useTodayHours } from "@/hooks/use-today-hours";
 
 export default function Home() {
+  return useFirstRun() === "welcome" ? <Welcome /> : <Dashboard />;
+}
+
+function Dashboard() {
   const openSearch = useCommandPalette();
   const today = useTodayHours();
   useNewItemParam(useCapture(), true);

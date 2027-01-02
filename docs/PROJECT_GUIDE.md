@@ -429,7 +429,7 @@ An open note:
 
 - `NotePageShell` holds the note's drafts and actions and reports them as a `NotePageShellHandle`; `NotesWorkspace` draws the bars from it.
 - `NotesEditorContent` stacks the banner, `NoteHead`, the properties, the editor and `NoteFoot`. It waits for all the note's data, then shows everything at once.
-- `NoteBars.tsx` has `NoteDesktopBar`, `NotePhoneBar`, and `NoteTools`, the phone's toolbar above the keyboard. A read-only note has only Allow editing there.
+- `NoteBars.tsx` has `NoteDesktopBar`, `NotePhoneBar`, and `NoteTools`, the phone's toolbar above the keyboard. Its one format button (`TextColorButton` with `format`) holds bold, italic, headings and the rest over the colors, and stays open between presses of those. A read-only note has only Allow editing there.
 - The note menu: Find in note, Fold all, Font and size, Make read-only, Log an event, Move to folder, the lock items, Copy as, Share, Shortcuts, Delete note. On a phone the rest of the app is under Go to.
 - `NotesPagesPanel.tsx`: search, favorites, recently opened, folders and tags. A column on a desktop, `NotesPagesDrawer` on a phone.
 - `NoteOutline.tsx`: the headings, in the margin where there is room, otherwise in a sheet.

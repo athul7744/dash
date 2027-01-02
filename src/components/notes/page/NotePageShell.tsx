@@ -31,7 +31,7 @@ import { NotesEditorMainSkeleton } from "@/components/notes/NotesPageSkeleton";
 import type { InkAtCaret } from "@/components/notes/page/TextColorButton";
 import { foldingIn, reveal, setAllFolded } from "@/lib/notes/editor/folding";
 import type { InkColor, InkKind } from "@/lib/notes/editor/ink";
-import { inkAt, openInsertMenu, setInk, startLink, toggleChecklist } from "@/lib/notes/editor/note-tools";
+import { clearFormatting, inkAt, lookAt, openInsertMenu, setInk, setTextStyle, startLink, toggleChecklist, toggleLook, type TextLook } from "@/lib/notes/editor/note-tools";
 import { readNoteText, type NoteText } from "@/lib/notes/note-text";
 import { updateNotePageProperties } from "@/lib/notes/notes";
 import { closeSession } from "@/lib/encryption/session";
@@ -409,6 +409,10 @@ export function NotePageShell({
     toggleChecklist: () => runTool(toggleChecklist),
     getInk: () => (singleEditorRef.current ? inkAt(singleEditorRef.current) : { text: null, highlight: null }),
     setInk: (kind: InkKind, color: InkColor | null) => runTool((editor, atCaret) => setInk(editor, atCaret, kind, color)),
+    getLook: () => (singleEditorRef.current ? lookAt(singleEditorRef.current) : { marks: [], level: undefined }),
+    toggleLook: (mark: string) => runTool((editor, atCaret) => toggleLook(editor, atCaret, mark)),
+    setTextStyle: (level: number | null) => runTool((editor, atCaret) => setTextStyle(editor, level, atCaret)),
+    clearFormatting: () => runTool(clearFormatting),
     undo: runUndo,
     redo: runRedo,
     changeLock: (task: LockTask | "close") => (task === "close" ? void closeSession(NOTE_KEYS) : setLockTask(task)),
@@ -597,6 +601,11 @@ export type NotePageShellHandle = {
   toggleChecklist: () => void;
   getInk: () => InkAtCaret;
   setInk: (kind: InkKind, color: InkColor | null) => void;
+  getLook: () => TextLook;
+  toggleLook: (mark: string) => void;
+  /** A heading's level, or null for plain text. */
+  setTextStyle: (level: number | null) => void;
+  clearFormatting: () => void;
   undo: () => void;
   redo: () => void;
   changeLock: (task: LockTask | "close") => void;

@@ -9,11 +9,12 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { posToDOMRect, type Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
-import { AtSign, Bold, Code, Italic, Link2, ListChecks, RemoveFormatting, Strikethrough } from "lucide-react";
+import { AtSign, Link2, ListChecks, RemoveFormatting } from "lucide-react";
 
 import { TEXT_STYLE_ICONS } from "@/components/notes/BlockContextMenu";
 import { TEXT_STYLES } from "@/components/notes/block-context-menu-options";
 import { keepFocus, TextColorButton } from "@/components/notes/page/TextColorButton";
+import { TEXT_MARKS } from "@/components/notes/page/TextFormatRows";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { clearFormatting, inkAt, setInk, setTextStyle, startLink, toggleChecklist } from "@/lib/notes/editor/note-tools";
@@ -26,13 +27,6 @@ const OPEN_MS = 150;
 
 const TOOL =
   "grid size-9 place-items-center rounded-xl text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-app-tint aria-pressed:text-app [&_svg]:size-[18px]";
-
-const MARKS = [
-  { name: "bold", label: "Bold", keys: "Ctrl+B", Icon: Bold },
-  { name: "italic", label: "Italic", keys: "Ctrl+I", Icon: Italic },
-  { name: "strike", label: "Strikethrough", keys: "Ctrl+Shift+S", Icon: Strikethrough },
-  { name: "code", label: "Code", keys: "Ctrl+E", Icon: Code },
-];
 
 /** Where the selected words are, in the container. Null when there are none to format. */
 function selectedWords(editor: Editor, container: HTMLElement | null): MenuAnchor | null {
@@ -125,7 +119,7 @@ export function TextToolbarLayer({ editor, containerRef }: { editor: Editor | nu
         </form>
       ) : (
         <div className="grid grid-cols-8">
-          {MARKS.map(({ name, label, keys, Icon }) => (
+          {TEXT_MARKS.map(({ name, label, keys, Icon }) => (
             <button key={name} type="button" aria-label={label} title={`${label} (${keys})`} aria-pressed={editor.isActive(name)} onClick={() => editor.chain().focus().toggleMark(name).run()} className={TOOL}>
               <Icon aria-hidden />
             </button>

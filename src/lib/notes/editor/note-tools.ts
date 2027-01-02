@@ -152,14 +152,30 @@ export function toggleChecklist(editor: Editor, atCaret: boolean): void {
 }
 
 /** Make the selected lines headings of a level, or plain text with none. */
-export function setTextStyle(editor: Editor, level: number | null): void {
+export function setTextStyle(editor: Editor, level: number | null, atCaret = true): void {
   const { schema } = editor.state;
   const tr = editor.state.tr;
+  if (!atCaret) openLine(editor, tr, false, "paragraph");
   for (const { pos } of selectedLines(tr)) {
     toLine(tr, pos, schema, "paragraph");
     if (level) tr.setNodeMarkup(pos, schema.nodes.heading, { color: tr.doc.nodeAt(pos)?.attrs.color ?? null, level });
   }
   finish(editor, tr);
+}
+
+/** Turn a look on or off for the selected words, or with none selected, for what is typed next. */
+export function toggleLook(editor: Editor, atCaret: boolean, mark: string): void {
+  editor.chain().focus(atCaret ? null : "end").toggleMark(mark).run();
+}
+
+/** The looks at the caret, and its line: a heading's level, null for plain text, undefined for anything else. */
+export type TextLook = { marks: string[]; level: number | null | undefined };
+
+export function lookAt(editor: Editor): TextLook {
+  return {
+    marks: ["bold", "italic", "strike", "code"].filter((mark) => editor.isActive(mark)),
+    level: editor.isActive("heading") ? Number(editor.getAttributes("heading").level) : editor.isActive("paragraph") ? null : undefined,
+  };
 }
 
 /** Take every look off the selected words. A link stays: it is not only a look. */

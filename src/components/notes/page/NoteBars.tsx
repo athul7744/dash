@@ -16,6 +16,7 @@ import type { InkColor, InkKind } from "@/lib/notes/editor/ink";
 import type { NoteText } from "@/lib/notes/note-text";
 import { NoteTextDialog } from "./NoteTextDialog";
 import { keepFocus, TextColorButton, type InkAtCaret } from "./TextColorButton";
+import type { TextFormat } from "./TextFormatRows";
 import type { CopyFormat } from "./useNotePageActions";
 import { starred } from "@/lib/shared/flourish";
 import { cn } from "@/lib/shared/utils";
@@ -334,6 +335,8 @@ type NoteToolsProps = {
   onInsert: () => void;
   onLink: () => void;
   onChecklist: () => void;
+  /** What the format button does besides colors. */
+  format: TextFormat;
   onTagIdsChange: (tagIds: string[]) => void;
   onUndo: () => void;
   onRedo: () => void;
@@ -343,7 +346,7 @@ type NoteToolsProps = {
  * The tools in the phone's app bar. None takes the focus (`keepFocus`): that
  * would drop the keyboard and the caret the tool is about to work at.
  */
-export function NoteTools({ isReady, isReadOnly, onAllowEditing, getInk, onInk, canUndo, canRedo, tagIds, onInsert, onLink, onChecklist, onTagIdsChange, onUndo, onRedo }: NoteToolsProps) {
+export function NoteTools({ isReady, isReadOnly, onAllowEditing, getInk, onInk, format, canUndo, canRedo, tagIds, onInsert, onLink, onChecklist, onTagIdsChange, onUndo, onRedo }: NoteToolsProps) {
   if (isReadOnly) {
     return (
       <>
@@ -369,7 +372,7 @@ export function NoteTools({ isReady, isReadOnly, onAllowEditing, getInk, onInk, 
       <BarButton label="Checklist" disabled={!isReady} onClick={onChecklist} {...keepFocus}>
         <ListChecks className="size-5" aria-hidden />
       </BarButton>
-      <TextColorButton disabled={!isReady} side="top" className={BAR_BUTTON} iconClassName="size-5" getInk={getInk} onInk={onInk} />
+      <TextColorButton disabled={!isReady} side="top" className={BAR_BUTTON} iconClassName="size-6" getInk={getInk} onInk={onInk} format={format} />
       <TagSelector
         selectedTagIds={tagIds}
         onSelectedTagIdsChange={onTagIdsChange}

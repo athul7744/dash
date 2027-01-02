@@ -5,6 +5,7 @@
 import { act, cleanup, createEvent, fireEvent, render, screen } from "@testing-library/react";
 
 import { NotesPageBreadcrumb } from "@/components/notes/NotesPageBreadcrumb";
+import type { TextFormat } from "@/components/notes/page/TextFormatRows";
 import { NoteDesktopBar, NotePhoneBar, NoteTools, type NoteBarProps } from "@/components/notes/page/NoteBars";
 
 vi.mock("@/lib/powersync/db", () => ({ db: {} }));
@@ -24,6 +25,8 @@ vi.mock("@/components/tags/TagSelector", () => ({
 afterEach(cleanup);
 
 const noInk = () => ({ text: null, highlight: null });
+
+const format = (over: Partial<TextFormat> = {}): TextFormat => ({ getLook: () => ({ marks: [], level: null }), onMark: () => {}, onStyle: () => {}, onClear: () => {}, ...over });
 
 function barProps(over: Partial<NoteBarProps> = {}): NoteBarProps {
   return {
@@ -149,7 +152,7 @@ describe("a read-only note", () => {
     cleanup();
 
     const onAllowEditing = vi.fn();
-    render(<NoteTools isReadOnly onAllowEditing={onAllowEditing} isReady canUndo canRedo tagIds={[]} onTagIdsChange={() => {}} getInk={noInk} onInk={() => {}} onInsert={() => {}} onLink={() => {}} onChecklist={() => {}} onUndo={() => {}} onRedo={() => {}} />);
+    render(<NoteTools format={format()} isReadOnly onAllowEditing={onAllowEditing} isReady canUndo canRedo tagIds={[]} onTagIdsChange={() => {}} getInk={noInk} onInk={() => {}} onInsert={() => {}} onLink={() => {}} onChecklist={() => {}} onUndo={() => {}} onRedo={() => {}} />);
     expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Allow editing"]);
     fireEvent.click(screen.getByRole("button"));
     expect(onAllowEditing).toHaveBeenCalledOnce();
@@ -186,7 +189,7 @@ describe("the phone's tools", () => {
   it("runs the matching command, without taking the caret out of the text", () => {
     const run = { onInsert: vi.fn(), onLink: vi.fn(), onChecklist: vi.fn(), onUndo: vi.fn(), onRedo: vi.fn() };
     const onTagIdsChange = vi.fn();
-    render(<NoteTools isReadOnly={false} onAllowEditing={() => {}} isReady canUndo canRedo tagIds={["t1"]} onTagIdsChange={onTagIdsChange} getInk={noInk} onInk={() => {}} {...run} />);
+    render(<NoteTools format={format()} isReadOnly={false} onAllowEditing={() => {}} isReady canUndo canRedo tagIds={["t1"]} onTagIdsChange={onTagIdsChange} getInk={noInk} onInk={() => {}} {...run} />);
     Object.values(run).forEach((action, index) => {
       const button = screen.getByRole("button", { name: LABELS[index] });
       const press = createEvent.pointerDown(button);
@@ -201,8 +204,8 @@ describe("the phone's tools", () => {
 
   it("colours words and what is behind them, and shows what is there now", async () => {
     const onInk = vi.fn();
-    render(<NoteTools isReadOnly={false} onAllowEditing={() => {}} isReady canUndo canRedo tagIds={[]} onTagIdsChange={() => {}} getInk={() => ({ text: "red", highlight: null })} onInk={onInk} onInsert={() => {}} onLink={() => {}} onChecklist={() => {}} onUndo={() => {}} onRedo={() => {}} />);
-    const open = () => act(async () => { fireEvent.click(screen.getByRole("button", { name: "Text color" })); });
+    render(<NoteTools format={format()} isReadOnly={false} onAllowEditing={() => {}} isReady canUndo canRedo tagIds={[]} onTagIdsChange={() => {}} getInk={() => ({ text: "red", highlight: null })} onInk={onInk} onInsert={() => {}} onLink={() => {}} onChecklist={() => {}} onUndo={() => {}} onRedo={() => {}} />);
+    const open = () => act(async () => { fireEvent.click(screen.getByRole("button", { name: "Format text" })); });
     await open();
     expect(screen.getByRole("button", { name: "Text red" }).getAttribute("aria-pressed")).toBe("true");
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Highlight blue" })); });
@@ -212,8 +215,32 @@ describe("the phone's tools", () => {
     expect(onInk).toHaveBeenLastCalledWith("text", null);
   });
 
+  it("sets looks and headings one after another from the same menu", async () => {
+    const look = { marks: [] as string[], level: null as number | null };
+    const onClear = vi.fn();
+    const own = format({ getLook: () => ({ ...look }), onMark: (name) => look.marks.push(name), onStyle: (level) => { look.level = level; }, onClear });
+    render(<NoteTools isReadOnly={false} onAllowEditing={() => {}} isReady canUndo canRedo tagIds={[]} onTagIdsChange={() => {}} getInk={noInk} onInk={() => {}} format={own} onInsert={() => {}} onLink={() => {}} onChecklist={() => {}} onUndo={() => {}} onRedo={() => {}} />);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Format text" })); });
+    const pressed = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-pressed");
+    expect(pressed("Text")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Bold" }));
+    fireEvent.click(screen.getByRole("button", { name: "Italic" }));
+    fireEvent.click(screen.getByRole("button", { name: "Heading 2" }));
+    expect(["Bold", "Italic", "Strikethrough", "Text", "Heading 2"].map(pressed)).toEqual(["true", "true", "false", "false", "true"]);
+    fireEvent.click(screen.getByRole("button", { name: "Clear formatting" }));
+    expect(onClear).toHaveBeenCalledOnce();
+  });
+
+  it("leaves the words selected when its format menu opens", async () => {
+    render(<><p>red torch</p><NoteTools isReadOnly={false} onAllowEditing={() => {}} isReady canUndo canRedo tagIds={[]} onTagIdsChange={() => {}} getInk={noInk} onInk={() => {}} format={format()} onInsert={() => {}} onLink={() => {}} onChecklist={() => {}} onUndo={() => {}} onRedo={() => {}} /></>);
+    const words = screen.getByText("red torch").firstChild!;
+    window.getSelection()!.setBaseAndExtent(words, 0, words, 3);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Format text" })); });
+    await vi.waitFor(() => expect(window.getSelection()!.toString()).toBe("red"));
+  });
+
   it("waits for the note, and for something to undo", () => {
-    render(<NoteTools isReadOnly={false} onAllowEditing={() => {}} isReady={false} canUndo={false} canRedo={false} tagIds={[]} onTagIdsChange={() => {}} getInk={noInk} onInk={() => {}} onInsert={() => {}} onLink={() => {}} onChecklist={() => {}} onUndo={() => {}} onRedo={() => {}} />);
+    render(<NoteTools format={format()} isReadOnly={false} onAllowEditing={() => {}} isReady={false} canUndo={false} canRedo={false} tagIds={[]} onTagIdsChange={() => {}} getInk={noInk} onInk={() => {}} onInsert={() => {}} onLink={() => {}} onChecklist={() => {}} onUndo={() => {}} onRedo={() => {}} />);
     for (const label of LABELS) expect(screen.getByRole<HTMLButtonElement>("button", { name: label }).disabled).toBe(true);
   });
 });

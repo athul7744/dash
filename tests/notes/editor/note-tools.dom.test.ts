@@ -12,7 +12,7 @@ import { TextSelection } from "@tiptap/pm/state";
 import { buildNoteEditorExtensions } from "@/lib/notes/editor/extensions";
 import { assembleDoc, decomposeDoc, type BlockDocumentRow } from "@/lib/notes/editor/block-document";
 import { getPageReferenceQuery } from "@/lib/notes/editor-document-helpers";
-import { openInsertMenu, startLink, toggleChecklist } from "@/lib/notes/editor/note-tools";
+import { lookAt, openInsertMenu, setTextStyle, startLink, toggleChecklist, toggleLook } from "@/lib/notes/editor/note-tools";
 import { getSlashContext } from "@/lib/notes/editor/slash-single";
 import { serializeNoteDocument } from "@/lib/notes/notes-content";
 
@@ -159,6 +159,37 @@ describe("toggleChecklist", () => {
     select(editor, "let a", true);
     toggleChecklist(editor, true);
     expect(lines(editor)).toEqual(["text:codeBlock:let a", "task:taskLine:"]);
+    editor.destroy();
+  });
+});
+
+describe("the format menu", () => {
+  it("changes the selected words and their line, and says how they look", () => {
+    const editor = makeEditor(text("one two"));
+    select(editor, "two");
+    expect(lookAt(editor)).toEqual({ marks: [], level: null });
+    toggleLook(editor, true, "bold");
+    toggleLook(editor, true, "italic");
+    setTextStyle(editor, 2);
+    expect(lookAt(editor)).toEqual({ marks: ["bold", "italic"], level: 2 });
+    toggleLook(editor, true, "bold");
+    setTextStyle(editor, null);
+    expect(lookAt(editor)).toEqual({ marks: ["italic"], level: null });
+    editor.destroy();
+  });
+
+  it("starts a heading on a new last line when the caret was never placed", () => {
+    const editor = makeEditor(text("one"));
+    setTextStyle(editor, 1, false);
+    expect(lines(editor)).toEqual(["text:paragraph:one", "text:heading:"]);
+    editor.destroy();
+  });
+
+  it("calls a checkbox neither text nor a heading", () => {
+    const editor = makeEditor(text("one"));
+    select(editor, "one", true);
+    toggleChecklist(editor, true);
+    expect(lookAt(editor).level).toBeUndefined();
     editor.destroy();
   });
 });

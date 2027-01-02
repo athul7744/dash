@@ -500,6 +500,12 @@ export function NotesWorkspace() {
                 onChecklist={() => note?.toggleChecklist()}
                 getInk={getInk}
                 onInk={(kind, color) => note?.setInk(kind, color)}
+                format={{
+                  getLook: () => note?.getLook() ?? { marks: [], level: undefined },
+                  onMark: (name) => note?.toggleLook(name),
+                  onStyle: (level) => note?.setTextStyle(level),
+                  onClear: () => note?.clearFormatting(),
+                }}
                 onTagIdsChange={(tagIds) => note?.setTagIds(tagIds)}
                 onUndo={() => note?.undo()}
                 onRedo={() => note?.redo()}

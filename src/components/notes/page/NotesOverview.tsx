@@ -9,21 +9,19 @@ import { NotesOverviewSkeleton, OverviewSkeleton } from "@/components/notes/Note
 import { EmptyState } from "@/components/shell/EmptyState";
 import { Button } from "@/components/ui/button";
 import { useNotesOverviewView } from "@/hooks/use-notes-overview-view";
-import { filterByTag } from "@/lib/notes/tag-directory";
 
-import type { NormalizedNotePage, TagDirectoryEntry } from "./types";
+import type { NormalizedNotePage } from "./types";
 import { ViewSwitch } from "./ViewSwitch";
 import { FavoritesList, InfiniteSentinel, RecentList, Section } from "./overview-views";
 
 /** Favorites are capped in the view and revealed this many at a time. */
 const FAVORITES_PAGE_SIZE = 10;
 
-/** The list of notes: favorites, then everything else with the newest first, narrowed to one tag if asked. */
+/** The list of notes: favorites, then everything else with the newest first, already narrowed to one tag if asked. */
 export function NotesOverview({
-  favoritePages,
-  recentPages,
+  favoritePages: favorites,
+  recentPages: recent,
   selectedTag,
-  isInFolder = false,
   isLoading,
   recentHasMore,
   onLoadMoreRecent,
@@ -32,9 +30,8 @@ export function NotesOverview({
 }: {
   favoritePages: NormalizedNotePage[];
   recentPages: NormalizedNotePage[];
-  /** Its `pages` are the ones in the open folder. */
-  selectedTag: TagDirectoryEntry | null;
-  isInFolder?: boolean;
+  /** The tag both lists are narrowed to, and how many notes have it. */
+  selectedTag: { count: number } | null;
   isLoading: boolean;
   recentHasMore: boolean;
   onLoadMoreRecent: () => void;
@@ -45,18 +42,9 @@ export function NotesOverview({
   const [favoritesShown, setFavoritesShown] = useState(FAVORITES_PAGE_SIZE);
   const [collapsed, setCollapsed] = useState({ favorites: false, recent: false });
 
-  const favorites = filterByTag(favoritePages, selectedTag?.id ?? null);
-  const recent = filterByTag(recentPages, selectedTag?.id ?? null);
   const visibleFavorites = favorites.slice(0, favoritesShown);
   const hiddenFavorites = favorites.length - visibleFavorites.length;
 
-  // The tag knows how many pages it has, so its list stops loading once they are
-  // all here instead of reading on to the end of the vault.
-  const expected = selectedTag ? selectedTag.pages.length - favorites.length : null;
-  const hasMore = recentHasMore && (expected === null || recent.length < expected);
-  // Every tag offered is on some page, so with none of them here yet they are
-  // still to be read, whether or not a read is under way this moment.
-  const isAwaitingTagged = expected !== null && recent.length === 0 && expected > 0;
 
   const toggleCollapsed = (key: "favorites" | "recent") => setCollapsed((current) => ({ ...current, [key]: !current[key] }));
   // The screen has its own entrance, so the cards make one only for a change of layout.
@@ -65,8 +53,8 @@ export function NotesOverview({
   const animate = layoutShown.changed;
   const listProps = { view, onSelectPage, onToggleFavorite, animate };
 
-  if (!isLoading && favorites.length === 0 && recent.length === 0 && !hasMore && !isAwaitingTagged) {
-    return <EmptyState>{isInFolder ? "No notes here." : "No notes yet. Search for a title to create the first one."}</EmptyState>;
+  if (!isLoading && favorites.length === 0 && recent.length === 0 && !recentHasMore) {
+    return <EmptyState>{selectedTag ? "No note has this tag." : "No notes yet. Search for a title to create the first one."}</EmptyState>;
   }
 
   // Neither group is drawn before both are read: cards placed under a stand-in for
@@ -110,12 +98,12 @@ export function NotesOverview({
         </Section>
       ) : null}
 
-      {recent.length > 0 || hasMore || isAwaitingTagged ? (
+      {recent.length > 0 || recentHasMore ? (
         <Section
           icon={History}
           label="Recently opened"
           // Until the last page is in, the number would only be how many have loaded.
-          count={expected ?? (hasMore ? 0 : recent.length)}
+          count={recentHasMore ? (selectedTag ? selectedTag.count - favorites.length : 0) : recent.length}
           collapsed={collapsed.recent}
           onToggleCollapse={() => toggleCollapsed("recent")}
           accessory={hasFavorites ? undefined : <ViewSwitch />}
@@ -129,7 +117,7 @@ export function NotesOverview({
               </FadeIn>
             </AnimatePresence>
           )}
-          <InfiniteSentinel enabled={hasMore && !collapsed.recent} onVisible={onLoadMoreRecent} />
+          <InfiniteSentinel enabled={recentHasMore && !collapsed.recent} onVisible={onLoadMoreRecent} />
         </Section>
       ) : null}
     </div>

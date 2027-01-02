@@ -388,7 +388,7 @@ Suites live in `tests/`, in a folder per app or layer. [tests/README.md](../test
 
 Routing (path-based, shell in the layout):
 
-- `/notes` is the list and `/notes/<id>` a note. The list also takes `?folder=<id>` or `?folder=unfiled`. Leaving a note goes back to the folder the list was on.
+- `/notes` is All notes and `/notes/<id>` a note. `/notes?folder=all` is All folders, a view of its own beside All notes: `?folder=<id>` and `?folder=unfiled` open inside it. Leaving a note goes back to the view and folder you came from.
 - `NotesWorkspace` holds the whole screen and reads the path with `usePathname()`. `src/app/notes/layout.tsx` mounts it, above the loading boundary, so going between notes never rebuilds the pages panel. The page file and `loading.tsx` return `null`.
 - The graph covers every app, so it is at `/graph`, outside this shell.
 - `selectPageOnClick` handles a plain press on a page card and leaves Ctrl, ⌘ and middle clicks to the browser.
@@ -409,13 +409,18 @@ Data rules, for any screen:
 The list:
 
 - `NotesListBar` (search or create, and tags with counts) sits over `NotesOverview` (favorites and recent notes). `ViewSwitch` picks rows, gallery or timeline.
+- **A tag narrows whatever shows**, All notes or All folders at any depth, and stays chosen from one to the other. SQLite does it (`use-notes.ts`): `useNoteTags(place)` counts the tags of a folder and all in it, `useRecentNotePages` and `useFavoriteNotePages` take the tag so their limit counts only notes that have it, and `useTaggedNotePages` gives All folders its notes. Don't filter a loaded list by tag.
 - "New note" opens `NotesPageSearchPopup` with `purpose="new"`: creating comes before the matches, and "Start without a title" makes an untitled note.
-- A note made from the list goes in the open folder.
+- A note made with a folder open goes in that folder.
 
 Folders, `src/components/notes/folders/*`:
 
 - A note is in one folder or none (`pages.folder_id`), and folders nest (`folders.parent_id`), 5 levels at most (`MAX_FOLDER_LEVELS`).
-- `FolderBar` shows the path and the folders inside, each with a count of every note further in. The list shows only notes directly in the folder.
+- `NotesViews` switches between All notes and All folders. `FolderBar`, over All notes, has a chip for each top folder with a count of every note further in; it opens the folder in All folders, as the pages panel does.
+- `FolderManager` is All folders, with `FolderPath` over an open folder. That and an open note's path are both a `PathLine`: one line, names in full, scrolled sideways.
+  - Tree shows every folder below the open one, with an arrow for each one's notes. Cards shows one level at a time.
+  - Select, or a long press on a phone, picks folders and notes. What is inside a picked folder goes along with it. With a tag chosen, All picks only the notes that have it. The bar at the foot has Edit (one folder), Move and Delete.
+  - `moveItems` moves all of them or none. `deleteItems` (`delete-items.ts`) keeps what a folder holds or sends its notes to Trash too; the screen asks which. Both have Undo.
 - `FolderPicker` is the one way to choose a folder. `folder-drag.ts` lets a mouse drop notes and folders on folders.
 - `FolderEditor` adds, renames, recolors, moves and deletes. Deleting keeps the notes, moves inner folders up one level, and has Undo.
 - Two devices can move folders into each other. `buildFolderTree` cuts the loop at the same folder everywhere and shows a folder with a missing parent at the top.

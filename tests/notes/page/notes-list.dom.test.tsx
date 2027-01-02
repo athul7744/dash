@@ -9,7 +9,6 @@ import { NotesOverviewSkeleton } from "@/components/notes/NotesPageSkeleton";
 import { NotesListBar } from "@/components/notes/page/NotesListBar";
 import { NotesOverview } from "@/components/notes/page/NotesOverview";
 import type { NormalizedNotePage } from "@/components/notes/page/types";
-import { buildTagDirectory } from "@/lib/notes/tag-directory";
 
 vi.mock("@/lib/powersync/db", () => ({ db: {} }));
 const image = vi.hoisted(() => ({ url: null as string | null, isMissing: false }));
@@ -40,8 +39,9 @@ function note(id: string, tagIds: string[], favorite = false): NormalizedNotePag
 
 const FAVORITES = [note("fav", ["t-walks"], true)];
 const RECENT = [note("one", ["t-walks", "t-books"]), note("two", ["t-walks"]), note("three", [])];
-const PAGES = [...FAVORITES, ...RECENT];
-const DIRECTORY = buildTagDirectory(PAGES, TAGS, new Map(PAGES.map((page) => [page.id, page.tags.map((tag) => tag.id)])));
+// What the queries give: each tag's count, and both lists narrowed to the chosen one.
+const COUNTS = [{ ...TAGS[0], count: 3 }, { ...TAGS[1], count: 1 }];
+const having = (pages: NormalizedNotePage[], tagId: string | null) => pages.filter((page) => !tagId || page.tags.some((tag) => tag.id === tagId));
 
 it("draws neither group until both are read", () => {
   const list = (isLoading: boolean) => (
@@ -60,11 +60,11 @@ function List({ recentHasMore = false, onLoadMore = () => {} }: { recentHasMore?
   const [ref] = useState(() => ({ current: null }));
   return (
     <>
-      <NotesListBar searchTriggerRef={ref} isSearchOpen={false} onOpenSearch={() => {}} tags={DIRECTORY} selectedTagId={tagId} onSelectTag={setTagId} />
+      <NotesListBar searchTriggerRef={ref} isSearchOpen={false} onOpenSearch={() => {}} tags={COUNTS} selectedTagId={tagId} onSelectTag={setTagId} />
       <NotesOverview
-        favoritePages={FAVORITES}
-        recentPages={RECENT}
-        selectedTag={DIRECTORY.find((tag) => tag.id === tagId) ?? null}
+        favoritePages={having(FAVORITES, tagId)}
+        recentPages={having(RECENT, tagId)}
+        selectedTag={COUNTS.find((tag) => tag.id === tagId) ?? null}
         isLoading={false}
         recentHasMore={recentHasMore}
         onLoadMoreRecent={onLoadMore}
@@ -107,7 +107,7 @@ describe("the tag strip", () => {
     await waitFor(() => expect(notes()).toHaveLength(4));
   });
 
-  it("stops loading once every note with the tag is here", () => {
+  it("loads more while there are more, and says how many have the tag in all", () => {
     const onLoadMore = vi.fn();
     // Everything is in view, so whatever waits for the end of the list hears at once.
     vi.stubGlobal("IntersectionObserver", class {
@@ -116,30 +116,17 @@ describe("the tag strip", () => {
       unobserve() {}
       disconnect() {}
     });
-    const { container } = render(<List recentHasMore onLoadMore={onLoadMore} />);
-    const end = () => container.querySelector("section .h-4.w-full[aria-hidden]");
+    render(<List recentHasMore onLoadMore={onLoadMore} />);
     expect(onLoadMore).toHaveBeenCalled();
-    expect(end()).not.toBeNull();
-    // Both of the tag's other notes are loaded, so there is nothing to wait for.
     fireEvent.click(within(strip()).getByRole("button", { name: /walks/ }));
-    expect(end()).toBeNull();
+    // Three have it, and one of them is under Favorites.
+    expect(screen.getByRole("button", { name: /Recently opened/ }).textContent).toBe("Recently opened2");
     vi.unstubAllGlobals();
   });
-});
 
-describe("a tag whose notes haven't been read yet", () => {
-  it("shows placeholders, not an empty list, until they arrive", () => {
-    const later = note("later", ["t-books"]);
-    const tag = { id: "t-books", name: "books", color: "blue", pages: [later] };
-    const list = (recentPages: NormalizedNotePage[]) => (
-      // `recentHasMore` is false while a longer read is on its way.
-      <NotesOverview favoritePages={[]} recentPages={recentPages} selectedTag={tag} isLoading={false} recentHasMore={false} onLoadMoreRecent={() => {}} onSelectPage={() => {}} onToggleFavorite={() => {}} />
-    );
-    const { container, rerender } = render(list([note("other", [])]));
-    expect(container.querySelector('.skeleton, .skeleton-wave')).not.toBeNull();
-    expect(screen.queryByText(/^No notes/)).toBeNull();
-    rerender(list([note("other", []), later]));
-    expect(notes()).toEqual(["later"]);
+  it("says so when no note has the tag", () => {
+    render(<NotesOverview favoritePages={[]} recentPages={[]} selectedTag={{ count: 0 }} isLoading={false} recentHasMore={false} onLoadMoreRecent={() => {}} onSelectPage={() => {}} onToggleFavorite={() => {}} />);
+    expect(screen.getByText("No note has this tag.")).toBeTruthy();
   });
 });
 

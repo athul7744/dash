@@ -6,9 +6,11 @@
  */
 
 import { useEffect, type ReactNode } from "react";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
-const mocks = vi.hoisted(() => ({ pathname: "/notes/b", search: "", recentFilter: null as unknown, made: [] as unknown[][], deleted: [] as string[], loadingFavorites: false, folderPages: [] as { id: string; properties?: string | null }[] }));
+import type { MainAction } from "@/components/shell/MainButton";
+
+const mocks = vi.hoisted(() => ({ pathname: "/notes/b", search: "", made: [] as unknown[][], deleted: [] as string[], loadingFavorites: false, folderPages: [] as { id: string; properties?: string | null }[] }));
 
 vi.mock("@/components/toast/ToastProvider", () => ({ useToast: () => ({ toast: () => {} }) }));
 vi.mock("next/navigation", () => ({ usePathname: () => mocks.pathname, useRouter: () => ({ push: () => {}, prefetch: () => {} }), useSearchParams: () => new URLSearchParams(mocks.search) }));
@@ -17,15 +19,15 @@ vi.mock("@/hooks/use-media-query", () => ({ useMediaQuery: () => true }));
 vi.mock("@/hooks/use-tags", () => ({ useAllTags: () => ({ tags: [] }) }));
 vi.mock("@/hooks/use-new-item-param", () => ({ useNewItemParam: () => {} }));
 vi.mock("@/hooks/use-notes", () => {
-  const pages = ["a", "b"].map((id) => ({ id, title: `Note ${id}`, properties: "{}", folder_id: id === "a" ? "f1" : null }));
+  const pages = ["a", "b"].map((id) => ({ id, title: `Note ${id}`, properties: "{}", folder_id: id === "a" ? "f1" : "gone" }));
   const read = () => ({ pages, isLoading: false });
-  return { RECENT_PAGE_SIZE: 16, preloadNote: async () => {}, useAllNotePages: read, useAllNotePagesWithPreview: read, useRecentNotePages: (_limit: number, filter: unknown) => { mocks.recentFilter = filter; return read(); }, useFavoriteNotePages: () => ({ pages, isLoading: mocks.loadingFavorites }) };
+  return { RECENT_PAGE_SIZE: 16, preloadNote: async () => {}, useAllNotePages: read, useAllNotePagesWithPreview: read, useRecentNotePages: read, useNoteTags: () => [], useTaggedNotePages: () => null, useFavoriteNotePages: () => ({ pages, isLoading: mocks.loadingFavorites }) };
 });
 vi.mock("@/hooks/use-folders", () => {
   const folders = { rows: [{ id: "f1", name: "Work", parent_id: null }], tree: [{ id: "f1", name: "Work", color: "sky", parentId: null, depth: 0, count: 1, total: 1, children: [] }], unfiled: 1, isLoading: false };
   return { useFolders: () => folders };
 });
-vi.mock("@/components/AppHeader", () => ({ AppHeader: ({ phoneTools }: { phoneTools?: ReactNode }) => <div>{phoneTools}</div> }));
+vi.mock("@/components/AppHeader", () => ({ AppHeader: ({ phoneTools, mainAction }: { phoneTools?: ReactNode; mainAction?: MainAction }) => <div>{phoneTools}{mainAction?.side ? <button onClick={mainAction.side.onClick}>{mainAction.side.label}</button> : null}</div> }));
 vi.mock("@/components/shell/MainButton", () => ({ MainButton: () => null }));
 vi.mock("@/components/SyncIndicator", () => ({ SyncIndicator: () => null }));
 vi.mock("@/components/events/EventLogNow", () => ({ EventComposeDialog: () => null }));
@@ -80,20 +82,31 @@ afterEach(cleanup);
 
 describe("the list of notes", () => {
   it.each([
-    ["", "a b", null, null],
-    ["folder=f1", "a", { folderId: "f1" }, "f1"],
-    ["folder=unfiled", "b", "unfiled", null],
-    ["folder=deleted", "a b", null, null],
-  ])("at ?%s shows that folder's notes, and files a new one there", async (search, shown, filter, filedIn) => {
+    ["", "All notes", ["a b"], null],
+    ["folder=all", "All folders", [], null],
+    ["folder=f1", "All folders", ["Note a"], "f1"],
+    // Note b names a folder that is gone.
+    ["folder=unfiled", "All folders", ["Note b"], null],
+    ["folder=deleted", "All folders", [], null],
+  ])("at ?%s shows %s, and files a new note there", async (search, view, shown, filedIn) => {
     mocks.pathname = "/notes";
     mocks.search = search;
     mocks.made = [];
     render(<NotesWorkspace />);
     await act(async () => {});
-    expect(screen.getByTestId("shown").textContent).toBe(shown);
-    expect(mocks.recentFilter).toEqual(filter);
+    expect(screen.getAllByRole("button", { pressed: true })[0].textContent).toBe(view);
+    expect([...screen.queryAllByTestId("shown"), ...screen.queryAllByRole("link")].map((item) => item.textContent)).toEqual(shown);
     await press("untitled");
     expect(mocks.made).toEqual([["Untitled", "", filedIn]]);
+    mocks.search = "";
+  });
+
+  it.each([["", "Top level"], ["folder=f1", "Work"]])("adds a folder beside New note, at ?%s in %s", async (search, parent) => {
+    mocks.pathname = "/notes";
+    mocks.search = search;
+    render(<NotesWorkspace />);
+    await press("New folder");
+    expect(within(screen.getByRole("dialog")).getByText("Inside").parentElement!.textContent).toBe(`Inside${parent}`);
     mocks.search = "";
   });
 

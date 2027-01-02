@@ -4,10 +4,9 @@ import { useEffect, useRef, type RefObject } from "react";
 import Link from "next/link";
 import { ChevronRight, Network, Search } from "lucide-react";
 
+import type { NoteTagCount } from "@/hooks/use-notes";
 import { cn } from "@/lib/shared/utils";
 import { getTagColorClasses, getTagDotClass } from "@/lib/tasks/colors";
-
-import type { TagDirectoryEntry } from "./types";
 
 /** The list's controls: find or create a note, and narrow by tag. */
 export function NotesListBar({
@@ -22,7 +21,7 @@ export function NotesListBar({
   searchTriggerRef: RefObject<HTMLButtonElement | null>;
   isSearchOpen: boolean;
   onOpenSearch: () => void;
-  tags: TagDirectoryEntry[];
+  tags: NoteTagCount[];
   selectedTagId: string | null;
   onSelectTag: (tagId: string | null) => void;
 }) {
@@ -53,7 +52,7 @@ export function NotesListBar({
   );
 }
 
-function TagStrip({ tags, selectedTagId, onSelectTag }: { tags: TagDirectoryEntry[]; selectedTagId: string | null; onSelectTag: (tagId: string | null) => void }) {
+function TagStrip({ tags, selectedTagId, onSelectTag }: { tags: NoteTagCount[]; selectedTagId: string | null; onSelectTag: (tagId: string | null) => void }) {
   const stripRef = useRef<HTMLDivElement>(null);
   // The chosen tag leads, so it is still in sight when the strip is scrolled back.
   const ordered = [...tags].sort((a, b) => Number(b.id === selectedTagId) - Number(a.id === selectedTagId));
@@ -84,7 +83,7 @@ function TagStrip({ tags, selectedTagId, onSelectTag }: { tags: TagDirectoryEntr
           >
             <span className={cn("size-[9px] rounded-full", getTagDotClass(tag.color))} aria-hidden />
             {tag.name}
-            <span className="tabular-nums opacity-60">{tag.pages.length}</span>
+            <span className="tabular-nums opacity-60">{tag.count}</span>
           </button>
         );
       })}

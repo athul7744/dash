@@ -131,23 +131,43 @@ const NOTE_PAGE_SELECT = [
 // Excludes trashed pages (deleted_at set) so they only appear in /trash.
 const NOTE_PAGE_WHERE = "WHERE json_extract(properties, '$.kind') IS NULL AND deleted_at IS NULL";
 
-/** The notes in one folder, those in none, or every note. */
-export type FolderFilter = { folderId: string } | "unfiled" | null;
+/** Narrows a list of notes to one tag, in the query, so a limit counts only what has it. */
+const withTag = (tagId: string | null) => (tagId ? "AND id IN (SELECT entity_id FROM entity_tags WHERE tag_id = ?)" : "");
 
-export function folderClause(filter: FolderFilter): { sql: string; params: string[] } {
-  if (!filter) return { sql: "", params: [] };
-  // A note can name a folder that another device has deleted: it is in none.
-  if (filter === "unfiled") return { sql: "AND (folder_id IS NULL OR folder_id NOT IN (SELECT id FROM folders))", params: [] };
-  return { sql: "AND folder_id = ?", params: [filter.folderId] };
-}
-
-const recentPagesQuery = (clause: string) => [NOTE_PAGE_SELECT, NOTE_PAGE_WHERE, clause, "ORDER BY updated_at DESC, created_at DESC", "LIMIT ?"].join(" ");
-const FAVORITE_PAGES_QUERY = [
+const recentPagesQuery = (tagId: string | null) => [NOTE_PAGE_SELECT, NOTE_PAGE_WHERE, withTag(tagId), "ORDER BY updated_at DESC, created_at DESC", "LIMIT ?"].join(" ");
+const favoritePagesQuery = (tagId: string | null) => [
   NOTE_PAGE_SELECT,
   NOTE_PAGE_WHERE,
   "  AND json_extract(properties, '$.favorite') = 1",
+  withTag(tagId),
   "ORDER BY updated_at DESC, created_at DESC",
 ].join(" ");
+
+/**
+ * The notes of a place in Notes: a folder with all the folders in it, the notes in
+ * none (`unfiled`), or every note. A note can name a folder that another device has
+ * deleted: it is in none.
+ */
+function inPlace(place: string | null): { sql: string; params: string[] } {
+  if (place === null || place === "all") return { sql: "", params: [] };
+  if (place === "unfiled") return { sql: "AND (pages.folder_id IS NULL OR pages.folder_id NOT IN (SELECT id FROM folders))", params: [] };
+  // `UNION` drops repeats, so two folders inside each other still end.
+  return {
+    sql: "AND pages.folder_id IN (WITH RECURSIVE inside(id) AS (SELECT ? UNION SELECT folders.id FROM folders JOIN inside ON folders.parent_id = inside.id) SELECT id FROM inside)",
+    params: [place],
+  };
+}
+
+export type NoteTagCount = { id: string; name: string; color: string; count: number };
+
+/** `CROSS JOIN` reads the notes first, so the tags come from the index alone. */
+export const noteTagsQuery = (place: string | null) => `SELECT tags.id, COALESCE(NULLIF(TRIM(tags.name), ''), 'Tag') AS name, COALESCE(tags.color, 'slate') AS color, used.count
+  FROM (SELECT entity_tags.tag_id, COUNT(*) AS count FROM pages CROSS JOIN entity_tags ON entity_tags.entity_id = pages.id
+    WHERE json_extract(pages.properties, '$.kind') IS NULL AND pages.deleted_at IS NULL ${inPlace(place).sql} GROUP BY entity_tags.tag_id) AS used
+  JOIN tags ON tags.id = used.tag_id
+  ORDER BY used.count DESC, name COLLATE NOCASE`;
+
+export const taggedPagesQuery = (place: string | null) => [NOTE_PAGE_COLUMNS, NOTE_PAGE_WHERE, withTag("?"), inPlace(place).sql, "ORDER BY title COLLATE NOCASE ASC, updated_at DESC, created_at DESC"].join(" ");
 const ALL_PAGES_QUERY = [NOTE_PAGE_COLUMNS, NOTE_PAGE_WHERE, "ORDER BY title COLLATE NOCASE ASC, updated_at DESC, created_at DESC"].join(" ");
 
 /** How many pages the list of notes loads at a time as you scroll. */
@@ -165,8 +185,9 @@ export async function preloadNotesList(): Promise<void> {
   await Promise.all([
     preloadQuery(ALL_PAGES_QUERY, [], async () => pages),
     ...([
-      [recentPagesQuery(""), [RECENT_PAGE_SIZE]],
-      [FAVORITE_PAGES_QUERY, []],
+      [recentPagesQuery(null), [RECENT_PAGE_SIZE]],
+      [favoritePagesQuery(null), []],
+      [noteTagsQuery(null), []],
       [tagLinksQuery(ids), ids],
       [ALL_TAGS, []],
       [FOLDERS, []],
@@ -175,20 +196,28 @@ export async function preloadNotesList(): Promise<void> {
   ]);
 }
 
-export function useRecentNotePages(limit = 8, folder: FolderFilter = null) {
-  const { sql, params } = folderClause(folder);
-  const { data, isLoading, isStale } = useCachedQuery<NotePageRow>(recentPagesQuery(sql), [...params, limit]);
+export function useRecentNotePages(limit = 8, tagId: string | null = null) {
+  const { data, isLoading } = useCachedQuery<NotePageRow>(recentPagesQuery(tagId), tagId ? [tagId, limit] : [limit]);
 
   return {
     pages: data,
-    isLoading,
-    /** Still the last folder's rows, until this one's are read. */
-    isStale
+    isLoading
   };
 }
 
-export function useFavoriteNotePages() {
-  const { data, isLoading } = useCachedQuery<NotePageRow>(FAVORITE_PAGES_QUERY);
+/** The tags on the notes of a place, most used first, each with how many have it. Off, it counts nothing on a write. */
+export function useNoteTags(place: string | null, enabled: boolean): NoteTagCount[] {
+  return useCachedQuery<NoteTagCount>(enabled ? noteTagsQuery(place) : "SELECT NULL AS id WHERE 0", enabled ? inPlace(place).params : []).data;
+}
+
+/** The notes of a place that have a tag, or null while there is no tag or its first answer is awaited. */
+export function useTaggedNotePages(tagId: string | null, place: string | null): NotePageRow[] | null {
+  const { data, isLoading, isStale } = useCachedQuery<NotePageRow>(tagId ? taggedPagesQuery(place) : EMPTY_PAGE_QUERY, tagId ? [tagId, ...inPlace(place).params] : []);
+  return tagId && !isLoading && !(isStale && data.length === 0) ? data : null;
+}
+
+export function useFavoriteNotePages(tagId: string | null = null) {
+  const { data, isLoading } = useCachedQuery<NotePageRow>(favoritePagesQuery(tagId), tagId ? [tagId] : []);
 
   return {
     pages: data,

@@ -49,14 +49,14 @@ function PageTile({ page, className }: { page: NormalizedNotePage; className?: s
 }
 
 /** Tags as a dot and a name: quieter than pills, for lists with one set per row. */
-function TagDots({ tags, className, tight = false }: { tags: NoteTag[]; className?: string; /** Name only the first on a phone, where the rest have no room. */ tight?: boolean }) {
+export function TagDots({ tags, className, tight = false, unnamed = false }: { tags: NoteTag[]; className?: string; /** Dots alone, where a row has no room for names. */ unnamed?: boolean; /** Name only the first on a phone, where the rest have no room. */ tight?: boolean }) {
   if (tags.length === 0) return null;
   return (
     <span className={cn("flex min-w-0 items-center gap-2 overflow-hidden", className)}>
       {tags.map((tag, index) => (
         <span key={tag.key} title={tag.name} className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
           <span className={cn("size-2 shrink-0 rounded-full", getTagDotClass(tag.color))} aria-hidden />
-          <span className={cn("truncate", tight && index > 0 && "max-sm:sr-only")}>{tag.name}</span>
+          <span className={cn("truncate", unnamed ? "sr-only" : tight && index > 0 && "max-sm:sr-only")}>{tag.name}</span>
         </span>
       ))}
     </span>

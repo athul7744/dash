@@ -2,7 +2,7 @@
 
 /** Folders on screen, over a real database: the bar on the list, the picker, the editor and dragging. */
 
-import { act, cleanup, createEvent, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, createEvent, fireEvent, render, screen, within } from "@testing-library/react";
 
 const h = vi.hoisted(() => ({ db: null as unknown as import("../tags/sqlite.helpers").TestDatabase, toasts: [] as { message: string; onAction?: () => void }[] }));
 
@@ -14,7 +14,9 @@ vi.mock("@/hooks/use-cached-query", () => ({ useCachedQuery: (sql: string, param
 vi.mock("@/components/toast/ToastProvider", () => ({ useToast: () => ({ toast: (toast: (typeof h.toasts)[number]) => h.toasts.push(toast) }) }));
 
 import { dragProps } from "@/components/notes/folders/folder-drag";
-import { FolderBar, type FolderPlace } from "@/components/notes/folders/FolderBar";
+import { FolderBar, FolderPath, NotesViews } from "@/components/notes/folders/FolderBar";
+import { FolderEditor } from "@/components/notes/folders/FolderEditor";
+import { FolderManager } from "@/components/notes/folders/FolderManager";
 import { FolderPicker } from "@/components/notes/folders/FolderPicker";
 import { useFolders } from "@/hooks/use-folders";
 
@@ -24,9 +26,10 @@ import { openTestDatabase } from "../tags/sqlite.helpers";
 Element.prototype.scrollIntoView = () => {};
 
 const onOpen = vi.fn();
-function Bar({ place }: { place: FolderPlace }) {
-  return <FolderBar folders={useFolders()} place={place} onOpen={onOpen} />;
-}
+const Bar = () => <FolderBar folders={useFolders()} onOpen={onOpen} />;
+const Path = ({ place }: { place: string }) => <FolderPath tree={useFolders().tree} place={place} onOpen={onOpen} />;
+const NO_KEYS = new Set<string>();
+const Inside = ({ place }: { place: string }) => <FolderManager folders={useFolders()} place={place} pages={[]} isFiltered={false} openKeys={NO_KEYS} onToggle={() => {}} onOpen={onOpen} onSelectPage={() => {}} tagsOf={() => []} />;
 const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
 const folder = (id: string) => h.db.all<{ name: string; parent_id: string | null }>("SELECT * FROM folders WHERE id = ?", [id])[0];
 const folderOf = (id: string) => h.db.all<{ folder_id: string | null }>("SELECT folder_id FROM pages WHERE id = ?", [id])[0].folder_id;
@@ -53,9 +56,20 @@ async function drop(kind: "note" | "folder", id: string, target: HTMLElement) {
   await settle();
 }
 
+it("has two views side by side, and a folder belongs to the second", () => {
+  const { rerender } = render(<NotesViews place={null} onOpen={onOpen} />);
+  const pressed = () => screen.getAllByRole("button", { pressed: true }).map((button) => button.textContent);
+  expect(pressed()).toEqual(["All notes"]);
+  fireEvent.click(screen.getByRole("button", { name: "All folders" }));
+  rerender(<NotesViews place="p" onOpen={onOpen} />);
+  expect(pressed()).toEqual(["All folders"]);
+  fireEvent.click(screen.getByRole("button", { name: "All notes" }));
+  expect(onOpen.mock.calls).toEqual([["all"], [null]]);
+});
+
 describe("the bar over the list", () => {
   it("shows the top folders with all they hold, and the notes in none", () => {
-    render(<Bar place={null} />);
+    render(<Bar />);
     expect(screen.getByRole("button", { name: "Work 1" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Plans/ })).toBeNull();
     // The journal day is not a note here.
@@ -63,17 +77,17 @@ describe("the bar over the list", () => {
     expect(onOpen).toHaveBeenCalledWith("unfiled");
   });
 
-  it("leads back up from an open folder", () => {
-    render(<Bar place="p" />);
-    expect(screen.getByRole("heading", { name: "Plans" })).toBeTruthy();
+  it("leads back up from an open folder, no further than All folders", () => {
+    render(<Path place="p" />);
+    expect(screen.queryByText("All notes")).toBeNull();
+    expect(screen.getByRole("navigation").querySelector("[aria-current]")!.textContent).toBe("Plans");
     fireEvent.click(screen.getByRole("button", { name: "Work" }));
-    fireEvent.click(screen.getByRole("button", { name: "All notes" }));
-    expect(onOpen.mock.calls).toEqual([["w"], [null]]);
+    fireEvent.click(screen.getByRole("button", { name: "All folders" }));
+    expect(onOpen.mock.calls).toEqual([["w"], ["all"]]);
   });
 
   it("makes a folder inside the open one", async () => {
-    render(<Bar place="w" />);
-    fireEvent.click(screen.getByRole("button", { name: "New folder" }));
+    render(<FolderEditor target={{ parentId: "w" }} onClose={() => {}} />);
     fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: " Trips " } });
     fireEvent.click(screen.getByRole("button", { name: "Add folder" }));
     await settle();
@@ -82,7 +96,7 @@ describe("the bar over the list", () => {
   });
 
   it("deletes a folder, goes up, and brings it back with Undo", async () => {
-    render(<Bar place="p" />);
+    render(<Path place="p" />);
     fireEvent.click(screen.getByRole("button", { name: "Edit Plans" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     await settle();
@@ -96,13 +110,13 @@ describe("the bar over the list", () => {
   });
 
   it("takes a dropped note or folder, but not a folder into itself", async () => {
-    render(<Bar place="w" />);
+    render(<Inside place="w" />);
     await drop("note", "n2", screen.getByRole("button", { name: "Plans 1" }));
     expect(folderOf("n2")).toBe("p");
     await drop("folder", "w", screen.getByRole("button", { name: /^Plans/ }));
     expect(folder("w").parent_id).toBeNull();
     expect(h.toasts.map((toast) => toast.message)).toEqual(["A folder can't go inside itself"]);
-    await drop("folder", "p", screen.getByRole("button", { name: "All notes" }));
+    await drop("folder", "p", within(screen.getByRole("navigation")).getByRole("button", { name: "All folders" }));
     expect(folder("p").parent_id).toBeNull();
   });
 });
@@ -113,14 +127,13 @@ describe("the fifth level", () => {
     h.db.insert("pages", { id: "n5", title: "five", properties: "{}", folder_id: "l5" });
   });
 
-  it("offers no folder inside it, and says why", () => {
-    render(<Bar place="l5" />);
-    expect(screen.queryByRole("button", { name: "New folder" })).toBeNull();
+  it("says why it can't hold a folder", () => {
+    render(<Inside place="l5" />);
     expect(screen.getByText(/5 levels deep/)).toBeTruthy();
   });
 
   it("still counts at the top what is at the bottom", () => {
-    render(<Bar place={null} />);
+    render(<Bar />);
     expect(screen.getByRole("button", { name: "Work 2" })).toBeTruthy();
   });
 
@@ -133,7 +146,7 @@ describe("the fifth level", () => {
   });
 
   it("refuses a dropped folder with the reason", async () => {
-    render(<Bar place="l4" />);
+    render(<Inside place="l4" />);
     await drop("folder", "h", screen.getByRole("button", { name: "l5 1" }));
     expect(folder("h").parent_id).toBeNull();
     expect(h.toasts[0].message).toBe("Folders can go 5 levels deep");

@@ -57,7 +57,7 @@ export const GUIDE: readonly GuideSection[] = [
     tips: [
       { name: "Write one", text: "Press New note. Type / for checklists, tables, pictures, callouts and more." },
       { name: "Link things", text: "Type [[ to link a task, a bookmark, a day or another note. Both sides show the link, and Graph draws them all." },
-      { name: "Keep order", text: "Use folders for where a note belongs, and tags for what it is about." },
+      { name: "Keep order", text: "Use folders for where a note belongs, and tags for what it is about. In All folders, press Select to move or delete several at once." },
       { name: "Lock one", text: "A password encrypts a note’s text and pictures. Nobody can recover a forgotten password." },
       { name: "Bring your notes", text: "Coming from Logseq? Settings, under Data, imports your pages and journal, and can undo it." },
     ],

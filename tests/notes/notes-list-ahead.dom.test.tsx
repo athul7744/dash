@@ -19,11 +19,11 @@ vi.mock("@/lib/powersync/db", () => ({ db: { getAll: (sql: string, params?: unkn
 // The screen's own reads never come back here.
 vi.mock("@powersync/react", () => ({ useQuery: () => ({ data: [], isLoading: true }) }));
 
-import { clearRememberedQueries, rememberedQueryCount } from "@/hooks/use-cached-query";
+import { clearRememberedQueries, rememberedQueryCount, useCachedQuery } from "@/hooks/use-cached-query";
 import { useEntityTagsState } from "@/hooks/use-entity-tags";
 import { useFolders } from "@/hooks/use-folders";
 import { useLockedNote } from "@/hooks/use-locked-note";
-import { preloadNote, preloadNotesList, RECENT_PAGE_SIZE, useAllNotePages, useFavoriteNotePages, useRecentNotePages } from "@/hooks/use-notes";
+import { noteTagsQuery, preloadNote, preloadNotesList, RECENT_PAGE_SIZE, useAllNotePages, useFavoriteNotePages, useRecentNotePages } from "@/hooks/use-notes";
 import { useAllTags } from "@/hooks/use-tags";
 
 function waiting(): string[] {
@@ -35,6 +35,7 @@ function waiting(): string[] {
       recent: useRecentNotePages(RECENT_PAGE_SIZE),
       favorites: useFavoriteNotePages(),
       tags: useAllTags(),
+      counts: useCachedQuery(noteTagsQuery(null)),
       folders: useFolders(),
       links: useEntityTagsState(all.pages.map((page) => page.id)),
     };
@@ -50,7 +51,7 @@ function waiting(): string[] {
 beforeEach(clearRememberedQueries);
 
 it("has all it draws on its first frame", async () => {
-  expect(waiting()).toEqual(["all", "recent", "favorites", "tags", "folders", "links"]);
+  expect(waiting()).toEqual(["all", "recent", "favorites", "tags", "counts", "folders", "links"]);
   await preloadNotesList();
   expect(waiting()).toEqual([]);
 });

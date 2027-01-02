@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Columns3, Network } from "lucide-react";
+import { Columns3, FolderPlus, Network } from "lucide-react";
 
 import { AppHeader } from "@/components/AppHeader";
 import { MainButton } from "@/components/shell/MainButton";
-import { FolderBar, type FolderPlace } from "@/components/notes/folders/FolderBar";
+import { FolderBar, NotesViews, type FolderPlace } from "@/components/notes/folders/FolderBar";
 import { useToast } from "@/components/toast/ToastProvider";
 import { ManagePropertiesDialog } from "@/components/notes/ManagePropertiesDialog";
 import { NotesEditorMainSkeleton } from "@/components/notes/NotesPageSkeleton";
@@ -24,7 +24,7 @@ import { useNotesLayoutState } from "@/components/notes/page/useNotesLayoutState
 import { useNotesNavigation } from "@/components/notes/page/useNotesNavigation";
 import { useNotesPageDerivedState } from "@/components/notes/page/useNotesPageDerivedState";
 import { useNotesSurfaceState } from "@/components/notes/page/useNotesSurfaceState";
-import { normalizePageEmoji, parseProperties } from "@/components/notes/page/utils";
+import { normalizePageEmoji, parseProperties, resolveNoteTags } from "@/components/notes/page/utils";
 import type { NormalizedNotePage } from "@/components/notes/page/types";
 import { usePagePeek } from "@/components/notes/usePagePeek";
 import { ManageTagsLink } from "@/components/tasks/ManageTagsLink";
@@ -41,23 +41,23 @@ import {
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { SEARCH_POPUP_CLOSE_ANIMATION_MS } from "@/components/ui/search-popup";
 import { useEdgeSwipe } from "@/hooks/use-edge-swipe";
+import { FolderEditor } from "@/components/notes/folders/FolderEditor";
+import { FolderManager } from "@/components/notes/folders/FolderManager";
 import { useFolders } from "@/hooks/use-folders";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useNewItemParam } from "@/hooks/use-new-item-param";
-import { useAllNotePages, useAllNotePagesWithPreview, useFavoriteNotePages, useRecentNotePages, RECENT_PAGE_SIZE, type FolderFilter } from "@/hooks/use-notes";
+import { useAllNotePages, useAllNotePagesWithPreview, useFavoriteNotePages, useNoteTags, useRecentNotePages, useTaggedNotePages, RECENT_PAGE_SIZE, type NotePageRow } from "@/hooks/use-notes";
 import { usePageNavStack } from "@/hooks/use-page-nav-stack";
 import { useSettled } from "@/hooks/use-settled";
 import { useAllTags } from "@/hooks/use-tags";
 import { createNoteFromText, createStarterPage, normalizeNotePageTitle, toggleNotePageFavorite } from "@/lib/notes/notes";
 import { setPageFolder } from "@/lib/notes/folders";
+import { folderPath, MAX_FOLDER_LEVELS } from "@/lib/notes/folder-tree";
 import { buildTagDirectory } from "@/lib/notes/tag-directory";
 import { HEADER_ACTION } from "@/components/ui/tool-button";
 import { getApp } from "@/lib/shared/apps";
 
 const notesApp = getApp("notes");
-
-/** How many the list loads at a time while a tag is chosen: most of what loads is then filtered out. */
-const RECENT_PAGE_SIZE_FILTERED = 128;
 
 const listHrefOf = (place: FolderPlace) => (place ? `/notes?folder=${encodeURIComponent(place)}` : "/notes");
 
@@ -76,18 +76,17 @@ export function NotesWorkspace() {
   const layout = useNotesLayoutState();
   const { toast } = useToast();
 
-  // `?folder=<id>` narrows the list to a folder, and `unfiled` to the notes in none.
+  // `?folder=all` is All folders. In there `?folder=<id>` is a folder, and `unfiled` the notes in none.
   const folders = useFolders();
   const folderParam = useSearchParams().get("folder");
-  // A folder that isn't here, deleted or not synced yet, narrows nothing.
+  // One that isn't here, deleted or not synced yet, opens All folders at its top.
   const isKnownFolder = folderParam === "unfiled" || folders.isLoading || folders.rows.some((row) => row.id === folderParam);
-  const place: FolderPlace = !selectedPageId && folderParam && isKnownFolder ? folderParam : null;
+  const place: FolderPlace = selectedPageId || !folderParam ? null : isKnownFolder ? folderParam : "all";
   // An open note has no folder in its address, and goes back to the list it came from.
   const [listPlace, setListPlace] = useState<FolderPlace>(place);
   if (!selectedPageId && listPlace !== place) setListPlace(place);
-  const folderFilter = useMemo<FolderFilter>(() => (place && place !== "unfiled" ? { folderId: place } : place === "unfiled" ? "unfiled" : null), [place]);
-  /** Where a note made on the list goes. */
-  const newNoteFolderId = place !== "unfiled" ? place : null;
+  /** Where a note or folder made on the list goes. */
+  const openFolderId = place === "all" || place === "unfiled" ? null : place;
   const isPhone = useMediaQuery("(max-width: 639px)");
 
   const [isCreatingPage, setIsCreatingPage] = useState(false);
@@ -95,6 +94,7 @@ export function NotesWorkspace() {
   const [pageSearchQuery, setPageSearchQuery] = useState("");
   /** The page the delete question is about, while it is being asked. */
   const [deletingPageId, setDeletingPageId] = useState<string | null>(null);
+  const [isAddingFolder, setIsAddingFolder] = useState(false);
   const [isManagePropertiesOpen, setIsManagePropertiesOpen] = useState(false);
   const [selectedTagId, setSelectedTagId] = useState<string | null>(null);
 
@@ -113,10 +113,19 @@ export function NotesWorkspace() {
   const { pages: allPages = [] } = useAllNotePages();
   // Summaries cost a block read per page, so they wait for the popup that shows them.
   const { pages: searchPages = [] } = useAllNotePagesWithPreview(isPageSearchOpen);
-  const [recentLimit, setRecentLimit] = useState(RECENT_PAGE_SIZE);
-  const { pages: recentPages = [], isLoading: isLoadingRecentPages, isStale: isRecentStale } = useRecentNotePages(recentLimit, folderFilter);
-  const { pages: favoritePageRows = [], isLoading: isLoadingFavorites } = useFavoriteNotePages();
+  // The tag narrows whatever the list screen shows, in the queries. A deleted one narrows nothing.
   const { tags: allTags } = useAllTags();
+  const chosenTag = selectedPageId ? undefined : allTags.find((tag) => tag.id === selectedTagId);
+  const tagId = chosenTag?.id ?? null;
+  const tagsHere = useNoteTags(place, !selectedPageId);
+  const shownTags = useMemo(
+    () => (chosenTag && !tagsHere.some((tag) => tag.id === chosenTag.id) ? [{ id: chosenTag.id, name: chosenTag.name?.trim() || "Tag", color: chosenTag.color || "slate", count: 0 }, ...tagsHere] : tagsHere),
+    [chosenTag, tagsHere],
+  );
+  const taggedPages = useTaggedNotePages(place === null ? null : tagId, place);
+  const [recentLimit, setRecentLimit] = useState(RECENT_PAGE_SIZE);
+  const { pages: recentPages = [], isLoading: isLoadingRecentPages } = useRecentNotePages(recentLimit, tagId);
+  const { pages: favoritePageRows = [], isLoading: isLoadingFavorites } = useFavoriteNotePages(tagId);
 
   const {
     canCreatePageFromSearch,
@@ -136,33 +145,23 @@ export function NotesWorkspace() {
     pageSearchQuery,
   });
 
-  const isInPlace = useMemo(() => {
-    const known = new Set(folders.rows.map((row) => row.id));
-    return (page: { folder_id: string | null }) =>
-      place === null || (place === "unfiled" ? !page.folder_id || !known.has(page.folder_id) : page.folder_id === place);
-  }, [place, folders.rows]);
-  const favoritesHere = useMemo(() => favoritePages.filter(isInPlace), [favoritePages, isInPlace]);
-  // The last folder's rows stay for a moment after a move to another.
-  const recentHere = useMemo(() => recentAccessPages.filter(isInPlace), [recentAccessPages, isInPlace]);
+  const knownFolders = useMemo(() => new Set(folders.rows.map((row) => row.id)), [folders.rows]);
 
   // Read once for both groups. `properties` is what marks a locked note.
-  const folderPages = useMemo(
-    () => allPages.map((page) => ({ id: page.id, title: page.title, emoji: normalizePageEmoji(parseProperties(page.properties).emoji), properties: page.properties, folderId: page.folder_id })),
-    [allPages],
+  const toFolderPage = useCallback(
+    (page: NotePageRow) => ({ id: page.id, title: page.title, emoji: normalizePageEmoji(parseProperties(page.properties).emoji), properties: page.properties, updatedAt: page.updated_at, folderId: page.folder_id && knownFolders.has(page.folder_id) ? page.folder_id : null }),
+    [knownFolders],
   );
-  const tagDirectory = useMemo(
-    () => buildTagDirectory(folderPages.filter((page) => isInPlace({ folder_id: page.folderId })), allTags, tagsByPage),
-    [folderPages, allTags, tagsByPage, isInPlace],
-  );
-  // A tag that was deleted, or taken off its last note, filters nothing.
-  const selectedTag = tagDirectory.find((tag) => tag.id === selectedTagId) ?? null;
+  const folderPages = useMemo(() => allPages.map(toFolderPage), [allPages, toFolderPage]);
+  const taggedFolderPages = useMemo(() => taggedPages?.map(toFolderPage), [taggedPages, toFolderPage]);
+  // For the pages panel, which only an open note has.
+  const tagDirectory = useMemo(() => (selectedPageId ? buildTagDirectory(folderPages, allTags, tagsByPage) : []), [selectedPageId, folderPages, allTags, tagsByPage]);
 
   // The window only grows once the current one has loaded, so a sentinel still in
   // view can't ask again while a read is in flight.
-  const recentStep = selectedTag ? RECENT_PAGE_SIZE_FILTERED : RECENT_PAGE_SIZE;
   const loadMoreRecent = useCallback(() => {
-    setRecentLimit((current) => (recentPages.length >= current ? current + recentStep : current));
-  }, [recentPages.length, recentStep]);
+    setRecentLimit((current) => (recentPages.length >= current ? current + RECENT_PAGE_SIZE : current));
+  }, [recentPages.length]);
 
   // Settled once, not "loading right now": the recent-pages query re-runs on
   // every block write, and gating the list on its raw flag sent the whole screen
@@ -248,7 +247,7 @@ export function NotesWorkspace() {
 
     setIsCreatingPage(true);
     try {
-      const pageId = await createStarterPage(normalizedTitle, newNoteFolderId);
+      const pageId = await createStarterPage(normalizedTitle, openFolderId);
       setIsPageSearchOpen(false);
       openPageById(pageId, normalizedTitle);
     } finally {
@@ -261,7 +260,7 @@ export function NotesWorkspace() {
     setIsCreatingPage(true);
     try {
       // Titles are unique, so a second one is numbered.
-      const pageId = await createNoteFromText("Untitled", "", newNoteFolderId);
+      const pageId = await createNoteFromText("Untitled", "", openFolderId);
       setIsPageSearchOpen(false);
       openPageById(pageId, "Untitled");
     } finally {
@@ -403,7 +402,10 @@ export function NotesWorkspace() {
         <>
           <AppHeader
             app={notesApp}
-            mainAction={mainAction}
+            mainAction={{
+              ...mainAction,
+              side: folderPath(folders.tree, place).length < MAX_FOLDER_LEVELS ? { label: "New folder", icon: FolderPlus, onClick: () => setIsAddingFolder(true) } : undefined,
+            }}
             mobileMenuItems={
               <>
                 <DropdownMenuItem onClick={() => setIsManagePropertiesOpen(true)}>
@@ -430,29 +432,50 @@ export function NotesWorkspace() {
               searchTriggerRef={searchTriggerRef}
               isSearchOpen={isPageSearchOpen}
               onOpenSearch={openPageSearch}
-              tags={tagDirectory}
-              selectedTagId={selectedTag?.id ?? null}
+              tags={shownTags}
+              selectedTagId={tagId}
               onSelectTag={setSelectedTagId}
             />
           </AppHeader>
           <main className="skeleton-settle-in flex-1 overflow-x-hidden overflow-y-auto px-4 pt-2.5 pb-[var(--mobile-bottom-fab-clearance)] sm:px-6 sm:pt-4 sm:pb-12">
             <div className="mx-auto max-w-7xl">
-              {isLoading ? null : <FolderBar folders={folders} place={place} onOpen={openFolder} />}
-              <NotesOverview
-                // Afresh for each folder: how far one was unrolled is nothing to the next.
-                key={place ?? "all"}
-                favoritePages={favoritesHere}
-                recentPages={recentHere}
-                selectedTag={selectedTag}
-                isInFolder={place !== null}
-                isLoading={isLoading || (isRecentStale && recentHere.length === 0)}
-                recentHasMore={recentPages.length >= recentLimit}
-                onLoadMoreRecent={loadMoreRecent}
-                onSelectPage={(pageId) => openPageById(pageId)}
-                onToggleFavorite={togglePageFavorite}
-              />
+              {isLoading || place === null ? (
+                <>
+                  {isLoading ? null : (
+                    <div className="mb-3 space-y-1">
+                      <NotesViews place={place} onOpen={openFolder} />
+                      <FolderBar folders={folders} onOpen={openFolder} />
+                    </div>
+                  )}
+                  <NotesOverview
+                    favoritePages={favoritePages}
+                    recentPages={recentAccessPages}
+                    selectedTag={shownTags.find((tag) => tag.id === tagId) ?? null}
+                    isLoading={isLoading}
+                    recentHasMore={recentPages.length >= recentLimit}
+                    onLoadMoreRecent={loadMoreRecent}
+                    onSelectPage={(pageId) => openPageById(pageId)}
+                    onToggleFavorite={togglePageFavorite}
+                  />
+                </>
+              ) : (
+                <FolderManager
+                  // Afresh for each folder, so nothing stays picked out of sight.
+                  key={place}
+                  folders={folders}
+                  place={place}
+                  pages={taggedFolderPages ?? folderPages}
+                  isFiltered={taggedFolderPages !== undefined}
+                  openKeys={layout.openTagKeys}
+                  onToggle={layout.toggleTagGroup}
+                  onOpen={openFolder}
+                  onSelectPage={(pageId) => openPageById(pageId)}
+                  tagsOf={(pageId) => resolveNoteTags(tagsByPage.get(pageId) ?? [], allTags)}
+                />
+              )}
             </div>
           </main>
+          <FolderEditor target={isAddingFolder ? { parentId: openFolderId } : null} onClose={() => setIsAddingFolder(false)} />
           <ManagePropertiesDialog open={isManagePropertiesOpen} onOpenChange={setIsManagePropertiesOpen} />
         </>
       ) : (

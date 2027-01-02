@@ -19,8 +19,3 @@ export function buildTagDirectory(
     .filter((entry) => entry.pages.length > 0)
     .sort((a, b) => b.pages.length - a.pages.length || a.name.localeCompare(b.name));
 }
-
-/** The pages carrying a tag, or all of them when no tag is chosen. */
-export function filterByTag<T extends { tags: { id: string }[] }>(pages: T[], tagId: string | null): T[] {
-  return tagId ? pages.filter((page) => page.tags.some((tag) => tag.id === tagId)) : pages;
-}

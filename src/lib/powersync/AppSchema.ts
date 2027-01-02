@@ -168,7 +168,8 @@ export const entityTagsTable = new Table(
     tag_id: column.text
   },
   // "entities under a tag" (WHERE tag_id = ?) and "tags of an entity" (WHERE entity_id = ?).
-  { indexes: { by_tag: ['tag_id'], by_entity: ['entity_id'] } }
+  // With `tag_id` in it too, counting the tags of every note reads the index alone.
+  { indexes: { by_tag: ['tag_id'], by_entity_tag: ['entity_id', 'tag_id'] } }
 );
 
 export const attachmentsTable = new Table(

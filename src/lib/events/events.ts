@@ -9,6 +9,7 @@ import { SQL_UTC_NOW_EXPRESSION } from "@/lib/shared/debounced-update";
 import { dueStatus, type DueStatus } from "@/lib/events/recall";
 import { nextScheduledOccurrence, type EventSchedule } from "@/lib/events/schedule";
 import { REF_KIND_LABEL, type RefKind } from "@/lib/links/tokens";
+import { parseRemind, type RemindPlan } from "@/lib/tasks/remind-plan";
 
 const REF_KIND_SET = new Set<string>(Object.keys(REF_KIND_LABEL));
 
@@ -24,6 +25,8 @@ const REF_KIND_SET = new Set<string>(Object.keys(REF_KIND_LABEL));
 export const EVENTS_KEY = "log";
 export const EVENT_BLOCK_TYPE = "event";
 export const OCCURRENCE_BLOCK_TYPE = "occurrence";
+/** A task's reminders (`lib/tasks/task-reminders.ts`). It has its task as `subjectId`, so it goes when an occurrence of it would. */
+export const REMINDER_BLOCK_TYPE = "reminder";
 
 /**
  * SQL expression for an occurrence's subject id — the entity it was logged
@@ -47,6 +50,8 @@ export interface EventItem {
   /** Optional expected cadence. `null` = log-only (no scheduling / materialization). */
   schedule: EventSchedule | null;
   daysBefore: number;
+  /** The reminders each task it makes starts with. An event itself never reminds. */
+  remind: RemindPlan | null;
   /** Prefilled place for new occurrences (autocompletes from past places too). */
   defaultPlace: string;
   /** Optional external subject this event tracks — its logs land on that entity's
@@ -137,6 +142,7 @@ export function parseEventContent(raw: string | null | undefined): EventContent 
     priority: "medium",
     schedule: null,
     daysBefore: 3,
+    remind: null,
     defaultPlace: "",
     subjectKind: null,
     subjectId: null,
@@ -158,6 +164,7 @@ export function parseEventContent(raw: string | null | undefined): EventContent 
       priority: PRIORITIES.includes(parsed.priority as EventPriority) ? (parsed.priority as EventPriority) : "medium",
       schedule: isSchedule(parsed.schedule) ? parsed.schedule : null,
       daysBefore: typeof parsed.daysBefore === "number" && parsed.daysBefore >= 0 ? Math.floor(parsed.daysBefore) : 3,
+      remind: parseRemind(parsed.remind),
       defaultPlace: typeof parsed.defaultPlace === "string" ? parsed.defaultPlace : "",
       subjectKind: typeof parsed.subjectKind === "string" && REF_KIND_SET.has(parsed.subjectKind) ? (parsed.subjectKind as RefKind) : null,
       subjectId: typeof parsed.subjectId === "string" && parsed.subjectId ? parsed.subjectId : null,
@@ -204,6 +211,7 @@ export interface CreateEventInput {
   priority?: EventPriority;
   schedule?: EventSchedule | null;
   daysBefore?: number;
+  remind?: RemindPlan | null;
   defaultPlace?: string;
   unit?: string;
 }
@@ -227,6 +235,7 @@ export async function createEvent(input: CreateEventInput = {}): Promise<string>
     priority: input.priority ?? "medium",
     schedule: input.schedule ?? null,
     daysBefore: input.daysBefore != null ? Math.max(0, Math.floor(input.daysBefore)) : 3,
+    remind: input.remind ?? null,
     defaultPlace: input.defaultPlace?.trim() ?? "",
     subjectKind: null,
     subjectId: null,
@@ -250,7 +259,7 @@ export async function createEvent(input: CreateEventInput = {}): Promise<string>
 /** Overwrite a thing's editable fields (materialization bookkeeping untouched). */
 export async function updateEvent(
   id: string,
-  patch: Partial<Pick<EventContent, "title" | "link" | "taskTitle" | "taskLink" | "priority" | "schedule" | "daysBefore" | "defaultPlace" | "unit" | "subjectKind" | "subjectId">> & { tags?: string[] },
+  patch: Partial<Pick<EventContent, "title" | "link" | "taskTitle" | "taskLink" | "priority" | "schedule" | "daysBefore" | "remind" | "defaultPlace" | "unit" | "subjectKind" | "subjectId">> & { tags?: string[] },
 ): Promise<void> {
   // Tags live in entity_tags.
   if (patch.tags !== undefined) await setEntityTags(id, "event", patch.tags);
@@ -382,14 +391,17 @@ export async function deleteOccurrence(id: string): Promise<void> {
   await db.execute(`DELETE FROM blocks WHERE id = ?`, [id]);
 }
 
+/** Days before its due date that an event's task is made: early enough for the first of its reminders. */
+export const taskLead = ({ daysBefore, remind }: Pick<EventContent, "daysBefore" | "remind">) => Math.max(daysBefore, remind?.start ?? 0);
+
 /**
- * Delete every occurrence logged against a subject entity. Call from each app's
+ * Delete every occurrence logged against a subject entity, and a task's reminders. Call from each app's
  * delete path (note/bookmark/task/quote) so a deleted subject leaves no orphan
  * occurrences — there is no shared cross-app delete chokepoint. Events already
  * cascade their own occurrences via `deleteEvent`.
  */
 export async function deleteSubjectOccurrences(subjectId: string): Promise<void> {
-  await db.execute(`DELETE FROM blocks WHERE type = ? AND ${OCCURRENCE_SUBJECT_SQL} = ?`, [OCCURRENCE_BLOCK_TYPE, subjectId]);
+  await db.execute(`DELETE FROM blocks WHERE type IN (?, ?) AND ${OCCURRENCE_SUBJECT_SQL} = ?`, [OCCURRENCE_BLOCK_TYPE, REMINDER_BLOCK_TYPE, subjectId]);
 }
 
 // ─── Stats (pure) ──────────────────────────────────────────────────────────

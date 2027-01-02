@@ -4,6 +4,7 @@ import { createNoteFromText } from "@/lib/notes/notes";
 import { createQuote } from "@/lib/quotes/quotes";
 import type { CaptureTarget } from "@/lib/shared/capture";
 import { createTask } from "@/lib/tasks/create-task";
+import type { RemindPlan } from "@/lib/tasks/remind-plan";
 
 /** Fields a capture can carry; only those relevant to `target` are used. */
 export interface CaptureInput {
@@ -15,6 +16,7 @@ export interface CaptureInput {
   author?: string;
   link?: string;
   dueDate?: Date;
+  remind?: RemindPlan | null;
   tags?: string[];
   priority?: "low" | "medium" | "high" | "urgent";
 }
@@ -30,19 +32,20 @@ export interface CaptureFields {
   text: string;
   author: string;
   dueDate?: Date;
+  remind?: RemindPlan | null;
   tags: string[];
 }
 
 /** Pick the fields the chosen target actually stores. */
 export function buildCaptureInput(target: CaptureTarget, fields: CaptureFields): CaptureInput {
-  const { url, title, text, author, dueDate, tags } = fields;
+  const { url, title, text, author, dueDate, remind, tags } = fields;
   switch (target) {
     case "bookmark":
       return { target, url, title, note: text, tags };
     case "quote":
       return { target, text, author, link: url };
     case "task":
-      return { target, title, link: url, dueDate, tags };
+      return { target, title, link: url, dueDate, ...(dueDate && remind && { remind }), tags };
     case "note":
       // A note has no link of its own, so its text carries it.
       return { target, title, text: url.trim() && !text.includes(url.trim()) ? [text.trim(), url.trim()].filter(Boolean).join("\n") : text };
@@ -79,6 +82,7 @@ export async function saveCapture(input: CaptureInput): Promise<CaptureResult> {
         title: input.title ?? "",
         link: input.link,
         dueDate: input.dueDate,
+        remind: input.remind,
         tags: input.tags,
         priority: input.priority,
       });

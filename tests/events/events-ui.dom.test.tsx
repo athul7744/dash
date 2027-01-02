@@ -86,7 +86,7 @@ const DAY = 86_400_000;
 const ago = (days: number) => new Date(Date.now() - days * DAY).toISOString();
 
 const anEvent = (patch: Partial<EventItem> = {}): EventItem => ({
-  id: "e1", title: "Plank", link: "", taskTitle: "", taskLink: "", priority: "medium", schedule: null, daysBefore: 3,
+  id: "e1", title: "Plank", link: "", taskTitle: "", taskLink: "", priority: "medium", schedule: null, daysBefore: 3, remind: null,
   defaultPlace: "", subjectKind: null, subjectId: null, active: true, lastMaterializedKey: null, lastTaskId: null,
   lastLoggedKey: null, skippedThrough: null, unit: "", createdAt: "", sortRank: "a", ...patch,
 });

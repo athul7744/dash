@@ -15,7 +15,7 @@ import { useOptimisticTagIds } from "@/hooks/use-entity-tags";
 import { canSkip, useSkipEvent } from "@/hooks/use-skip-event";
 import { useTrashAction } from "@/hooks/use-trash-action";
 import { generateTaskForEvent } from "@/lib/events/materialize";
-import { eventStanding, toggleActive, updateEvent, type EventItem } from "@/lib/events/events";
+import { eventStanding, taskLead, toggleActive, updateEvent, type EventItem } from "@/lib/events/events";
 import { describeGap } from "@/lib/events/recall";
 import { describeSchedule, formatSchedule } from "@/lib/events/schedule";
 import { stripRefs } from "@/lib/links/tokens";
@@ -100,7 +100,6 @@ export function EventCard({
               defaultPlace={event.defaultPlace}
               placeSuggestions={placeSuggestions}
               unit={event.unit}
-              inCard
             />
           </span>
         </div>
@@ -110,7 +109,7 @@ export function EventCard({
         <div className="mt-1.5 flex items-center gap-2 text-sm text-muted-foreground sm:mt-2">
           <span
             className="min-w-0 flex-1"
-            title={describeSchedule({ schedule: s, daysBefore: event.daysBefore, active: event.active }, next)}
+            title={describeSchedule({ schedule: s, daysBefore: taskLead(event), active: event.active }, next)}
           >
             {s && !event.active ? "Paused, " : ""}
             {s && !event.active ? cadence.charAt(0).toLowerCase() + cadence.slice(1) : cadence},{" "}

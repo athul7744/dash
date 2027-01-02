@@ -35,7 +35,7 @@ import { useAllTags } from "@/hooks/use-tags";
 import { canSkip, useSkipEvent } from "@/hooks/use-skip-event";
 import { useAmounts, useEvent, useEventMaterializer, useOccurrences, useOpenEventTasks, useSubjectLabels, useThingAggregates } from "@/hooks/use-events";
 import { generateTaskForEvent } from "@/lib/events/materialize";
-import { eventStanding, updateEvent, type EventItem } from "@/lib/events/events";
+import { eventStanding, taskLead, updateEvent, type EventItem } from "@/lib/events/events";
 import { describeGap, formatAmount } from "@/lib/events/recall";
 import { describeSchedule, formatSchedule } from "@/lib/events/schedule";
 import { reconcileEntityRefs } from "@/lib/links/links";
@@ -198,7 +198,7 @@ function EventDetail({ event, tagIds }: { event: EventItem; tagIds: string[] }) 
             <SelectedTagPills tagIds={selectedTagIds} className="mt-1" />
 
             <p className="mt-3 font-serif text-base leading-normal text-muted-foreground">
-              {describeSchedule({ schedule: s, daysBefore: event.daysBefore, active: event.active }, next)}
+              {describeSchedule({ schedule: s, daysBefore: taskLead(event), active: event.active }, next)}
             </p>
 
             <div className="mt-5 grid grid-cols-2 gap-2.5">

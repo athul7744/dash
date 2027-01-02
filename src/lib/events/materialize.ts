@@ -11,6 +11,7 @@ import {
   markMaterialized,
   restoreScheduleSlot,
   markTaskGenerated,
+  taskLead,
   parseEventContent,
   EVENT_BLOCK_TYPE,
   EVENTS_KEY,
@@ -23,6 +24,8 @@ import type { Task } from "@/lib/powersync/AppSchema";
 import { flushExecutes, flushUpdate } from "@/lib/shared/debounced-update";
 import { purgeEntity, restoreEntity, softDeleteEntity } from "@/lib/shared/trash";
 import { createTask } from "@/lib/tasks/create-task";
+import { parseRemind } from "@/lib/tasks/remind-plan";
+import { taskRemindersId } from "@/lib/tasks/task-reminders";
 
 /** An event's tag ids — membership lives in `entity_tags`, not `content.tags`. */
 async function eventTagIds(eventId: string): Promise<string[]> {
@@ -155,6 +158,8 @@ export async function trackCompletionLog(taskId: string): Promise<() => Promise<
         );
         if (added) continue;
         const tags = await db.getAll<{ tag_id: string }>(`SELECT tag_id FROM entity_tags WHERE entity_id = ? AND entity_kind = 'task'`, [nextTaskId]);
+        const reminders = await db.getOptional<{ content: string }>(`SELECT content FROM blocks WHERE id = ?`, [taskRemindersId(nextTaskId)]);
+        if (JSON.stringify(parseRemind(JSON.parse(reminders?.content ?? "null"))) !== JSON.stringify(now.remind)) continue;
         if (tags.map((t) => t.tag_id).sort().join() !== (await eventTagIds(id)).sort().join()) continue;
       }
 
@@ -270,7 +275,7 @@ async function runMaterialize(): Promise<number> {
     const due = dueOccurrence(
       {
         schedule: thing.schedule,
-        daysBefore: thing.daysBefore,
+        daysBefore: taskLead(thing),
         lastMaterializedKey: thing.lastMaterializedKey,
         lastOccurrence,
         skippedThrough: thing.skippedThrough,
@@ -293,6 +298,7 @@ async function runMaterialize(): Promise<number> {
         ...scheduledTaskFields(thing),
         dueDate: due.occurrence,
         tags: await eventTagIds(row.id),
+        remind: thing.remind,
       });
       created += 1;
     }

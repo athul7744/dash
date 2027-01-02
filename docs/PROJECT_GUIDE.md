@@ -483,7 +483,7 @@ What the editor does:
   - Without its bookmark, the card is a link to the page.
   - **A locked note keeps a link card instead** (below), since bookmarks aren't encrypted.
 - **Queries:** `QueryBlockView.tsx`, `QueryBlockFilters.tsx`, `QueryBlockCells.tsx`, `QueryBlockMenu.tsx`. A filter with no value is skipped, and numbers compare as numbers.
-- **Mentions:** `NoteMentions.tsx` lists lines elsewhere that name this note without a link: whole words, outside links and code, titles of three letters or more. One press links it, unless that note is read-only.
+- **Mentions:** `NoteMentions.tsx` lists lines elsewhere that name this note without a link: whole words, outside links and code, titles of three letters or more. One press links it, unless that note is read-only. `useUnlinkedMentions` asks the search index which notes have the words, adds those it hasn't read yet (`CHANGED_NOTES_SQL`), and checks the title in JS. It reads every block while the index isn't ready, or for a title with no plain word, such as one in Japanese.
 - **Markdown:** headings, quotes, code, dividers, checkboxes, images, math and `!color` can be typed. Tables, callouts, queries, cards and tasks come from the slash menu. "Shortcuts" in the note menu lists them (`MarkdownCheatsheetDialog.tsx`).
 - **Dates:** `{May 2, 2025}`, `/today`, `/tomorrow` and `/date` put in a chip. Date chips, reference chips and inline math are `selectable: false`, since the next letter typed would replace a selected one.
 - **Cards and the keyboard:** a press on a query or any card never focuses the note, so only a field in it brings up a phone's keyboard.
@@ -854,14 +854,16 @@ Any item can link to any other with an inline `[[ ]]` chip. Links are rows in th
 
 Full-text search runs on **SQLite FTS5** in the browser's own database. The code is in `src/lib/search/`, with the React side in `src/hooks/use-search-index.ts`.
 
-**The index is a local cache that can be thrown away.** It never syncs and is not in `AppSchema`. A reset or the browser may wipe it, so every path must work with it empty or missing. Three tables:
+**The index is a local cache that can be thrown away.** It never syncs and is not in `AppSchema`. A reset or the browser may wipe it, so every path must work with it empty or missing. Four tables:
 
 - `search_index`: one row per item, `kind, entity_id` and the searched `title, body, aux`. It holds notes, top-level tasks, bookmarks, quotes, events, and days with a journal (kind `day`, with no title; `searchEntities` adds the date). Ranking weighs title over body over aux.
 - `occurrence_index`: one row per logged occurrence, for the events Timeline only.
-- `search_meta`: `schema_version`, `watermark`, `tag_names`, `backfill_done`, `backfill_cursor`.
+- `search_seen`: the `updated_at` each item had when it was indexed.
+- `search_meta`: `schema_version`, `tag_names`, `backfill_done`, `backfill_cursor`.
 
-**One reconciler keeps it up to date.** `search-index.ts` watches `pages`, `blocks`, `tasks` and `tags`, so local and synced changes both count. Each pass writes rows whose `updated_at` is past the watermark, then drops rows whose item is gone. Don't add calls on write or delete.
+**One reconciler keeps it up to date.** `search-index.ts` watches `pages`, `blocks`, `tasks` and `tags`, so local and synced changes both count. Each pass reads the items whose `updated_at` differs from the one in `search_seen`, then drops rows whose item is gone. Don't add calls on write or delete.
 
+- **Differs, not newer:** an edit made offline on another device can sync late, with an older time than what is already here.
 - **The one exception** is `forgetNoteText`, called when a note is locked. It indexes the note again without its text and runs FTS5's `optimize`, or the old words would stay in the database file.
 - A note's text is worked out in JS (`derive-text.ts`), with each link reduced to its label. Changing that needs a higher `SCHEMA_VERSION`, so every device rebuilds.
 - Any edit to a note must move its page's `updated_at` (`createNoteBlocks`, or the persister's `onPersisted`), or the change is missed.

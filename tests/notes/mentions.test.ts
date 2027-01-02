@@ -1,7 +1,7 @@
 /// <reference types="vitest/globals" />
 
 import { extractNoteText, serializeNoteDocument } from "@/lib/notes/notes-content";
-import { canBeMentioned, hasMention, linkMentionIn, mentionProbe } from "@/lib/notes/mentions";
+import { canBeMentioned, hasMention, linkMentionIn, mentionMatch, mentionProbes } from "@/lib/notes/mentions";
 
 const PAGE = { id: "harbour", title: "Harbour plan" };
 const doc = (...content: unknown[]) => serializeNoteDocument({ type: "doc", content });
@@ -28,9 +28,15 @@ describe("finding a mention", () => {
     expect(canBeMentioned("Tea")).toBe(true);
   });
 
-  it("asks SQLite for a plain word it can find in any case", () => {
-    expect(mentionProbe("Émile's \"harbour\" plan")).toBe("harbour");
-    expect(mentionProbe("東京 旅行")).toBe("東京");
+  it("asks SQLite for the plain words it can find in any case", () => {
+    expect(mentionProbes("Émile's \"harbour\" plan")).toEqual(["harbour", "mile", "plan"]);
+    expect(mentionProbes("東京 旅行")).toEqual(["東京"]);
+  });
+
+  it("asks the index only for a title it splits into words as we do", () => {
+    expect(mentionMatch('The "harbour" plan')).toBe('body : "The  harbour  plan"');
+    expect(mentionMatch("東京 旅行")).toBeNull();
+    expect(mentionMatch("→ ★ →")).toBeNull();
   });
 });
 

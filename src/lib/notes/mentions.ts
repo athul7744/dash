@@ -17,14 +17,24 @@ export function canBeMentioned(title: string): boolean {
   return name.length >= SHORTEST_TITLE && !/^untitled( note)?( \(\d+\))?$/i.test(name);
 }
 
+/** The title's pieces that read the same to SQLite as to us, longest first: it knows upper and lower case for plain letters only. */
+const plainPieces = (title: string) => (title.match(/[a-z0-9]{2,}/gi) ?? []).sort((a, b) => b.length - a.length);
+
 /**
- * A piece of the title to look for in SQLite, which knows upper and lower case for plain
- * letters only and sees the text as JSON, with its quotes escaped.
+ * The pieces of the title a block must all have, to look for in SQLite. It sees the
+ * text as JSON, with its quotes escaped.
  */
-export function mentionProbe(title: string): string {
-  const plain = title.match(/[a-z0-9]+/gi) ?? [];
-  const longest = plain.reduce((best, word) => (word.length > best.length ? word : best), "");
-  return longest.length >= 2 || !title.trim() ? longest : (title.trim().split(/["\\\s]+/).find(Boolean) ?? "");
+export function mentionProbes(title: string): string[] {
+  const plain = plainPieces(title);
+  return plain.length > 0 ? plain : title.trim().split(/["\\\s]+/).filter(Boolean).slice(0, 1);
+}
+
+/**
+ * What to ask the search index for the notes that have the title's words in a row. Null
+ * for a title without a plain word: the index may split or drop other signs and letters.
+ */
+export function mentionMatch(title: string): string | null {
+  return plainPieces(title).length > 0 ? `body : "${title.replace(/"/g, " ")}"` : null;
 }
 
 /** Finds the title in a text as whole words, in any case and with any spacing. */

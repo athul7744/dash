@@ -15,7 +15,7 @@ beforeEach(() => {
   vi.resetModules();
   fetched.mockReset();
   vi.stubGlobal("fetch", fetched);
-  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
 });
 afterEach(() => vi.unstubAllGlobals());
 

@@ -69,7 +69,7 @@ Press ⌘K (Ctrl K) anywhere to search every item, including the words inside yo
 
 **Bookmarks.** `/embed` puts a bookmark in the note: a new link, or one you have. It is the same bookmark as in Bookmarks, and pressing it opens the saved page.
 
-**Finding.** See your notes as a list, a gallery or a timeline. Sort them into folders, up to five levels deep. Add properties such as dates and checkboxes, then list the notes that match inside another note.
+**Finding.** See your notes as a list, a gallery or a timeline. Sort them into folders, up to five levels deep, and move or delete several folders and notes at once. Add properties such as dates and checkboxes, then list the notes that match inside another note.
 
 **Locking.** A password encrypts a note's text, pictures and files on your device before they sync, so the server can't read them. The title, icon, tags and dates still show. The note closes again when you leave it, and after five minutes without a touch.
 

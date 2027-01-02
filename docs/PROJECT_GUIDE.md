@@ -312,7 +312,7 @@ All in `src/components/tracker/`; see [Tracker App Structure](#tracker-app-struc
 - `image-insert.ts`, `image-adopt.ts`, `link-embed-insert.ts`, `file-keeper.ts`: pictures and link cards
 - `ink.ts`, `callout.ts`, `folding.ts`, `find.ts`, `read-only.ts`, `entity-embed.ts`: one per feature below
 - `extensions-shared.ts` is what notes and the journal both use; `extensions.ts` and `extensions-journal.ts` add the rest
-- `note-tools.ts`: the phone toolbar's commands
+- `note-tools.ts`: the commands of the phone toolbar and `TextToolbarLayer`
 
 **Encryption**
 
@@ -460,6 +460,7 @@ The editor's menus are one shared overlay each, placed by `menu-position.tsx` an
 - `SlashMenuLayer`: opens on a typed `/` that starts a line or follows a space, in text, headings and checkboxes. In a table cell or a quote it offers dates only. Escape keeps it shut for that `/`.
 - `RefMenuLayer`: the `[[` search over every kind, also used by `RefField`. It inserts an `entityRef` chip.
 - `TableToolbarLayer`: adds or deletes a row or column, from a button in the row being edited.
+- `TextToolbarLayer`: opens over words selected with a mouse or pen, in notes and journal entries. It has bold, italic, strikethrough, code, color, both kinds of link, clear formatting, and the line's kind. It stays open between presses. Not for touch, in code, or in a read-only note.
 - `LinkMenuLayer`: a link doesn't open when pressed. This bar beside it opens, copies, edits or unlinks. It skips link cards, which have their own menu.
 
 What the editor does:

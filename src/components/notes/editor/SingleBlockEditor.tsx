@@ -26,6 +26,7 @@ import { useSingleBlockEditor, type SingleBlockEditorHandlers } from "./useSingl
 import { BlockMenuLayer } from "./BlockMenuLayer";
 import { LinkMenuLayer } from "./LinkMenuLayer";
 import { TableToolbarLayer } from "./TableToolbarLayer";
+import { TextToolbarLayer } from "./TextToolbarLayer";
 import { SlashMenuLayer } from "./SlashMenuLayer";
 import type { SlashScope } from "@/components/notes/NoteBlockEditorSlash";
 import { RefMenuLayer } from "./RefMenuLayer";
@@ -143,6 +144,7 @@ function SingleBlockEditorInner({
       </div>
       {isReadOnly ? null : <BlockMenuLayer editor={editor} />}
       <LinkMenuLayer editor={editor} containerRef={surfaceRef} />
+      {isReadOnly ? null : <TextToolbarLayer editor={editor} containerRef={surfaceRef} />}
       {isReadOnly ? null : <TableToolbarLayer editor={editor} containerRef={surfaceRef} />}
       {enableSlash && !isReadOnly ? <SlashMenuLayer editor={editor} containerRef={surfaceRef} scope={slashScope} /> : null}
       {isReadOnly ? null : <RefMenuLayer editor={editor} excludeId={pageId} />}

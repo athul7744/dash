@@ -80,6 +80,8 @@ export function LinkMenuLayer({ editor, containerRef }: { editor: Editor | null;
       if (!at) return;
       later(at === hovered ? 0 : OPEN_MS, () => {
         hovered = at;
+        // Words just selected have their own bar (TextToolbarLayer), which the pointer may be crossing a link to reach.
+        if (containerRef.current?.querySelector('[role="toolbar"]')) return;
         // An open form is being typed in: passing over another link must not take it away.
         if (!menuRef.current?.querySelector("form")) open(at);
       });

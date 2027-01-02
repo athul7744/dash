@@ -17,7 +17,7 @@ const ACTION_ICONS: Record<BlockContextMenuActionId, typeof ArrowUp> = {
   delete: Trash2,
 };
 
-const TEXT_STYLE_ICONS: Record<BlockContextMenuTextStyle, typeof ArrowUp> = {
+export const TEXT_STYLE_ICONS: Record<BlockContextMenuTextStyle, typeof ArrowUp> = {
   paragraph: Type,
   "heading-1": Heading1,
   "heading-2": Heading2,

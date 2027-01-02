@@ -1,8 +1,8 @@
 /**
- * What the phone's tool bar does to the open document: open the insert menu,
- * start a link, and turn lines into a checklist.
+ * What the phone's tool bar and the bar over selected words do to the open document:
+ * open the insert menu, start a link, and change the look and kind of lines and words.
  *
- * The bar is pressed as often with no caret in the text as with one, so every
+ * The phone's bar is pressed as often with no caret in the text as with one, so every
  * tool takes `atCaret`. Without it, the tool works at the end of the note, where
  * the next line would be written.
  *
@@ -19,8 +19,8 @@ import { getPageReferenceQuery } from "@/lib/notes/editor-document-helpers";
 import { BLOCK_NODE_TYPE } from "@/lib/notes/editor/block-document";
 import { INK_MARKS, isInkColor, type InkColor, type InkKind } from "@/lib/notes/editor/ink";
 
-/** Lines that can become a checkbox, and back. */
-const CHECKLIST_LINES = new Set(["paragraph", "heading", "taskLine"]);
+/** Lines that can become one another. */
+const TEXT_LINES = new Set(["paragraph", "heading", "taskLine"]);
 
 function emptyBlock(schema: Schema, line: "paragraph" | "taskLine" = "paragraph"): PMNode {
   return schema.nodes[BLOCK_NODE_TYPE].create(
@@ -117,6 +117,18 @@ export function startLink(editor: Editor, atCaret: boolean): void {
   finish(editor, tr);
 }
 
+/** The selected lines that are a block's own, not those in a table, code or a quote. */
+function selectedLines(tr: Transaction): { pos: number; isTask: boolean }[] {
+  const lines: { pos: number; isTask: boolean }[] = [];
+  tr.doc.nodesBetween(tr.selection.from, tr.selection.to, (node, pos, parent) => {
+    if (parent?.type.name === BLOCK_NODE_TYPE && TEXT_LINES.has(node.type.name)) {
+      lines.push({ pos, isTask: node.type.name === "taskLine" });
+    }
+    return node.type.name === BLOCK_NODE_TYPE || node.type.name === "doc";
+  });
+  return lines;
+}
+
 /**
  * Turn the lines in the selection into checkboxes, or back into text when they
  * all are already. Anywhere a line can't become one (a table, code, a quote),
@@ -125,16 +137,7 @@ export function startLink(editor: Editor, atCaret: boolean): void {
 export function toggleChecklist(editor: Editor, atCaret: boolean): void {
   const { schema } = editor.state;
   const tr = editor.state.tr;
-  const lines: { pos: number; isTask: boolean }[] = [];
-
-  if (atCaret) {
-    tr.doc.nodesBetween(tr.selection.from, tr.selection.to, (node, pos, parent) => {
-      if (parent?.type.name === BLOCK_NODE_TYPE && CHECKLIST_LINES.has(node.type.name)) {
-        lines.push({ pos, isTask: node.type.name === "taskLine" });
-      }
-      return node.type.name === BLOCK_NODE_TYPE || node.type.name === "doc";
-    });
-  }
+  const lines = atCaret ? selectedLines(tr) : [];
 
   if (lines.length === 0) {
     openLine(editor, tr, atCaret, "taskLine");
@@ -146,6 +149,24 @@ export function toggleChecklist(editor: Editor, atCaret: boolean): void {
     }
   }
   finish(editor, tr);
+}
+
+/** Make the selected lines headings of a level, or plain text with none. */
+export function setTextStyle(editor: Editor, level: number | null): void {
+  const { schema } = editor.state;
+  const tr = editor.state.tr;
+  for (const { pos } of selectedLines(tr)) {
+    toLine(tr, pos, schema, "paragraph");
+    if (level) tr.setNodeMarkup(pos, schema.nodes.heading, { color: tr.doc.nodeAt(pos)?.attrs.color ?? null, level });
+  }
+  finish(editor, tr);
+}
+
+/** Take every look off the selected words. A link stays: it is not only a look. */
+export function clearFormatting(editor: Editor): void {
+  const chain = editor.chain().focus();
+  for (const mark of ["bold", "italic", "strike", "code", ...Object.values(INK_MARKS)]) chain.unsetMark(mark);
+  chain.run();
 }
 
 /** The colours at the caret, or at the start of the selection. */

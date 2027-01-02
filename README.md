@@ -63,7 +63,7 @@ Press ⌘K (Ctrl K) anywhere to search every item, including the words inside yo
   <img src="docs/screenshots/note-phone.webp" width="22%" alt="A trip note with a banner, tags, colored text and a callout, on a phone">
 </p>
 
-**Writing.** Use Markdown shortcuts or the `/` menu for checkboxes, tables, callouts, code, math and colored text. Nest blocks into outlines, fold the parts you are done with, and search inside a long note.
+**Writing.** Use Markdown shortcuts or the `/` menu for checkboxes, tables, callouts, code, math and colored text. On a computer, select words to format them from a bar right there. Nest blocks into outlines, fold the parts you are done with, and search inside a long note.
 
 **Pictures and files.** Paste, drop or upload them, and give a note a banner. All of it is kept with the note and works offline.
 

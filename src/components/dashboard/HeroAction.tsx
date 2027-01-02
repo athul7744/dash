@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, NotebookPen, type LucideIcon } from "lucide-react";
+import { ArrowRight, Compass, NotebookPen, type LucideIcon } from "lucide-react";
 
 import type { Task } from "@/lib/powersync/AppSchema";
 import { stripRefs } from "@/lib/links/tokens";
@@ -10,9 +10,11 @@ import { getApp } from "@/lib/shared/apps";
 
 import { EntityPopup } from "@/components/command/EntityPopup";
 
+import { GET_STARTED_ID } from "./GetStarted";
+
 type TaskRow = Task & { id: string };
 /** The nudge kinds HeroAction renders (mood variants are handled by the hero). */
-type ActionKind = "task" | "plan" | "track" | "journal";
+type ActionKind = "start" | "task" | "plan" | "track" | "journal";
 
 function scrollToId(id: string, focusSelector?: string) {
   const el = document.getElementById(id);
@@ -26,6 +28,7 @@ function scrollToId(id: string, focusSelector?: string) {
 }
 
 const CONFIG: Record<ActionKind, { app: string; icon: LucideIcon; label: string }> = {
+  start: { app: "home", icon: Compass, label: "Get started" },
   task: { app: "tasks", icon: getApp("tasks").icon, label: "Do this next" },
   plan: { app: "tasks", icon: getApp("tasks").icon, label: "Plan your day" },
   track: { app: "tracker", icon: getApp("tracker").icon, label: "Log your time" },
@@ -41,10 +44,13 @@ export function HeroAction({ kind, topTask }: { kind: ActionKind; topTask: TaskR
   const router = useRouter();
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const { app, icon: Icon, label } = CONFIG[kind];
-  const sub = kind === "task" ? stripRefs(topTask?.title || "") || "Untitled task" : null;
+  const sub = kind === "task" ? stripRefs(topTask?.title || "") || "Untitled task" : kind === "start" ? "One thing to try in each app" : null;
 
   const handleClick = () => {
     switch (kind) {
+      case "start":
+        scrollToId(GET_STARTED_ID);
+        break;
       case "task":
         if (topTask) setOpenTaskId(topTask.id);
         else scrollToId("today-tasks");

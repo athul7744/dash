@@ -2,6 +2,7 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
+import { useFirstRunStage } from "@/hooks/use-first-run";
 import { useGreeting } from "@/hooks/use-greeting";
 import { useHeroAction } from "@/hooks/use-hero-action";
 import type { TodayHours } from "@/hooks/use-today-hours";
@@ -25,6 +26,9 @@ import { MoodPicker } from "./MoodPicker";
 export function DashboardHero({ today, onOpenSearch }: { today: TodayHours; onOpenSearch: () => void }) {
   const { greeting, subline, date } = useGreeting();
   const { kind, topTask, yesterdayKey, ready } = useHeroAction();
+  const [stage] = useFirstRunStage();
+  // Someone new has one thing to do first: see the list.
+  const nudge = stage === "starting" ? "start" : kind === "none" || kind === "mood" || kind === "moodYesterday" ? null : kind;
   const reduce = useReducedMotion();
   const fade = {
     initial: reduce ? (false as const) : { opacity: 0, y: 4 },
@@ -56,9 +60,9 @@ export function DashboardHero({ today, onOpenSearch }: { today: TodayHours; onOp
         ) : (
           <MoodBones key="bones" />
         )}
-        {ready && kind !== "none" && kind !== "mood" && kind !== "moodYesterday" ? (
-          <motion.div key={kind} {...fade}>
-            <HeroAction kind={kind} topTask={topTask} />
+        {ready && nudge ? (
+          <motion.div key={nudge} {...fade}>
+            <HeroAction kind={nudge} topTask={topTask} />
           </motion.div>
         ) : null}
         </AnimatePresence>

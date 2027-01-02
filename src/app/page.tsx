@@ -6,6 +6,7 @@ import { DashboardBookmarks } from "@/components/dashboard/DashboardBookmarks";
 import { DashboardHero } from "@/components/dashboard/DashboardHero";
 import { DashboardJournal } from "@/components/dashboard/DashboardJournal";
 import { DashboardQuote } from "@/components/dashboard/DashboardQuote";
+import { GetStarted } from "@/components/dashboard/GetStarted";
 import { DashFrame } from "@/components/dashboard/DashFrame";
 import { TodayTasks } from "@/components/dashboard/TodayTasks";
 import { TodayTracking } from "@/components/dashboard/TodayTracking";
@@ -29,6 +30,7 @@ function Dashboard() {
 
   return (
     <DashFrame hero={<DashboardHero today={today} onOpenSearch={openSearch} />}>
+      <GetStarted />
       <DashboardQuote />
       <DashboardBookmarks />
       <TodayTasks />

@@ -2,11 +2,11 @@ import { act, fireEvent, render, renderHook, screen, within } from "@testing-lib
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
-  used: undefined as number | undefined,
+  used: 0,
+  answer: undefined as object | undefined,
   tried: {} as Record<string, number>,
   loading: false,
   synced: true,
-  mode: "offline",
   addStarters: vi.fn(async () => ({ activities: 5, moods: 5 })),
   addExamples: vi.fn(async () => true),
   removeSet: vi.fn(async () => {}),
@@ -18,23 +18,20 @@ const h = vi.hoisted(() => ({
 vi.mock("@powersync/react", () => ({
   useStatus: () => ({ hasSynced: h.synced }),
   useQuery: (sql: string) => ({
-    data: h.loading ? [] : sql === "STARTER_SET" ? [{ examples: h.examples, removable: h.examples }] : sql.includes("AS task") ? [h.tried] : sql.includes("AS used") ? [{ used: sql.startsWith("SELECT 1") ? 1 : h.used }] : [],
+    data: h.loading ? [] : sql === "STARTER_SET" ? [{ examples: h.examples, removable: h.examples }] : sql.includes("AS task") ? [h.tried] : sql.includes("AS used") ? [sql.startsWith("SELECT 0") ? { asked: 0, used: 0 } : h.answer ?? { asked: 1, used: h.used }] : [],
     isLoading: h.loading,
   }),
 }));
 vi.mock("@/lib/powersync/db", () => ({ db: {} }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), prefetch: vi.fn(), back: vi.fn() }), usePathname: () => "/" }));
 vi.mock("next-themes", () => ({ useTheme: () => ({ theme: "system", setTheme: h.setTheme }) }));
-vi.mock("@/hooks/use-storage-mode", () => ({ useStorageMode: () => h.mode }));
 vi.mock("@/lib/tracker/starters", () => ({ addStarters: h.addStarters, missingStarters: () => ({ activities: [], moods: [] }) }));
 vi.mock("@/lib/shared/starter-set", () => ({ STARTER_SET_SQL: "STARTER_SET", addExamples: h.addExamples, removeStarterSet: h.removeSet }));
-vi.mock("@/components/settings/BackupDialogs", () => ({ RestoreDialog: () => null }));
-vi.mock("@/components/settings/BackupSection", () => ({ DailyDialog: ({ open }: { open: boolean }) => (open ? <p>daily dialog</p> : null) }));
-vi.mock("@/components/settings/CloudSwitchDialog", () => ({ CloudSwitchDialog: () => null }));
 vi.mock("@/components/capture/CaptureProvider", () => ({ useCapture: () => h.capture }));
 vi.mock("@/components/AppHeader", () => ({ AppHeader: () => null }));
 
 import GuidePage from "@/app/guide/page";
+import { GetStarted } from "@/components/dashboard/GetStarted";
 import { ToastProvider } from "@/components/toast/ToastProvider";
 import { Welcome } from "@/components/welcome/Welcome";
 import { clearRememberedQueries } from "@/hooks/use-cached-query";
@@ -50,7 +47,7 @@ beforeEach(() => {
   localStorage.clear();
   clearRememberedQueries();
   vi.clearAllMocks();
-  Object.assign(h, { used: 0, tried: {}, loading: false, synced: true, mode: "offline", examples: 0 });
+  Object.assign(h, { used: 0, answer: undefined, tried: {}, loading: false, synced: true, examples: 0 });
 });
 afterEach(() => vi.useRealTimers());
 
@@ -62,10 +59,11 @@ describe("what the home screen opens on", () => {
     expect(stage()).toBeNull();
   });
 
-  it("waits for the answer, then goes straight to the dashboard where Dash is in use", () => {
+  it("welcomes nobody where Dash is in use", () => {
     h.loading = true;
     const { result, rerender } = first();
-    expect(result.current).toBe("asking");
+    expect(result.current).toBe("dashboard");
+    expect(stage()).toBeNull();
     Object.assign(h, { loading: false, used: 1 });
     rerender();
     expect(result.current).toBe("dashboard");
@@ -73,10 +71,15 @@ describe("what the home screen opens on", () => {
   });
 
   it("does not take an account that hasn't synced yet for an empty one", () => {
-    Object.assign(h, { mode: "cloud", synced: false });
+    h.synced = false;
     const { result, rerender } = first();
     expect(result.current).toBe("dashboard");
-    h.synced = true;
+    // Just synced: the answer from before is still there for a moment.
+    Object.assign(h, { synced: true, answer: { asked: 0, used: 0 } });
+    rerender();
+    expect(result.current).toBe("dashboard");
+    expect(stage()).toBeNull();
+    h.answer = undefined;
     rerender();
     expect(result.current).toBe("welcome");
   });
@@ -126,12 +129,10 @@ describe("the welcome", () => {
     expect(stage()).toBe("starting");
   });
 
-  it("goes back a page on Back, and leaves the first one to Android", () => {
+  it("goes back a page on Escape", () => {
     const { container } = show();
     const page = container.querySelector<HTMLElement>("[data-app]")!;
-    expect(page.hasAttribute("data-closes-on-back")).toBe(false);
     press("Show me around");
-    expect(page.hasAttribute("data-closes-on-back")).toBe(true);
     fireEvent.keyDown(page, { key: "Escape" });
     expect(title()).toBe("Hi, welcome to Dash");
   });
@@ -153,11 +154,53 @@ describe("the welcome", () => {
   });
 });
 
+describe("the Get started list", () => {
+  it("shows only after the welcome", () => {
+    const { container } = render(<ToastProvider><GetStarted /></ToastProvider>);
+    expect(container.textContent).toBe("");
+  });
+
+  it("ticks what has been done, opens the rest where it is done, and hides for good", () => {
+    localStorage.setItem("first-run", "starting");
+    h.tried = { task: 1, hours: 0, mood: 1, note: 0, kept: 0, event: 0, tag: 0, link: 0 };
+    const { container } = render(<ToastProvider><GetStarted /></ToastProvider>);
+    expect(screen.getByText("2 of 8")).toBeTruthy();
+    expect(screen.getAllByRole("img", { name: "Done" })).toHaveLength(2);
+    expect(screen.getByRole("link", { name: /Write a note/ }).getAttribute("href")).toBe("/notes?new=1");
+    fireEvent.click(screen.getByRole("button", { name: /Keep a link/ }));
+    expect(h.capture).toHaveBeenCalledTimes(1);
+    press("Hide this list");
+    expect(container.textContent).toBe("");
+    expect(stage()).toBe("done");
+  });
+
+  it("offers to remove the examples only while there are some", async () => {
+    localStorage.setItem("first-run", "starting");
+    const { unmount } = render(<ToastProvider><GetStarted /></ToastProvider>);
+    expect(screen.queryByRole("button", { name: "Remove the examples" })).toBeNull();
+    unmount();
+    clearRememberedQueries();
+    h.examples = 9;
+    render(<ToastProvider><GetStarted /></ToastProvider>);
+    press("Remove the examples");
+    fireEvent.click(await screen.findByRole("button", { name: "Remove it all" }));
+    expect(await screen.findByText("Starter set removed.")).toBeTruthy();
+    expect(h.removeSet).toHaveBeenCalledTimes(1);
+  });
+
+  it("says when all is done", () => {
+    localStorage.setItem("first-run", "starting");
+    h.tried = { task: 1, hours: 1, mood: 1, note: 1, kept: 1, event: 1, tag: 1, link: 1 };
+    render(<ToastProvider><GetStarted /></ToastProvider>);
+    expect(screen.getByText("8 of 8")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "You know your way around" })).toBeTruthy();
+  });
+});
+
 describe("the guide", () => {
   it("has a part for every app, with one way in at least and nothing said twice", () => {
     for (const { id } of APPS) expect(GUIDE.find((part) => part.id === id)?.tips.length, id).toBeGreaterThan(0);
     for (const { id, tips } of GUIDE) expect(new Set(tips.map((tip) => tip.name)).size, id).toBe(tips.length);
-    expect(GUIDE.some(({ id }) => id === "phone")).toBe(false); // This build is the web's.
   });
 
   it("gives each part the id its links point at, and opens its app", () => {

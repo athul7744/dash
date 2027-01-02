@@ -74,6 +74,11 @@ export function NoteHead({
     [allTags, selectedTagIdsDraft],
   );
 
+  // The tag button sits by the tags, or under Add while there are none. While it is
+  // open it stays where it was pressed: moving it would close it on the first tag.
+  const [openedByTags, setOpenedByTags] = useState<boolean | null>(null);
+  const isByTags = openedByTags ?? visibleTags.length > 0;
+
   const iconPicker = (trigger: ReactNode, className: string, label: string) => (
     <Picker open={isEmojiPickerOpen} onOpenChange={onEmojiPickerOpenChange}>
       <PickerTrigger aria-label={label} title={label} disabled={isReadOnly} className={className}>
@@ -92,12 +97,13 @@ export function NoteHead({
   const hasSummary = summaryDraft.trim() !== "";
   const needsSummary = !hasSummary && !isEditingSummary;
   const isInFolder = path.length > 0;
-  const canAdd = !isReadOnly && (visibleTags.length === 0 || !isInFolder || !emoji || !hasBanner || needsSummary);
+  const canAdd = !isReadOnly && (!isByTags || !isInFolder || !emoji || !hasBanner || needsSummary);
 
   const tagPicker = (
     <TagSelector
       selectedTagIds={selectedTagIdsDraft}
       onSelectedTagIdsChange={onSelectedTagIdsChange}
+      onOpenChange={(open) => setOpenedByTags(open ? isByTags : null)}
       showSelectedTags={false}
       maxSelected={MAX_PAGE_TAGS}
       popoverWidthClassName="w-[260px]"
@@ -205,7 +211,7 @@ export function NoteHead({
           {visibleTags.map((tag) => (
             <TagPill key={tag.id} tag={tag} linked size="md" />
           ))}
-          {visibleTags.length > 0 && !isReadOnly ? tagPicker : null}
+          {isByTags && !isReadOnly ? tagPicker : null}
           {canAdd ? (
             <button type="button" aria-expanded={isAdding} aria-controls={addId} onClick={() => setIsAdding(!isAdding)} className={HEAD_CHIP}>
               <Plus className={cn("size-4 transition-transform motion-reduce:transition-none", isAdding && "rotate-45")} aria-hidden />
@@ -216,7 +222,7 @@ export function NoteHead({
       ) : null}
       {canAdd && isAdding ? (
         <div id={addId} role="group" aria-label="Add to this note" className="-ml-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 animate-in duration-150 fade-in-0 slide-in-from-top-1 motion-reduce:animate-none">
-          {visibleTags.length === 0 ? tagPicker : null}
+          {isByTags ? null : tagPicker}
           {isInFolder ? null : folderPicker("Folder")}
           {!emoji
             ? iconPicker(

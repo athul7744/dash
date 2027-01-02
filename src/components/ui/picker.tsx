@@ -17,6 +17,8 @@ function Picker(props: {
   open?: boolean
   defaultOpen?: boolean
   onOpenChange?: (open: boolean) => void
+  /** Once it has slid in or away. */
+  onOpenChangeComplete?: (open: boolean) => void
   children: React.ReactNode
 }) {
   return useIsPhone() ? <Dialog {...props} /> : <Popover {...props} />

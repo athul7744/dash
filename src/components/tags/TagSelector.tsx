@@ -54,6 +54,8 @@ type TagSelectorProps = {
   allowCreate?: boolean;
   /** The phone sheet's title. */
   title?: string;
+  /** Told when it opens, and when it has gone again. */
+  onOpenChange?: (open: boolean) => void;
 };
 
 /**
@@ -78,6 +80,7 @@ export function TagSelector({
   align = "start",
   allowCreate = true,
   title = "Tags",
+  onOpenChange,
 }: TagSelectorProps) {
   const [isOpen, setIsOpen] = useState(false);
   const { tags: allTags } = useAllTags();
@@ -116,7 +119,16 @@ export function TagSelector({
 
   return (
     <>
-      <Picker open={isOpen} onOpenChange={setIsOpen}>
+      <Picker
+        open={isOpen}
+        onOpenChange={(open) => {
+          setIsOpen(open);
+          if (open) onOpenChange?.(true);
+        }}
+        onOpenChangeComplete={(open) => {
+          if (!open) onOpenChange?.(false);
+        }}
+      >
         <PickerTrigger {...triggerProps} className={triggerClass}>
           {triggerBody}
         </PickerTrigger>

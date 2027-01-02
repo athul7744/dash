@@ -8,7 +8,7 @@ import { IconPicker } from "@/components/notes/IconPicker";
 import { SpriteIcon } from "@/components/notes/SpriteIcon";
 import { TagPill } from "@/components/tags/TagPill";
 import { TagSelector } from "@/components/tags/TagSelector";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Picker, PickerContent, PickerTrigger } from "@/components/ui/picker";
 import { useFolders } from "@/hooks/use-folders";
 import { useAllTags } from "@/hooks/use-tags";
 import { folderPath } from "@/lib/notes/folder-tree";
@@ -75,18 +75,18 @@ export function NoteHead({
   );
 
   const iconPicker = (trigger: ReactNode, className: string, label: string) => (
-    <Popover open={isEmojiPickerOpen} onOpenChange={onEmojiPickerOpenChange}>
-      <PopoverTrigger aria-label={label} title={label} disabled={isReadOnly} className={className}>
+    <Picker open={isEmojiPickerOpen} onOpenChange={onEmojiPickerOpenChange}>
+      <PickerTrigger aria-label={label} title={label} disabled={isReadOnly} className={className}>
         {trigger}
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-auto p-2">
+      </PickerTrigger>
+      <PickerContent title="Icon" className="w-auto p-2">
         <IconPicker
           value={emoji}
           onSelect={(icon) => onSelectEmoji(icon)}
           onClear={() => onSelectEmoji(null)}
         />
-      </PopoverContent>
-    </Popover>
+      </PickerContent>
+    </Picker>
   );
 
   const hasSummary = summaryDraft.trim() !== "";

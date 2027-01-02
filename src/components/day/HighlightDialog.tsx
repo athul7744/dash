@@ -7,7 +7,7 @@ import { AlignLeft, CalendarDays, ChevronDown, Flag, Smile } from "lucide-react"
 import { Calendar } from "@/components/ui/calendar";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Picker, PickerContent, PickerTrigger } from "@/components/ui/picker";
 import { FormHead } from "@/components/shell/FormHead";
 import { FormTagsRow } from "@/components/tags/FormTagsRow";
 import { FORM_HEADLINE, FORM_ICON, FORM_ROW, FORM_SUBMIT, FORM_TITLE } from "@/components/ui/form-rows";
@@ -109,12 +109,12 @@ export function HighlightDialog({ open, onOpenChange, date, event = null }: High
           <div className={FORM_ROW}>
             <CalendarDays className={FORM_ICON} />
             <span className="shrink-0">Day</span>
-            <Popover>
-              <PopoverTrigger className={cn(TRIGGER, "ml-auto")} aria-label={`Day: ${format(day, "PPP")}`}>
+            <Picker>
+              <PickerTrigger className={cn(TRIGGER, "ml-auto")} aria-label={`Day: ${format(day, "PPP")}`}>
                 {format(day, "d MMM yyyy")}
                 <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
-              </PopoverTrigger>
-              <PopoverContent data-app="year" className="w-auto p-0" align="end">
+              </PickerTrigger>
+              <PickerContent title="Day" data-app="year" className="w-auto p-0" align="end">
                 <Calendar
                   mode="single"
                   selected={day}
@@ -123,8 +123,8 @@ export function HighlightDialog({ open, onOpenChange, date, event = null }: High
                     if (picked) setDraft((d) => ({ ...d, day: picked }));
                   }}
                 />
-              </PopoverContent>
-            </Popover>
+              </PickerContent>
+            </Picker>
           </div>
 
           {/* Icon */}
@@ -132,19 +132,19 @@ export function HighlightDialog({ open, onOpenChange, date, event = null }: High
             <Smile className={FORM_ICON} />
             <span className="shrink-0">Icon</span>
             <div className="ml-auto flex items-center gap-1">
-              <Popover>
-                <PopoverTrigger className={TRIGGER} aria-label={emoji ? "Change icon" : "Add an icon"}>
+              <Picker>
+                <PickerTrigger className={TRIGGER} aria-label={emoji ? "Change icon" : "Add an icon"}>
                   {emoji ? <SpriteIcon name={emoji} size={16} /> : <span className="text-muted-foreground">None</span>}
                   <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
-                </PopoverTrigger>
-                <PopoverContent data-app="year" className="w-auto p-2" align="end">
+                </PickerTrigger>
+                <PickerContent title="Icon" data-app="year" className="w-auto p-2" align="end">
                   <IconPicker
                     value={emoji}
                     onSelect={(icon) => setDraft((d) => ({ ...d, emoji: icon }))}
                     onClear={() => setDraft((d) => ({ ...d, emoji: null }))}
                   />
-                </PopoverContent>
-              </Popover>
+                </PickerContent>
+              </Picker>
               {emoji ? (
                 <button
                   type="button"

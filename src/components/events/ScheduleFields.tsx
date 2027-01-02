@@ -6,7 +6,7 @@ import { CalendarClock, Calendar as CalendarIcon, ChevronDown } from "lucide-rea
 
 import { Calendar } from "@/components/ui/calendar";
 import { FORM_ICON, FORM_NUMBER, FORM_ROW, PILL, PILL_OFF, PILL_ON } from "@/components/ui/form-rows";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Picker, PickerContent, PickerTrigger } from "@/components/ui/picker";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { EventSchedule } from "@/lib/events/schedule";
 import { cn } from "@/lib/shared/utils";
@@ -209,12 +209,12 @@ function OnceDate({ date, onPick }: { date: string; onPick: (date: string) => vo
   return (
     <div className={PARAM}>
       on
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger className="inline-flex h-11 items-center gap-2 rounded-full border border-input bg-field px-4 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:px-3">
+      <Picker open={open} onOpenChange={setOpen}>
+        <PickerTrigger className="inline-flex h-11 items-center gap-2 rounded-full border border-input bg-field px-4 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:px-3">
           <CalendarIcon className="size-4 text-muted-foreground" />
           {format(new Date(`${date}T00:00:00`), "PP")}
-        </PopoverTrigger>
-        <PopoverContent className="w-auto p-0" align="start">
+        </PickerTrigger>
+        <PickerContent title="Date" className="w-auto p-0">
           <Calendar
             mode="single"
             selected={new Date(`${date}T00:00:00`)}
@@ -223,8 +223,8 @@ function OnceDate({ date, onPick }: { date: string; onPick: (date: string) => vo
               setOpen(false);
             }}
           />
-        </PopoverContent>
-      </Popover>
+        </PickerContent>
+      </Picker>
     </div>
   );
 }

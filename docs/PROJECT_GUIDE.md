@@ -178,7 +178,7 @@ The header never waits for data. Draw loading states below the real one.
 - `src/components/CollectionHeading.tsx`, `LogViewerDialog.tsx`, `ManageNamedColorItemsDialog.tsx`
 - `src/components/tags/*`: the tag pages (see [Tags](#tags)) and the shared tag controls
   - `TagPill` is a tag's one look, and a link to its page with `linked`. `SelectedTagPills` and `TagPillStrip` lay several out. A pill inside another button stays plain.
-  - `TagSelector` finds a tag and switches it on or off, with how many things each is on: a popover on a desktop, a sheet on a phone. Pass `allowCreate={false}` where it filters a list, and `triggerContent`/`triggerProps` when the trigger is an icon button.
+  - `TagSelector` finds a tag and switches it on or off, with how many things each is on: in a `ui/picker`. Pass `allowCreate={false}` where it filters a list, and `triggerContent`/`triggerProps` when the trigger is an icon button.
   - `TagFilterButton` is its filter form, three tags at most. `summary="count"` shows a number (tasks); `"tag"` names the first tag and `+N` for the rest (bookmarks, events). `tagColor` paints it in the tag's color.
   - `src/components/ui/tool-button.ts` holds the button shell it shares with the sort menu.
 - `src/components/ui/color-swatches.tsx`: the strip of color dots in `ManageNamedColorItemsDialog`, `TagEditor` and `FolderEditor`

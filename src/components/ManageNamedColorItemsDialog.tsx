@@ -21,7 +21,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Picker, PickerContent, PickerTrigger } from "@/components/ui/picker";
 import {
   Select,
   SelectContent,
@@ -141,15 +141,15 @@ function ItemRow<TItem extends ManagedColorItem>({
   return (
     <div className="flex min-h-13 items-center gap-1 border-t border-border first:border-t-0">
       <div className="flex min-w-0 flex-1 items-center gap-1">
-        <Popover open={isColorPickerOpen} onOpenChange={setIsColorPickerOpen}>
-          <PopoverTrigger
+        <Picker open={isColorPickerOpen} onOpenChange={setIsColorPickerOpen}>
+          <PickerTrigger
             className="group -ml-2.5 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
             title={`Change color (${resolvedColor || fallbackColor})`}
             aria-label={`Change ${item.name ?? "item"} color (${resolvedColor || fallbackColor})`}
           >
             <span className={cn("size-[22px] rounded-full transition-transform group-hover:scale-110", getDotClass(resolvedColor || fallbackColor))} />
-          </PopoverTrigger>
-          <PopoverContent className="w-60 p-3" align="start">
+          </PickerTrigger>
+          <PickerContent title={`Color of ${item.name ?? itemTypeLabel}`} className="w-60 p-3">
             <ColorSwatches
               size="sm"
               colors={colors}
@@ -162,8 +162,8 @@ function ItemRow<TItem extends ManagedColorItem>({
               itemTypeLabel={itemTypeLabel}
               getAriaLabel={(color) => `Set ${item.name ?? "item"} color to ${color}`}
             />
-          </PopoverContent>
-        </Popover>
+          </PickerContent>
+        </Picker>
         {onRename ? (
           <input
             value={nameDraft}

@@ -17,7 +17,7 @@ import { Check, ImagePlus, Loader2, Move, Trash2, Upload, X } from "lucide-react
 import { useToast } from "@/components/toast/ToastProvider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Picker, PickerContent, PickerTrigger } from "@/components/ui/picker";
 import { useAttachmentUrl } from "@/hooks/use-attachment-url";
 import { useImageSource } from "@/hooks/use-image-source";
 import type { NoteAttachmentRow } from "@/hooks/use-notes";
@@ -168,7 +168,7 @@ export function NotePageBanner({ pageId, pageProperties, attachments, isReadOnly
             >
               <Move className="h-3.5 w-3.5" aria-hidden />
             </button>
-            <BannerSourcePopover
+            <BannerSourcePicker
               pageId={pageId}
               pageProperties={pageProperties}
               attachments={attachments}
@@ -199,7 +199,7 @@ export function AddBannerChip({ pageId, pageProperties, attachments }: BannerPro
   if (readPageBanner(pageProperties)) return null;
 
   return (
-    <BannerSourcePopover
+    <BannerSourcePicker
       pageId={pageId}
       pageProperties={pageProperties}
       attachments={attachments}
@@ -215,7 +215,7 @@ export function AddBannerChip({ pageId, pageProperties, attachments }: BannerPro
   );
 }
 
-function BannerSourcePopover({
+function BannerSourcePicker({
   pageId,
   pageProperties,
   attachments,
@@ -255,11 +255,11 @@ function BannerSourcePopover({
   };
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger disabled={busy} className={triggerClassName} title={triggerTitle} aria-label={triggerTitle}>
+    <Picker open={open} onOpenChange={setOpen}>
+      <PickerTrigger disabled={busy} className={triggerClassName} title={triggerTitle} aria-label={triggerTitle}>
         {triggerContent}
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-72 gap-3">
+      </PickerTrigger>
+      <PickerContent title="Banner" align="end" className="w-72 gap-3">
         <button
           type="button"
           disabled={busy}
@@ -310,8 +310,8 @@ function BannerSourcePopover({
             </div>
           </div>
         ) : null}
-      </PopoverContent>
-    </Popover>
+      </PickerContent>
+    </Picker>
   );
 }
 

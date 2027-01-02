@@ -13,7 +13,7 @@ import { SpriteIcon } from "@/components/notes/SpriteIcon";
 import { useToast } from "@/components/toast/ToastProvider";
 import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Picker, PickerContent, PickerTrigger } from "@/components/ui/picker";
 import { useOptimisticValue } from "@/hooks/use-optimistic-value";
 import { usePropertyDefinitions, type PropertyDefinitionRow } from "@/hooks/use-property-definitions";
 import { useNoteStore } from "@/components/notes/locked/note-store-context";
@@ -68,11 +68,11 @@ function OptionValue({ property, value, onChange }: { property: ResolvedPageProp
   };
 
   return (
-    <Popover open={open} onOpenChange={setShown}>
-      <PopoverTrigger aria-label={`${property.name}: ${value ?? "empty"}`} className={cn(VALUE, "flex h-12 items-center text-[15px] sm:h-10 sm:text-sm", !value && "text-muted-foreground")}>
+    <Picker open={open} onOpenChange={setShown}>
+      <PickerTrigger aria-label={`${property.name}: ${value ?? "empty"}`} className={cn(VALUE, "flex h-12 items-center text-[15px] sm:h-10 sm:text-sm", !value && "text-muted-foreground")}>
         {value ? <span className={cn(OPTION, getOptionBadgeStyle(value))}>{value}</span> : "Empty"}
-      </PopoverTrigger>
-      <PopoverContent className="w-64 gap-1.5 p-2" align="start">
+      </PickerTrigger>
+      <PickerContent title={property.name} className="w-64 gap-1.5 p-2">
         <Input
           value={search}
           onChange={(event) => setSearch(event.target.value)}
@@ -106,8 +106,8 @@ function OptionValue({ property, value, onChange }: { property: ResolvedPageProp
             </button>
           ) : null}
         </div>
-      </PopoverContent>
-    </Popover>
+      </PickerContent>
+    </Picker>
   );
 }
 
@@ -117,9 +117,9 @@ function DateValue({ property, value, onChange }: { property: ResolvedPageProper
   // Text that is no date (an import can leave some) is shown as it is: `format` throws on it.
   const selected = parsed && isValid(parsed) ? parsed : undefined;
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger className={cn(VALUE, LINE, !value && "text-muted-foreground")}>{selected ? format(selected, "d MMM yyyy") : (value ?? "Empty")}</PopoverTrigger>
-      <PopoverContent className="w-auto p-0" align="start" aria-label={property.name}>
+    <Picker open={open} onOpenChange={setOpen}>
+      <PickerTrigger className={cn(VALUE, LINE, !value && "text-muted-foreground")}>{selected ? format(selected, "d MMM yyyy") : (value ?? "Empty")}</PickerTrigger>
+      <PickerContent title={property.name} className="w-auto p-0">
         <Calendar
           mode="single"
           selected={selected}
@@ -131,8 +131,8 @@ function DateValue({ property, value, onChange }: { property: ResolvedPageProper
           }}
           initialFocus
         />
-      </PopoverContent>
-    </Popover>
+      </PickerContent>
+    </Picker>
   );
 }
 
@@ -266,14 +266,14 @@ function PropertyRow({
 
   return (
     <div className="flex items-start pl-1 pr-1">
-      <Popover>
-        <PopoverTrigger aria-label={`Change the icon of ${property.name}`} className={CONTROL}>
+      <Picker>
+        <PickerTrigger aria-label={`Change the icon of ${property.name}`} className={CONTROL}>
           <PropertyIcon type={property.type} icon={property.config.icon} />
-        </PopoverTrigger>
-        <PopoverContent className="w-auto p-2" align="start">
+        </PickerTrigger>
+        <PickerContent title={`Icon of ${property.name}`} className="w-auto p-2">
           <IconPicker value={property.config.icon} onSelect={setIcon} onClear={() => setIcon(null)} />
-        </PopoverContent>
-      </Popover>
+        </PickerContent>
+      </Picker>
       <span className={cn(LINE, "w-[34%] max-w-44 shrink-0 pr-3 text-muted-foreground select-none [overflow-wrap:anywhere]")}>{property.name}</span>
       <div className={cn("flex min-w-0 flex-1 items-start", isReadOnly && "pr-3")}>
         <PropertyValue property={property} onChange={(value) => onValueChange(property.definitionId, value)} />

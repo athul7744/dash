@@ -28,7 +28,7 @@ import { itemColor } from "@/lib/shared/item-colors";
 import { tagColors } from "@/lib/tasks/colors";
 import { EntityList, EntityRow } from "@/components/links/EntityRow";
 import { Calendar } from "@/components/ui/calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Picker, PickerContent, PickerTrigger } from "@/components/ui/picker";
 import { ActivityToolbar } from "@/components/tracker/ActivityToolbar";
 import { UndoButton } from "@/components/tracker/UndoButton";
 import { DailyJournalEntry } from "@/components/journal/DailyJournalEntry";
@@ -220,15 +220,15 @@ export function DaySurface() {
         <header className="flex items-center gap-1">
           {/* The date itself is the picker: two arrows alone make last month a
               dozen clicks. */}
-          <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
-            <PopoverTrigger className="group mr-auto -ml-2 min-w-0 rounded-xl px-2 py-1 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+          <Picker open={pickerOpen} onOpenChange={setPickerOpen}>
+            <PickerTrigger className="group mr-auto -ml-2 min-w-0 rounded-xl px-2 py-1 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
               <h2 className="font-heading text-[34px] leading-[1.05] font-bold tracking-tight sm:text-[40px]">{format(date, "EEEE")}</h2>
               <p className="flex items-center gap-1.5 font-serif text-base leading-normal text-muted-foreground">
                 {format(date, "d MMMM yyyy")}
                 <ChevronDown className="size-4" aria-hidden />
               </p>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="start">
+            </PickerTrigger>
+            <PickerContent title="Go to a day" className="w-auto p-0">
               <Calendar
                 mode="single"
                 selected={date}
@@ -238,8 +238,8 @@ export function DaySurface() {
                   if (picked) router.push(`/day/${localDateKey(picked)}`);
                 }}
               />
-            </PopoverContent>
-          </Popover>
+            </PickerContent>
+          </Picker>
 
           {/* Day navigation, with the highlight flag at its head: marking a day
               belongs with moving between them. */}

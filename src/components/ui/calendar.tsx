@@ -85,7 +85,7 @@ function Calendar({
             aria-pressed={isActive}
             onClick={() => onSelect(value)}
             className={cn(
-              "whitespace-nowrap rounded-full px-2 py-1 text-xs leading-4 font-medium text-muted-foreground transition-colors max-sm:h-11 max-sm:px-3 max-sm:text-sm hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+              "whitespace-nowrap rounded-full px-2 py-1 text-xs leading-4 font-medium text-muted-foreground transition-colors max-sm:h-11 max-sm:px-3 max-sm:text-sm max-[22.4rem]:px-1 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
               isActive && "bg-app-tint text-app hover:bg-app-tint hover:text-app"
             )}
           >
@@ -111,7 +111,7 @@ function Calendar({
     <DayPicker
       showOutsideDays={showOutsideDays}
       className={cn(
-        "group/calendar bg-background p-2 [--cell-radius:12px] [--cell-size:--spacing(8)] max-sm:[--cell-size:--spacing(11)] in-data-[slot=card-content]:bg-transparent in-data-[slot=popover-content]:bg-transparent",
+        "group/calendar bg-background p-2 [--cell-radius:12px] [--cell-size:--spacing(8)] max-sm:[--cell-size:min(--spacing(11),calc((100vw_-_3.5rem)_/_7))] in-data-[slot=card-content]:bg-transparent in-data-[slot=popover-content]:bg-transparent in-data-[slot=dialog-content]:mx-auto in-data-[slot=dialog-content]:bg-transparent",
         String.raw`rtl:**:[.rdp-button\_next>svg]:rotate-180`,
         String.raw`rtl:**:[.rdp-button\_previous>svg]:rotate-180`,
         className
@@ -293,7 +293,7 @@ function CalendarDayButton({
       data-range-middle={modifiers.range_middle}
       data-today={modifiers.today}
       className={cn(
-        "data-[today=true]:font-semibold relative isolate z-10 flex aspect-square size-auto w-full min-w-(--cell-size) flex-col gap-1 border-0 leading-none font-normal group-data-[focused=true]/day:relative group-data-[focused=true]/day:z-10 group-data-[focused=true]/day:border-ring group-data-[focused=true]/day:ring-[3px] group-data-[focused=true]/day:ring-ring/50 data-[range-end=true]:rounded-(--cell-radius) data-[range-end=true]:rounded-r-(--cell-radius) data-[range-end=true]:bg-app data-[range-end=true]:text-on-app data-[range-middle=true]:rounded-none data-[range-middle=true]:bg-muted data-[range-middle=true]:text-foreground data-[range-start=true]:rounded-(--cell-radius) data-[range-start=true]:rounded-l-(--cell-radius) data-[range-start=true]:bg-app data-[range-start=true]:text-on-app rounded-(--cell-radius) data-[selected-single=true]:bg-app data-[selected-single=true]:text-on-app dark:hover:text-foreground [&>span]:text-xs [&>span]:opacity-70",
+        "data-[today=true]:font-semibold relative isolate z-10 flex aspect-square size-auto w-full min-w-(--cell-size) max-sm:size-auto max-sm:w-full flex-col gap-1 border-0 leading-none font-normal group-data-[focused=true]/day:relative group-data-[focused=true]/day:z-10 group-data-[focused=true]/day:border-ring group-data-[focused=true]/day:ring-[3px] group-data-[focused=true]/day:ring-ring/50 data-[range-end=true]:rounded-(--cell-radius) data-[range-end=true]:rounded-r-(--cell-radius) data-[range-end=true]:bg-app data-[range-end=true]:text-on-app data-[range-middle=true]:rounded-none data-[range-middle=true]:bg-muted data-[range-middle=true]:text-foreground data-[range-start=true]:rounded-(--cell-radius) data-[range-start=true]:rounded-l-(--cell-radius) data-[range-start=true]:bg-app data-[range-start=true]:text-on-app rounded-(--cell-radius) data-[selected-single=true]:bg-app data-[selected-single=true]:text-on-app dark:hover:text-foreground [&>span]:text-xs [&>span]:opacity-70",
         defaultClassNames.day,
         className
       )}

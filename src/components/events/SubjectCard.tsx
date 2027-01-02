@@ -57,7 +57,7 @@ export function SubjectCard({
             </p>
           </div>
           <span className="pointer-events-auto">
-            <EventLogNow variant="tint" label={`Log ${name}`} subjectId={subjectId} subjectKind={subjectKind} placeSuggestions={placeSuggestions} inCard />
+            <EventLogNow variant="tint" label={`Log ${name}`} subjectId={subjectId} subjectKind={subjectKind} placeSuggestions={placeSuggestions} />
           </span>
         </div>
 

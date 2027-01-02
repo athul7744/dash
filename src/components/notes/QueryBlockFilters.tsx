@@ -6,7 +6,7 @@ import { format, isValid, parseISO } from "date-fns";
 
 import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Picker, PickerContent, PickerTrigger } from "@/components/ui/picker";
 import { cn } from "@/lib/shared/utils";
 import { getTagDotClass } from "@/lib/tasks/colors";
 import { PropertyIcon } from "@/components/notes/PropertyIcon";
@@ -49,12 +49,12 @@ function DateValue({ value, onChange }: { value: string; onChange: (value: unkno
   const parsed = value ? parseISO(value) : undefined;
   const date = parsed && isValid(parsed) ? parsed : undefined;
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger className={QUERY_PILL}>
+    <Picker open={open} onOpenChange={setOpen}>
+      <PickerTrigger className={QUERY_PILL}>
         <CalendarIcon className="text-muted-foreground" aria-hidden />
         {date ? format(date, "MMM d, yyyy") : <span className="text-muted-foreground">Pick a date</span>}
-      </PopoverTrigger>
-      <PopoverContent className="w-auto p-0" align="start">
+      </PickerTrigger>
+      <PickerContent title="Date" className="w-auto p-0">
         <Calendar
           mode="single"
           selected={date}
@@ -64,8 +64,8 @@ function DateValue({ value, onChange }: { value: string; onChange: (value: unkno
             setOpen(false);
           }}
         />
-      </PopoverContent>
-    </Popover>
+      </PickerContent>
+    </Picker>
   );
 }
 
@@ -212,16 +212,16 @@ export function FilterChip({
 
   return (
     <div className={cn("inline-flex h-8 max-w-full min-w-0 items-center rounded-full text-[13px]", isReady ? "bg-muted" : "border border-dashed border-input")}>
-      <Popover defaultOpen={defaultOpen}>
-        <PopoverTrigger
+      <Picker defaultOpen={defaultOpen}>
+        <PickerTrigger
           aria-label={`Filter: ${name} ${operator} ${value || (isReady ? "" : "nothing yet")}`.trim()}
           className="relative flex h-full min-w-0 items-center gap-1 rounded-l-full pl-3 outline-none after:absolute after:-inset-y-1.5 after:inset-x-0 focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span className="max-w-28 shrink-0 truncate font-medium">{name}</span>
           <span className="shrink-0 text-muted-foreground">{operator}{isReady ? "" : "…"}</span>
           {value ? <span className="min-w-0 truncate font-medium">{value}</span> : null}
-        </PopoverTrigger>
-        <PopoverContent align="start" className="w-80 max-w-[calc(100vw-1.5rem)] gap-2 p-3">
+        </PickerTrigger>
+        <PickerContent title="Filter" className="w-80 max-w-[calc(100vw-1.5rem)] gap-2 p-3">
           <Field label="Property">
             <QueryMenu
               label="Property to filter by"
@@ -251,8 +251,8 @@ export function FilterChip({
               <FilterValue filter={filter} definitions={definitions} allTags={allTags} onChange={(next) => onChange({ ...filter, value: next })} />
             </Field>
           ) : null}
-        </PopoverContent>
-      </Popover>
+        </PickerContent>
+      </Picker>
       <button
         type="button"
         aria-label={`Remove the filter on ${name}`}

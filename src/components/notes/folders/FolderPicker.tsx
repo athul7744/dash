@@ -7,10 +7,9 @@ import { Folder, FolderPlus, FolderX } from "lucide-react";
 import { DrawnCheck } from "@/components/motion/DrawnCheck";
 import { useToast } from "@/components/toast/ToastProvider";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Picker, PickerContent, PickerTrigger } from "@/components/ui/picker";
 import { useFolders } from "@/hooks/use-folders";
-import { useMediaQuery } from "@/hooks/use-media-query";
 import { fitsInside, flattenFolders, folderPath, isInside, MAX_FOLDER_LEVELS } from "@/lib/notes/folder-tree";
 import { createFolder, FOLDER_NAME_MAX, folderProblem } from "@/lib/notes/folders";
 import { itemColor } from "@/lib/shared/item-colors";
@@ -145,33 +144,18 @@ export function FolderSelector({
   ...picker
 }: FolderPickerProps & { title: string; triggerProps: ComponentProps<"button">; align?: "start" | "end"; children: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const isPhone = useMediaQuery("(max-width: 639px)");
-  const body = (
-    <FolderPicker
-      {...picker}
-      onPick={(folderId) => {
-        onPick(folderId);
-        setOpen(false);
-      }}
-    />
-  );
-  if (isPhone) {
-    return (
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogTrigger {...triggerProps}>{children}</DialogTrigger>
-        <DialogContent className="gap-3 max-sm:overflow-hidden">
-          <DialogHeader>
-            <DialogTitle>{title}</DialogTitle>
-          </DialogHeader>
-          {body}
-        </DialogContent>
-      </Dialog>
-    );
-  }
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger {...triggerProps}>{children}</PopoverTrigger>
-      <PopoverContent aria-label={title} align={align} className="w-[300px] p-2">{body}</PopoverContent>
-    </Popover>
+    <Picker open={open} onOpenChange={setOpen}>
+      <PickerTrigger {...triggerProps}>{children}</PickerTrigger>
+      <PickerContent title={title} align={align} className="w-[300px] p-2" sheetClassName="gap-3 max-sm:overflow-hidden">
+        <FolderPicker
+          {...picker}
+          onPick={(folderId) => {
+            onPick(folderId);
+            setOpen(false);
+          }}
+        />
+      </PickerContent>
+    </Picker>
   );
 }

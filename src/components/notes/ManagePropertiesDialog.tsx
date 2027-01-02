@@ -18,7 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { FORM_HEADLINE, FORM_TITLE, PILL, PILL_OFF, PILL_ON } from "@/components/ui/form-rows";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Picker, PickerContent, PickerTrigger } from "@/components/ui/picker";
 import { FormHead } from "@/components/shell/FormHead";
 import { SectionLabel } from "@/components/shell/SectionLabel";
 import { usePropertyDefinitions, type PropertyDefinitionRow } from "@/hooks/use-property-definitions";
@@ -203,18 +203,18 @@ function PropertyRow({
           >
             <div className="space-y-3 px-0.5 pt-1 pb-4">
               <div className="flex items-center gap-2">
-                <Popover open={isIconOpen} onOpenChange={setIsIconOpen}>
-                  <PopoverTrigger
+                <Picker open={isIconOpen} onOpenChange={setIsIconOpen}>
+                  <PickerTrigger
                     aria-label={`Change the icon of ${saved}`}
                     title="Change icon"
                     className="grid size-11 shrink-0 place-items-center rounded-[12px] border border-input bg-field outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring sm:size-9"
                   >
                     {icon}
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-2" side="bottom" align="start">
+                  </PickerTrigger>
+                  <PickerContent title={`Icon of ${saved}`} className="w-auto p-2">
                     <IconPicker value={config.icon} onSelect={setIcon} onClear={() => setIcon(undefined)} />
-                  </PopoverContent>
-                </Popover>
+                  </PickerContent>
+                </Picker>
                 <input
                   value={draft ?? saved}
                   aria-label={`Rename ${saved}`}

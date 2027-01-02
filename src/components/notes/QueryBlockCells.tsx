@@ -6,11 +6,7 @@ import { format, isValid, parseISO } from "date-fns";
 
 import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { Picker, PickerContent, PickerTrigger } from "@/components/ui/picker";
 import { DrawnCheck } from "@/components/motion/DrawnCheck";
 import { ticked } from "@/lib/shared/flourish";
 import { cn } from "@/lib/shared/utils";
@@ -160,11 +156,11 @@ function InlineDate({ value, onChange }: { value: string; onChange: (v: unknown)
   const date = parsed && isValid(parsed) ? parsed : undefined;
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger className={CELL}>
+    <Picker open={open} onOpenChange={setOpen}>
+      <PickerTrigger className={CELL}>
         {value ? <span className="truncate">{date ? format(date, "MMM d, yyyy") : value}</span> : <span className="text-muted-foreground">—</span>}
-      </PopoverTrigger>
-      <PopoverContent className="w-auto p-0" align="start">
+      </PickerTrigger>
+      <PickerContent title="Date" className="w-auto p-0">
         <Calendar
           mode="single"
           selected={date}
@@ -174,8 +170,8 @@ function InlineDate({ value, onChange }: { value: string; onChange: (v: unknown)
             setOpen(false);
           }}
         />
-      </PopoverContent>
-    </Popover>
+      </PickerContent>
+    </Picker>
   );
 }
 

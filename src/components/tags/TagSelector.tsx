@@ -8,9 +8,7 @@ import { Plus } from "lucide-react";
 import { PlainTagPills, TagPill } from "@/components/tags/TagPill";
 import { useToast } from "@/components/toast/ToastProvider";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useMediaQuery } from "@/hooks/use-media-query";
+import { Picker, PickerContent, PickerTrigger } from "@/components/ui/picker";
 import { useTagUsage } from "@/hooks/use-tagged-items";
 import { useAllTags, type TagRow } from "@/hooks/use-tags";
 import { DrawnCheck } from "@/components/motion/DrawnCheck";
@@ -39,7 +37,7 @@ type TagSelectorProps = {
   triggerLabel?: string;
   triggerClassName?: string;
   /** Extra props for the trigger itself (aria-label, title, …). */
-  triggerProps?: Omit<React.ComponentProps<typeof PopoverTrigger>, "className" | "children">;
+  triggerProps?: Omit<React.ComponentProps<"button">, "className" | "children">;
   /** Width of the desktop popover. */
   popoverWidthClassName?: string;
   selectedTagsClassName?: string;
@@ -82,7 +80,6 @@ export function TagSelector({
   title = "Tags",
 }: TagSelectorProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const isPhone = useMediaQuery("(max-width: 639px)");
   const { tags: allTags } = useAllTags();
 
   const variant = VARIANTS[density];
@@ -119,28 +116,15 @@ export function TagSelector({
 
   return (
     <>
-      {isPhone ? (
-        <Dialog open={isOpen} onOpenChange={setIsOpen}>
-          <DialogTrigger {...(triggerProps as React.ComponentProps<typeof DialogTrigger>)} className={triggerClass}>
-            {triggerBody}
-          </DialogTrigger>
-          <DialogContent className="gap-3 max-sm:overflow-hidden">
-            <DialogHeader>
-              <DialogTitle>{title}</DialogTitle>
-            </DialogHeader>
-            {picker}
-          </DialogContent>
-        </Dialog>
-      ) : (
-        <Popover open={isOpen} onOpenChange={setIsOpen}>
-          <PopoverTrigger {...triggerProps} className={triggerClass}>
-            {triggerBody}
-          </PopoverTrigger>
-          <PopoverContent aria-label={title} className={cn("w-[300px] min-w-[280px] p-2", popoverWidthClassName)} align={align}>
-            {picker}
-          </PopoverContent>
-        </Popover>
-      )}
+      <Picker open={isOpen} onOpenChange={setIsOpen}>
+        <PickerTrigger {...triggerProps} className={triggerClass}>
+          {triggerBody}
+        </PickerTrigger>
+        {/* On a phone the list scrolls, not the sheet, so the search field stays. */}
+        <PickerContent title={title} align={align} className={cn("w-[300px] min-w-[280px] p-2", popoverWidthClassName)} sheetClassName="gap-3 max-sm:overflow-hidden">
+          {picker}
+        </PickerContent>
+      </Picker>
 
       {showSelectedTags && selectedTags.length > 0 ? (
         <div className={cn("flex flex-wrap items-center gap-1.5", variant.selectedTags, selectedTagsClassName)}>

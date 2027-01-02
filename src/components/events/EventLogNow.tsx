@@ -8,10 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { FORM_ICON, FORM_INPUT, FORM_ROW, FORM_SUBMIT, FORM_TITLE, PILL, PILL_OFF, PILL_ON } from "@/components/ui/form-rows";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ActionInput } from "@/components/events/ActionInput";
 import { FormHead } from "@/components/shell/FormHead";
-import { useMediaQuery } from "@/hooks/use-media-query";
 import { logOccurrence, updateOccurrence, type Occurrence } from "@/lib/events/events";
 import { parseAmount } from "@/lib/events/recall";
 import type { RefKind } from "@/lib/links/tokens";
@@ -48,12 +46,6 @@ interface LogProps {
   variant?: "icon" | "tint" | "main";
   /** Accessible name, when the subject is worth naming ("Log Haircut"). */
   label?: string;
-  /**
-   * Compose opens as a lightweight Popover only when this trigger lives in a
-   * card AND the viewport is desktop; otherwise it opens as a Dialog, which is a
-   * sheet on a phone.
-   */
-  inCard?: boolean;
 }
 
 const TRIGGER_CLASS: Record<NonNullable<LogProps["variant"]>, string> = {
@@ -66,14 +58,10 @@ const TRIGGER_CLASS: Record<NonNullable<LogProps["variant"]>, string> = {
  * The single, quiet way to log an occurrence — a small stopwatch trigger that
  * ALWAYS opens Compose (no one-tap, so nothing is logged by accident). Compose
  * leads with "what happened", defaults the moment to now (date **and** time),
- * and keeps place/note optional. On a card on desktop it opens as a Popover
- * anchored to the trigger; everywhere else (mobile, or on a page) as a Dialog.
+ * and keeps place/note optional.
  */
-export function EventLogNow({ subjectId, subjectKind = "event", defaultPlace = "", placeSuggestions = [], unit = "", variant = "icon", label, inCard = false }: LogProps) {
+export function EventLogNow({ subjectId, subjectKind = "event", defaultPlace = "", placeSuggestions = [], unit = "", variant = "icon", label }: LogProps) {
   const [open, setOpen] = useState(false);
-  const [seq, setSeq] = useState(0);
-  const isDesktop = useMediaQuery("(min-width: 640px)");
-  const asPopover = inCard && isDesktop;
   const triggerRef = useRef<HTMLButtonElement>(null);
   // Once the form is out of the way.
   const celebrate = () => setTimeout(() => logged(triggerRef.current), 180);
@@ -97,35 +85,6 @@ export function EventLogNow({ subjectId, subjectKind = "event", defaultPlace = "
     ),
   };
 
-  if (asPopover) {
-    return (
-      <Popover
-        open={open}
-        onOpenChange={(next) => {
-          setOpen(next);
-          if (next) setSeq((n) => n + 1); // fresh Compose state each open
-        }}
-      >
-        <PopoverTrigger ref={triggerRef} {...trigger} />
-        <PopoverContent data-app="events" align="end" className="w-[352px] gap-0 rounded-[28px] p-6">
-          <ComposeForm
-            key={seq}
-            title={<h2 className={cn("app-dot font-heading leading-[1.1] font-bold tracking-tight", FORM_TITLE)}>New entry</h2>}
-            submitLabel="Log"
-            initial={{ place: defaultPlace }}
-            placeSuggestions={placeSuggestions}
-            unit={unit}
-            onSubmit={({ action, at, place, note, amount }) => {
-              void logOccurrence(subjectId, { at, action, place, note, amount, source: "manual", subjectKind });
-              celebrate();
-            }}
-            onDone={() => setOpen(false)}
-          />
-        </PopoverContent>
-      </Popover>
-    );
-  }
-
   return (
     <>
       <button ref={triggerRef} type="button" {...trigger} onClick={() => setOpen(true)} />
@@ -144,8 +103,8 @@ export function EventLogNow({ subjectId, subjectKind = "event", defaultPlace = "
 }
 
 /**
- * The same Compose flow as a controlled modal — for triggers that aren't a
- * popover anchor (e.g. a "Log an event" item in the notes page menu).
+ * The same Compose flow as a controlled modal — for other triggers
+ * (e.g. a "Log an event" item in the notes page menu).
  */
 export function EventComposeDialog({
   subjectId,
@@ -156,7 +115,7 @@ export function EventComposeDialog({
   open,
   onOpenChange,
   onLogged,
-}: Omit<LogProps, "variant" | "label" | "inCard"> & { open: boolean; onOpenChange: (open: boolean) => void; onLogged?: () => void }) {
+}: Omit<LogProps, "variant" | "label"> & { open: boolean; onOpenChange: (open: boolean) => void; onLogged?: () => void }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent data-app="events" className="gap-0">

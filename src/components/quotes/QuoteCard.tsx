@@ -122,7 +122,7 @@ export function QuoteCard({ quote }: { quote: Quote }) {
             }}
           />
         ) : null}
-        <EventLogNow subjectId={quote.id} subjectKind="quote" variant="icon" inCard />
+        <EventLogNow subjectId={quote.id} subjectKind="quote" variant="icon" />
         <button
           type="button"
           onClick={(event) => {

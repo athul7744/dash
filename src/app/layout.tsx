@@ -3,6 +3,7 @@ import { Inter, Lora, Fraunces, Hanken_Grotesk, Bricolage_Grotesque, Geist_Mono 
 import "./globals.css";
 import { DEFAULT_DISPLAY_FONT, DISPLAY_FONT_STORAGE_KEY } from "@/lib/shared/display-font";
 import { DRIFT_STORAGE_KEY } from "@/lib/shared/drift";
+import { FIRST_RUN_KEY, MAYBE_NEW_ATTRIBUTE } from "@/lib/shared/first-run";
 import { ThemeProvider } from "@/components/theme-provider";
 import { PowerSyncProvider } from "@/components/powersync-provider";
 import { CaptureProvider } from "@/components/capture/CaptureProvider";
@@ -29,10 +30,11 @@ const bricolage = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-br
 const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono", display: "swap" });
 
 // Applied before paint so the chosen display font has no flash of the default,
-// and a background told to hold still never moves.
+// a background told to hold still never moves, and someone new never sees the
+// dashboard's outline before the tour (`AppBootSkeleton`).
 // Targets <body> (where the --font-* vars live); the inline script is body's
 // first child, so document.body already exists when it runs.
-const BODY_PREFS_INIT = `try{var f=localStorage.getItem("${DISPLAY_FONT_STORAGE_KEY}");if(f&&f!=="${DEFAULT_DISPLAY_FONT}")document.body.setAttribute("data-display-font",f);if(localStorage.getItem("${DRIFT_STORAGE_KEY}")==="off")document.body.setAttribute("data-drift","off")}catch(e){}`;
+const BODY_PREFS_INIT = `try{var f=localStorage.getItem("${DISPLAY_FONT_STORAGE_KEY}");if(f&&f!=="${DEFAULT_DISPLAY_FONT}")document.body.setAttribute("data-display-font",f);if(localStorage.getItem("${DRIFT_STORAGE_KEY}")==="off")document.body.setAttribute("data-drift","off");if(!localStorage.getItem("${FIRST_RUN_KEY}"))document.body.setAttribute("${MAYBE_NEW_ATTRIBUTE}","")}catch(e){}`;
 
 export const metadata: Metadata = {
   title: "Dash.",

@@ -10,6 +10,7 @@ import { GetStarted } from "@/components/dashboard/GetStarted";
 import { DashFrame } from "@/components/dashboard/DashFrame";
 import { TodayTasks } from "@/components/dashboard/TodayTasks";
 import { TodayTracking } from "@/components/dashboard/TodayTracking";
+import { BrandLoader } from "@/components/skeletons/BrandLoader";
 import { Welcome } from "@/components/welcome/Welcome";
 import { useFirstRun } from "@/hooks/use-first-run";
 import { useEventMaterializer } from "@/hooks/use-events";
@@ -17,7 +18,9 @@ import { useNewItemParam } from "@/hooks/use-new-item-param";
 import { useTodayHours } from "@/hooks/use-today-hours";
 
 export default function Home() {
-  return useFirstRun() === "welcome" ? <Welcome /> : <Dashboard />;
+  const shown = useFirstRun();
+  if (shown === "asking") return <BrandLoader isStill />;
+  return shown === "welcome" ? <Welcome /> : <Dashboard />;
 }
 
 function Dashboard() {

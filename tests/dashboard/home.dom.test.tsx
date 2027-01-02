@@ -95,10 +95,10 @@ describe("AppBootSkeleton", () => {
     expect(screen.getByText(text)).toBeTruthy();
   });
 
-  it("does not draw the dashboard where the welcome may come next", () => {
-    localStorage.removeItem("first-run");
+  it("holds the loader beside the dashboard's outline, for a device that may be new", () => {
     render(<AppBootSkeleton />);
-    expect(screen.queryByText("dash skeleton")).toBeNull();
+    expect(screen.getByText("dash skeleton").closest("[class*='maybe-new:hidden']")).toBeTruthy();
+    expect(screen.getByRole("status", { name: "Loading" }).closest("[class*='maybe-new:block']")).toBeTruthy();
   });
 
   it("does not flash the dashboard on a route with no shape of its own", () => {

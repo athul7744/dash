@@ -16,7 +16,6 @@ import { TasksLoadingSkeleton } from "@/components/skeletons/TasksLoadingSkeleto
 import { TrackerLoadingSkeleton } from "@/components/skeletons/TrackerLoadingSkeleton";
 import { TrashLoadingSkeleton } from "@/components/skeletons/TrashLoadingSkeleton";
 import { YearLoadingSkeleton } from "@/components/skeletons/YearLoadingSkeleton";
-import { useMaybeFirstRun } from "@/hooks/use-first-run";
 
 type TrackerView = "week" | "activity" | "mood";
 
@@ -29,7 +28,6 @@ type TrackerView = "week" | "activity" | "mood";
  */
 export function AppBootSkeleton() {
   const path = usePathname();
-  const maybeFirstRun = useMaybeFirstRun();
 
   if (path.startsWith("/tracker")) {
     // /tracker/<view>; bare /tracker (server-redirected to week) also lands here.
@@ -54,7 +52,15 @@ export function AppBootSkeleton() {
   }
   if (path.startsWith("/year")) return <YearLoadingSkeleton />;
   if (path.startsWith("/trash")) return <TrashLoadingSkeleton />;
-  // The welcome may be next, which looks nothing like the dashboard.
-  if (path === "/" && !maybeFirstRun) return <DashboardLoadingSkeleton />;
+  if (path === "/") {
+    // The tour may be next, which looks nothing like the dashboard. This is in the page
+    // before any code runs, so both are here and the layout's script says which shows.
+    return (
+      <>
+        <div className="in-data-maybe-new:hidden"><DashboardLoadingSkeleton /></div>
+        <div className="hidden in-data-maybe-new:block"><BrandLoader /></div>
+      </>
+    );
+  }
   return <BrandLoader />;
 }

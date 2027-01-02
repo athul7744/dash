@@ -144,7 +144,7 @@ Start from these parts before writing new chrome. [The design reference](design/
 
 - **`loading.tsx`** exists in `src/app/` and in `tasks`, `quotes`, `bookmarks`, `events`, `events/[id]` and `day/[date]`. Each draws the real header over a skeleton from `src/components/skeletons/*`. `tracker` and `notes` return `null`, because their layouts hold the screen.
 - **The layouts of `notes`, `tracker` and `tags`** hold their screens with no `<Suspense>` around them. With one, a visit before the code has arrived shows its empty fallback, a blank screen.
-- **`src/components/AppBootSkeleton.tsx`** covers a cold start, while the local database opens. It picks a skeleton by pathname. On a device never welcomed the home screen gets `BrandLoader`, since the welcome may come next. So does a route without one, such as sign-in.
+- **`src/components/AppBootSkeleton.tsx`** covers a cold start, while the local database opens. It picks a skeleton by pathname. On a device never welcomed the home screen shows `BrandLoader`, since the welcome may come next: both are in the page, and the layout's script picks one before the first paint (`data-maybe-new`). A route without one, such as sign-in, gets `BrandLoader`.
 - **`src/components/ui/skeleton.tsx`** has `Skeleton`, a shimmer bone, and `SkeletonWave`, for a long list. `.skeleton-late` hides bones for the first 400 ms. Content then slides up a little (`.skeleton-settle-in`), without a fade.
 
 The header never waits for data. Draw loading states below the real one.
@@ -569,7 +569,7 @@ The home route (`src/app/page.tsx`) is the dashboard and the app's `start_url`. 
 Someone new gets three things, each leading to the next.
 
 - **The welcome** (`src/components/welcome/Welcome.tsx`) takes the whole home screen: a page for each app in its color, one for days, one for tags and the graph, and one for capture, then the starter activities and moods, then light or dark. A page is a picture that moves in, a title and one line saying how things get in. It asks for no permission.
-  - `useFirstRun` (`src/hooks/use-first-run.ts`) decides what `/` shows. Only a database with nothing in it is welcomed, so an update and a second device are not. It asks only after the first sync: before that, an empty database says nothing.
+  - `useFirstRun` (`src/hooks/use-first-run.ts`) decides what `/` shows. Only a database with nothing in it is welcomed, so an update and a second device are not. It asks only after the first sync: before that, an empty database says nothing. `BrandLoader` shows till then, or for 8 seconds at most, then the dashboard.
   - `first-run` in `localStorage` holds the stage: nothing, `starting`, then `done`.
   - The starter set is added at the end: activities and moods (`addStarters`), then examples (`addExamples`). Turning it down also stops `StarterOffer` from asking.
   - Escape, the left arrow key and a swipe go to the page before.

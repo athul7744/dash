@@ -62,26 +62,46 @@ describe("what the home screen opens on", () => {
   it("welcomes nobody where Dash is in use", () => {
     h.loading = true;
     const { result, rerender } = first();
-    expect(result.current).toBe("dashboard");
+    expect(result.current).toBe("asking");
     expect(stage()).toBeNull();
     Object.assign(h, { loading: false, used: 1 });
+    document.body.setAttribute("data-maybe-new", "");
     rerender();
     expect(result.current).toBe("dashboard");
     expect(stage()).toBe("done");
+    // Coming back to Dash later loads with its own outline.
+    expect(document.body.hasAttribute("data-maybe-new")).toBe(false);
   });
 
   it("does not take an account that hasn't synced yet for an empty one", () => {
     h.synced = false;
     const { result, rerender } = first();
-    expect(result.current).toBe("dashboard");
+    expect(result.current).toBe("asking");
     // Just synced: the answer from before is still there for a moment.
     Object.assign(h, { synced: true, answer: { asked: 0, used: 0 } });
     rerender();
-    expect(result.current).toBe("dashboard");
+    expect(result.current).toBe("asking");
     expect(stage()).toBeNull();
     h.answer = undefined;
     rerender();
     expect(result.current).toBe("welcome");
+  });
+
+  it("shows the dashboard after 8 seconds with no sync, and no loader again once it comes", () => {
+    vi.useFakeTimers();
+    h.synced = false;
+    const { result, rerender } = first();
+    act(() => vi.advanceTimersByTime(7999));
+    expect(result.current).toBe("asking");
+    act(() => vi.advanceTimersByTime(1));
+    expect(result.current).toBe("dashboard");
+    Object.assign(h, { synced: true, answer: { asked: 0, used: 0 } });
+    rerender();
+    expect(result.current).toBe("dashboard");
+    Object.assign(h, { answer: undefined, used: 1 });
+    rerender();
+    expect(result.current).toBe("dashboard");
+    expect(stage()).toBe("done");
   });
 
   it("stays when something is saved meanwhile, and never comes back", () => {

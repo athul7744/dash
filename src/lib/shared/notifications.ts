@@ -7,7 +7,7 @@ import { logger } from "@/lib/shared/logger";
  *
  * Pure (non-React) helpers for opting into / out of browser push notifications and
  * reading the current state. Settings → Notifications (`NotificationsSection` in
- * `SettingsDialog`) drives the toggle through them; delivery runs server-side from
+ * `src/components/settings/`) drives the toggle through them; delivery runs server-side from
  * the `send-push-notification` Supabase function, and `sw.ts` handles the incoming
  * `push` and `notificationclick` events.
  *

@@ -4,12 +4,11 @@ import { ChevronRight, Loader2, type LucideIcon } from "lucide-react";
 import { SectionLabel } from "@/components/shell/SectionLabel";
 import { cn } from "@/lib/shared/utils";
 
-export function SettingsSection({ title, children }: { title: string; children: ReactNode }) {
+/** A group of rows. Without a `title` where its page holds nothing else. */
+export function SettingsSection({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <section>
-      <SectionLabel app="tags" className="mb-2.5">
-        {title}
-      </SectionLabel>
+      {title ? <SectionLabel app="tags" className="mb-2.5">{title}</SectionLabel> : null}
       {children}
     </section>
   );

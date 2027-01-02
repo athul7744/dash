@@ -524,7 +524,7 @@ Development notes:
 
 - `bun run dev` and `bun run build` already use the repo's configured Webpack-based Next.js commands.
 - `/share` is the page a shared link or text opens. After signing in you can try it locally, for example `/share?url=https://example.com`.
-- Settings → Logs keeps the latest 200 logger entries of the session and shows them. `NEXT_PUBLIC_ENABLE_LOG_VIEW=true` turns it on for anyone who has not chosen.
+- Settings → About keeps the latest 200 logger entries of the session and shows them. `NEXT_PUBLIC_ENABLE_LOG_VIEW=true` turns it on for anyone who has not chosen.
 
 [tests/README.md](tests/README.md) says how to run and add tests, and [docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md) where each part of the code lives.
 
